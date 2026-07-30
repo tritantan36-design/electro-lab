@@ -1,0 +1,93 @@
+import { collectCommonAnomalies } from "@/src/calculations/anomalies";
+import { assertFiniteNumber, assertPositive, secondsToHours } from "@/src/calculations/units";
+import type { CalculationResult, ReactionTemplate, StandardCurve } from "@/src/types/domain";
+
+export interface OximeInput {
+  nmrRatio: number;
+  chargeC: number;
+  durationSeconds: number;
+  template: ReactionTemplate;
+  standardCurve: StandardCurve;
+}
+
+export function calculateOximeConcentration(nmrRatio: number, slope: number, intercept: number): number {
+  assertFiniteNumber(nmrRatio, "相对积分面积必须是有效数值");
+  assertFiniteNumber(slope, "标曲斜率必须是有效数值");
+  assertFiniteNumber(intercept, "标曲截距必须是有效数值");
+  if (slope === 0) throw new Error("标曲斜率不能为0");
+  return (nmrRatio - intercept) / slope;
+}
+
+export function calculateOximeTheoreticalCharge(
+  concentrationMmolL: number,
+  volumeMl: number,
+  electronNumber: number,
+): number {
+  assertFiniteNumber(concentrationMmolL, "浓度必须是有效数值");
+  assertPositive(volumeMl, "电解液体积必须大于0");
+  assertPositive(electronNumber, "电子转移数必须大于0");
+  return concentrationMmolL * volumeMl * electronNumber * 0.096485;
+}
+
+export function calculateOximeMassMg(
+  concentrationMmolL: number,
+  volumeMl: number,
+  molecularWeight: number,
+): number {
+  assertPositive(molecularWeight, "分子量必须大于0");
+  return (concentrationMmolL * volumeMl * molecularWeight) / 1000;
+}
+
+export function calculateOximeYieldRate(
+  massMg: number,
+  durationSeconds: number,
+  areaCm2: number,
+): number {
+  assertPositive(areaCm2, "电极面积必须大于0");
+  return massMg / (secondsToHours(durationSeconds) * areaCm2);
+}
+
+export function calculateOximeResult(input: OximeInput): CalculationResult {
+  const { nmrRatio, chargeC, durationSeconds, template, standardCurve } = input;
+  assertPositive(chargeC, "总电荷量必须大于0");
+  const concentration = calculateOximeConcentration(
+    nmrRatio,
+    standardCurve.slope,
+    standardCurve.intercept,
+  );
+  const theoreticalChargeC = calculateOximeTheoreticalCharge(
+    concentration,
+    template.electrolyteVolumeMl,
+    template.electronNumber,
+  );
+  const faradaicEfficiencyPercent = (theoreticalChargeC / chargeC) * 100;
+  const amount = calculateOximeMassMg(
+    concentration,
+    template.electrolyteVolumeMl,
+    template.molecularWeight ?? 113.1576,
+  );
+  const yieldRate = calculateOximeYieldRate(
+    amount,
+    durationSeconds,
+    template.electrodeAreaCm2,
+  );
+
+  return {
+    concentration,
+    concentrationUnit: "mmol/L",
+    amountLabel: "总产物量",
+    amount,
+    amountUnit: "mg",
+    theoreticalChargeC,
+    faradaicEfficiencyPercent,
+    yieldRate,
+    yieldUnit: template.yieldUnit,
+    anomalyFlags: collectCommonAnomalies({
+      signalValue: nmrRatio,
+      standardCurve,
+      concentration,
+      faradaicEfficiencyPercent,
+      yieldRate,
+    }),
+  };
+}
