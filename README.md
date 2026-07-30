@@ -36,6 +36,7 @@
   - 模板参数概览与轻量编辑
   - 标曲斜率、截距、有效范围、稀释倍数、体积、面积和电压参比设置
   - 电子转移数锁定展示
+  - PWA 安装状态与离线状态提示
   - CSV 导出
   - Excel 兼容 `.xls` 导出
   - JSON 完整备份与恢复，包含记录、草稿、模板、标曲、修订历史和回收站
@@ -101,6 +102,14 @@ npm run dev
 npm test
 npm run build
 ```
+
+## 交付文档
+
+- `docs/formulas.md`：公式、单位和异常提示说明
+- `docs/database.md`：IndexedDB 表结构、快照和备份说明
+- `docs/android.md`：Capacitor Android 打包准备与后续步骤
+
+当前已加入 `capacitor.config.json`。Android 原生工程需要在安装 Capacitor 依赖后生成。
 
 ## 旧网页差异说明
 

@@ -23,12 +23,15 @@ import {
   Plus,
   Search,
   Settings,
+  Smartphone,
   SlidersHorizontal,
+  Wifi,
+  WifiOff,
   Sun,
   Trash2,
   X,
 } from "lucide-react";
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -54,6 +57,11 @@ type BackupPayload = Awaited<ReturnType<LabApi["createBackup"]>>;
 type TabKey = "calculate" | "records" | "insights" | "settings";
 type SortKey = "createdAt" | "potentialV" | "fe" | "yield";
 type RecordQuickFilter = "all" | "needsReview" | "modified";
+
+interface AppInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
 
 interface FieldProps {
   label: string;
@@ -1355,7 +1363,21 @@ function TemplateEditorSheet({
   );
 }
 
-function SettingsPage({ lab, onToast }: { lab: LabApi; onToast: (message: string) => void }) {
+function SettingsPage({
+  lab,
+  onToast,
+  installAvailable,
+  installed,
+  online,
+  onInstall,
+}: {
+  lab: LabApi;
+  onToast: (message: string) => void;
+  installAvailable: boolean;
+  installed: boolean;
+  online: boolean;
+  onInstall: () => void;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [editingTemplate, setEditingTemplate] = useState<ReactionTemplate | null>(null);
   const activeRecords = lab.records.filter((record) => !record.deletedAt);
@@ -1437,6 +1459,26 @@ function SettingsPage({ lab, onToast }: { lab: LabApi; onToast: (message: string
       <section className="settings-group">
         <h2>其他</h2>
         <SettingsRow
+          icon={<Smartphone size={20} />}
+          title="安装到手机"
+          detail={installed ? "已在独立窗口运行" : installAvailable ? "可安装为离线 PWA" : "可从浏览器菜单添加到主屏幕"}
+          action={
+            installAvailable && !installed ? (
+              <button className="status-chip" onClick={onInstall}>
+                安装
+              </button>
+            ) : (
+              <span className="status-chip subtle">{installed ? "已安装" : "就绪"}</span>
+            )
+          }
+        />
+        <SettingsRow
+          icon={online ? <Wifi size={20} /> : <WifiOff size={20} />}
+          title="离线能力"
+          detail={online ? "当前在线，生产版本会缓存应用壳" : "当前离线，已缓存页面可继续使用"}
+          action={<span className={`status-chip ${online ? "" : "warn"}`}>{online ? "在线" : "离线"}</span>}
+        />
+        <SettingsRow
           icon={<Trash2 size={20} />}
           title="回收站"
           detail={`${lab.records.filter((record) => record.deletedAt).length} 条已删除记录`}
@@ -1478,10 +1520,59 @@ export function ElectroCatalysisApp() {
   const lab = useElectroLab();
   const [tab, setTab] = useState<TabKey>("calculate");
   const [toast, setToast] = useState("");
+  const [installPrompt, setInstallPrompt] = useState<AppInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
+  const [online, setOnline] = useState(true);
+
+  useEffect(() => {
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setInstalled(standalone);
+    setOnline(navigator.onLine);
+
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as AppInstallPromptEvent);
+    };
+    const handleInstalled = () => {
+      setInstalled(true);
+      setInstallPrompt(null);
+    };
+    const handleOnline = () => setOnline(true);
+    const handleOffline = () => setOnline(false);
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleInstalled);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleInstalled);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   function showToast(message: string) {
     setToast(message);
     window.setTimeout(() => setToast(""), 1900);
+  }
+
+  async function installApp() {
+    if (!installPrompt) {
+      showToast("请从浏览器菜单添加到主屏幕");
+      return;
+    }
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === "accepted") {
+      setInstalled(true);
+      showToast("已开始安装");
+    } else {
+      showToast("已取消安装");
+    }
+    setInstallPrompt(null);
   }
 
   if (!lab.ready) {
@@ -1504,7 +1595,16 @@ export function ElectroCatalysisApp() {
         <RecordsPage lab={lab} onToast={showToast} onOpenCalculator={() => setTab("calculate")} />
       ) : null}
       {tab === "insights" ? <InsightsPage lab={lab} /> : null}
-      {tab === "settings" ? <SettingsPage lab={lab} onToast={showToast} /> : null}
+      {tab === "settings" ? (
+        <SettingsPage
+          lab={lab}
+          onToast={showToast}
+          installAvailable={Boolean(installPrompt)}
+          installed={installed}
+          online={online}
+          onInstall={installApp}
+        />
+      ) : null}
       {toast ? <div className="toast">{toast}</div> : null}
       <BottomNav active={tab} onChange={setTab} />
       {tab !== "calculate" ? (
