@@ -326,6 +326,23 @@ input::placeholder {
   font-size: 12px;
 }
 
+.quick-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.quick-action-row button {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card-soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 840;
+}
+
 .result-card {
   overflow: hidden;
 }
@@ -901,6 +918,50 @@ input::placeholder {
 
 .mini-record b {
   color: var(--accent);
+}
+
+.parallel-list {
+  display: grid;
+  gap: 10px;
+}
+
+.parallel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.parallel-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.parallel-row strong,
+.parallel-row b,
+.parallel-row span {
+  display: block;
+}
+
+.parallel-row strong {
+  font-size: 15px;
+  font-weight: 890;
+}
+
+.parallel-row b {
+  color: var(--accent);
+  text-align: right;
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.parallel-row span {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 .settings-group {

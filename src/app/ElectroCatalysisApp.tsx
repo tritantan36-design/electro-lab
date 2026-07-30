@@ -16,6 +16,7 @@ import {
   Download,
   Edit3,
   FileDown,
+  FileSpreadsheet,
   FlaskConical,
   ListFilter,
   Moon,
@@ -42,9 +43,10 @@ import {
 import { anomalyLabel } from "@/src/calculations/anomalies";
 import { calculateExperiment } from "@/src/calculations";
 import { formatDuration } from "@/src/calculations/units";
+import { calculateParallelGroups } from "@/src/features/insights/parallel";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import type { ExperimentInput, ExperimentRecord, ReactionTemplate, ThemeMode } from "@/src/types/domain";
-import { downloadText, recordsToCsv } from "@/src/utils/export";
+import { downloadText, recordsToCsv, recordsToExcelHtml } from "@/src/utils/export";
 import { formatCompact, formatDateTime, formatNumber, parseOptionalNumber } from "@/src/utils/format";
 
 type LabApi = ReturnType<typeof useElectroLab>;
@@ -454,6 +456,24 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
             placeholder={lab.template.signalType === "absorbance" ? "0.426" : "0.426"}
             onChange={(value) => lab.updateInput({ signalValue: value })}
           />
+        </div>
+        <div className="quick-action-row">
+          <button
+            onClick={() => {
+              lab.clearInput();
+              onToast("已保留催化剂和时间");
+            }}
+          >
+            下一电位
+          </button>
+          <button
+            onClick={() => {
+              lab.resetInput();
+              onToast("已清空输入");
+            }}
+          >
+            清空
+          </button>
         </div>
       </section>
 
@@ -1109,6 +1129,7 @@ function InsightsPage({ lab }: { lab: LabApi }) {
     fe: Number(record.resultSnapshot.faradaicEfficiencyPercent.toFixed(2)),
     catalyst: record.catalystName,
   }));
+  const parallelGroups = useMemo(() => calculateParallelGroups(activeRecords), [activeRecords]);
 
   return (
     <main className="stack">
@@ -1186,6 +1207,32 @@ function InsightsPage({ lab }: { lab: LabApi }) {
         )}
       </section>
       <CalendarPanel records={activeRecords} />
+      <section className="card">
+        <div className="section-heading">
+          <h2>平行实验建议</h2>
+          <span className="status-chip">{parallelGroups.length} 组</span>
+        </div>
+        {parallelGroups.length ? (
+          <div className="parallel-list">
+            {parallelGroups.slice(0, 6).map((group) => (
+              <div className="parallel-row" key={group.key}>
+                <div>
+                  <strong>{group.catalystName}</strong>
+                  <span>
+                    {group.reactionLabel} · {formatCompact(group.potentialV, 2)} V · n={group.count}
+                  </span>
+                </div>
+                <div>
+                  <b>{formatNumber(group.avgFe, 2)}%</b>
+                  <span>SD {formatNumber(group.stdFe, 2)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty-state">相同反应、催化剂、电位和相近日期下保存 2 条以上记录后，会显示平行实验统计。</p>
+        )}
+      </section>
     </main>
   );
 }
@@ -1360,6 +1407,17 @@ function SettingsPage({ lab, onToast }: { lab: LabApi; onToast: (message: string
         <h2>数据管理</h2>
         <button onClick={() => downloadText("electrocatalysis-records.csv", recordsToCsv(activeRecords), "text/csv;charset=utf-8")}>
           <SettingsRow icon={<FileDown size={20} />} title="导出为 CSV" detail="用于 Excel 和 Origin" />
+        </button>
+        <button
+          onClick={() =>
+            downloadText(
+              "electrocatalysis-records.xls",
+              recordsToExcelHtml(activeRecords),
+              "application/vnd.ms-excel;charset=utf-8",
+            )
+          }
+        >
+          <SettingsRow icon={<FileSpreadsheet size={20} />} title="导出为 Excel" detail="生成 .xls 表格文件" />
         </button>
         <button onClick={exportJson}>
           <SettingsRow icon={<DatabaseBackup size={20} />} title="备份为 JSON" detail="包含记录、模板、标曲和回收站" />

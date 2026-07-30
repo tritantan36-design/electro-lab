@@ -164,6 +164,13 @@ export function useElectroLab() {
     }));
   }, []);
 
+  const resetInput = useCallback(() => {
+    setInput((current) => ({
+      ...defaultInput,
+      reactionTemplateId: current.reactionTemplateId,
+    }));
+  }, []);
+
   const copyLatestRecord = useCallback(() => {
     const latest = records.find((record) => !record.deletedAt);
     if (!latest) return false;
@@ -378,6 +385,7 @@ export function useElectroLab() {
     updateInput,
     switchTemplate,
     clearInput,
+    resetInput,
     saveRecord,
     updateRecord,
     softDelete,
