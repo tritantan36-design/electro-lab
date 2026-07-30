@@ -4,6 +4,7 @@
 /node_modules
 /.npm-cache
 /.jdk
+/.android-sdk
 /.pnp
 .pnp.*
 .yarn/*

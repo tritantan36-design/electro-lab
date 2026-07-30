@@ -8,6 +8,8 @@ export type AnomalyFlag =
   | "FE_NEGATIVE"
   | "NEGATIVE_CONCENTRATION"
   | "SIGNAL_OUT_OF_RANGE"
+  | "RSD_OVER_THRESHOLD"
+  | "PARALLEL_VARIATION"
   | "YIELD_HIGH"
   | "INVALID_RESULT";
 
@@ -44,6 +46,7 @@ export interface ReactionTemplate {
   yieldUnit: string;
   concentrationUnit: string;
   decimalPlaces: number;
+  replicateRsdWarningPercent?: number;
   isElectronNumberLocked: boolean;
   version: number;
   accentColor: string;
@@ -57,7 +60,8 @@ export interface ExperimentInput {
   potentialV: number | null;
   durationSeconds: number | null;
   chargeC: number | null;
-  signalValue: number | null;
+  signalValues?: Array<number | null>;
+  signalValue?: number | null;
 }
 
 export interface ParameterSnapshot {
@@ -78,6 +82,37 @@ export interface CalculationResult {
   anomalyFlags: AnomalyFlag[];
 }
 
+export interface SignalStatistics {
+  count: number;
+  mean: number | null;
+  sd: number | null;
+  rsdPercent: number | null;
+}
+
+export interface ReplicateResult {
+  index: number;
+  signalValue: number;
+  result: CalculationResult;
+}
+
+export interface ResultSummary {
+  replicateCount: number;
+  concentrationMean: number;
+  concentrationSD: number | null;
+  faradaicEfficiencyMean: number;
+  faradaicEfficiencySD: number | null;
+  yieldRateMean: number;
+  yieldRateSD: number | null;
+  amountMean: number;
+  amountSD: number | null;
+  theoreticalChargeMean: number;
+  theoreticalChargeSD: number | null;
+  concentrationUnit: string;
+  yieldUnit: string;
+  amountLabel: string;
+  amountUnit: string;
+}
+
 export interface ExperimentRecord {
   id: string;
   reactionTemplateId: string;
@@ -86,7 +121,11 @@ export interface ExperimentRecord {
   potentialV: number;
   durationSeconds: number;
   chargeC: number;
-  signalValue: number;
+  signalValues?: number[];
+  signalValue?: number;
+  signalStatistics?: SignalStatistics;
+  replicateResults?: ReplicateResult[];
+  resultSummary?: ResultSummary;
   signalType: SignalType;
   createdAt: string;
   updatedAt: string;
@@ -107,7 +146,8 @@ export interface ExperimentDraft {
   potentialV: number | null;
   durationSeconds: number | null;
   chargeC: number | null;
-  signalValue: number | null;
+  signalValues?: Array<number | null>;
+  signalValue?: number | null;
   updatedAt: string;
 }
 

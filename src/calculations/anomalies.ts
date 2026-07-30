@@ -38,6 +38,8 @@ export function anomalyLabel(flag: AnomalyFlag): string {
     FE_NEGATIVE: "FE 为负值，请检查标曲截距或检测信号",
     NEGATIVE_CONCENTRATION: "浓度为负值，请检查标曲和检测信号",
     SIGNAL_OUT_OF_RANGE: "检测信号超出标曲有效范围",
+    RSD_OVER_THRESHOLD: "平行数据 RSD 超过模板阈值，建议复核检测重复性",
+    PARALLEL_VARIATION: "平行样差异明显，请检查移液、显色或积分过程",
     YIELD_HIGH: "产率偏高，请复核时间、面积和浓度",
     INVALID_RESULT: "结果不是有效数值",
   };

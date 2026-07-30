@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { calculateExperiment } from "@/src/calculations";
+import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord } from "@/src/calculations/replicates";
 import { db, ensureSeedData, getActiveRecords, getCatalystSuggestions, getCurves, getTemplates } from "@/src/database/db";
 import { buildUpdatedRecord, validateCompleteInput } from "@/src/features/experiments/records";
 import { findCurve, findTemplate } from "@/src/features/templates/templates";
@@ -31,6 +31,7 @@ const defaultInput: ExperimentInput = {
   potentialV: null,
   durationSeconds: null,
   chargeC: null,
+  signalValues: [null],
   signalValue: null,
 };
 
@@ -41,7 +42,11 @@ export function useElectroLab() {
   const [records, setRecords] = useState<ExperimentRecord[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [input, setInput] = useState<ExperimentInput>(defaultInput);
-  const [theme, setTheme] = useState<ThemeMode>("system");
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === "undefined") return "system";
+    const saved = window.localStorage.getItem("electro-theme") as ThemeMode | null;
+    return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
+  });
 
   const refreshRecords = useCallback(async () => {
     setRecords(await getActiveRecords(true));
@@ -64,7 +69,8 @@ export function useElectroLab() {
           potentialV: draft.potentialV,
           durationSeconds: draft.durationSeconds,
           chargeC: draft.chargeC,
-          signalValue: draft.signalValue,
+          signalValues: draft.signalValues ?? (draft.signalValue === null || draft.signalValue === undefined ? [null] : [draft.signalValue]),
+          signalValue: draft.signalValue ?? draft.signalValues?.[0] ?? null,
         });
       }
       await refreshRecords();
@@ -85,18 +91,12 @@ export function useElectroLab() {
       potentialV: input.potentialV,
       durationSeconds: input.durationSeconds,
       chargeC: input.chargeC,
-      signalValue: input.signalValue,
+      signalValues: input.signalValues ?? (input.signalValue === null || input.signalValue === undefined ? [] : [input.signalValue]),
+      signalValue: getInputSignalValues(input)[0] ?? null,
       updatedAt: new Date().toISOString(),
     };
     db.experimentDrafts.put(draft);
   }, [input, ready]);
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem("electro-theme") as ThemeMode | null;
-    if (saved === "light" || saved === "dark" || saved === "system") {
-      setTheme(saved);
-    }
-  }, []);
 
   useEffect(() => {
     window.localStorage.setItem("electro-theme", theme);
@@ -123,17 +123,19 @@ export function useElectroLab() {
     [curves, template.standardCurveId],
   );
 
-  const result = useMemo<CalculationResult | null>(() => {
+  const replicateCalculation = useMemo(() => {
     try {
-      return calculateExperiment({ input, template, standardCurve: curve });
+      return calculateExperimentReplicates({ input, template, standardCurve: curve });
     } catch {
       return null;
     }
   }, [curve, input, template]);
 
+  const result = useMemo<CalculationResult | null>(() => replicateCalculation?.result ?? null, [replicateCalculation]);
+
   const calculationError = useMemo(() => {
     try {
-      calculateExperiment({ input, template, standardCurve: curve });
+      calculateExperimentReplicates({ input, template, standardCurve: curve });
       return "";
     } catch (error) {
       return error instanceof Error ? error.message : "计算失败";
@@ -141,7 +143,16 @@ export function useElectroLab() {
   }, [curve, input, template]);
 
   const updateInput = useCallback((patch: Partial<ExperimentInput>) => {
-    setInput((current) => ({ ...current, ...patch }));
+    setInput((current) => {
+      const next = { ...current, ...patch };
+      if ("signalValues" in patch) {
+        next.signalValue = getInputSignalValues(next)[0] ?? null;
+      }
+      if ("signalValue" in patch && !("signalValues" in patch)) {
+        next.signalValues = patch.signalValue === null || patch.signalValue === undefined ? [null] : [patch.signalValue];
+      }
+      return next;
+    });
   }, []);
 
   const switchTemplate = useCallback((templateId: string) => {
@@ -151,8 +162,10 @@ export function useElectroLab() {
       return {
         ...current,
         reactionTemplateId: templateId,
+        signalValues:
+          nextTemplate.signalType === currentTemplate.signalType ? current.signalValues : [null],
         signalValue:
-          nextTemplate.signalType === currentTemplate.signalType ? current.signalValue : null,
+          nextTemplate.signalType === currentTemplate.signalType ? getInputSignalValues(current)[0] ?? null : null,
       };
     });
   }, []);
@@ -182,19 +195,22 @@ export function useElectroLab() {
       potentialV: latest.potentialV,
       durationSeconds: latest.durationSeconds,
       chargeC: null,
+      signalValues: [null],
       signalValue: null,
     });
     return true;
   }, [records]);
 
   const duplicateRecord = useCallback((record: ExperimentRecord) => {
+    const normalized = normalizeLegacyRecord(record);
     setInput({
-      reactionTemplateId: record.reactionTemplateId,
-      catalystName: record.catalystName,
-      potentialV: record.potentialV,
-      durationSeconds: record.durationSeconds,
-      chargeC: record.chargeC,
-      signalValue: record.signalValue,
+      reactionTemplateId: normalized.reactionTemplateId,
+      catalystName: normalized.catalystName,
+      potentialV: normalized.potentialV,
+      durationSeconds: normalized.durationSeconds,
+      chargeC: normalized.chargeC,
+      signalValues: normalized.signalValues,
+      signalValue: normalized.signalValues[0] ?? null,
     });
   }, []);
 
@@ -205,8 +221,8 @@ export function useElectroLab() {
     if (input.potentialV === null) return { ok: false, message: "请输入测试电压" };
     if (input.durationSeconds === null) return { ok: false, message: "请输入测试时间" };
     if (input.chargeC === null) return { ok: false, message: "请输入总电荷量" };
-    if (input.signalValue === null) return { ok: false, message: "请输入检测信号" };
-    if (!result) return { ok: false, message: calculationError || "请检查输入参数" };
+    if (!getInputSignalValues(input).length) return { ok: false, message: "请输入检测信号" };
+    if (!replicateCalculation || !result) return { ok: false, message: calculationError || "请检查输入参数" };
 
     const now = new Date().toISOString();
     const record: ExperimentRecord = {
@@ -217,14 +233,23 @@ export function useElectroLab() {
       potentialV: input.potentialV,
       durationSeconds: input.durationSeconds,
       chargeC: input.chargeC,
-      signalValue: input.signalValue,
+      signalValues: replicateCalculation.signalValues,
+      signalValue: replicateCalculation.signalValues[0],
+      signalStatistics: replicateCalculation.signalStatistics,
+      replicateResults: replicateCalculation.replicateResults,
+      resultSummary: replicateCalculation.resultSummary,
       signalType: template.signalType,
       createdAt: now,
       updatedAt: now,
       status: result.anomalyFlags.length ? "needsReview" : "normal",
       anomalyFlags: result.anomalyFlags,
       deletedAt: null,
-      inputSnapshot: { ...input, catalystName },
+      inputSnapshot: {
+        ...input,
+        catalystName,
+        signalValues: replicateCalculation.signalValues,
+        signalValue: replicateCalculation.signalValues[0],
+      },
       parameterSnapshot: { template: { ...template }, standardCurve: { ...curve } },
       resultSnapshot: result,
       revisionCount: 0,
@@ -240,7 +265,7 @@ export function useElectroLab() {
     }));
     await refreshRecords();
     return { ok: true, message: "实验记录已保存", record };
-  }, [calculationError, curve, input, refreshRecords, result, template]);
+  }, [calculationError, curve, input, refreshRecords, replicateCalculation, result, template]);
 
   const updateRecord = useCallback(
     async (id: string, nextInput: ExperimentInput): Promise<SaveResult> => {
@@ -302,7 +327,7 @@ export function useElectroLab() {
       templateId: string;
       templatePatch: Pick<
         Partial<ReactionTemplate>,
-        "dilutionFactor" | "electrolyteVolumeMl" | "electrodeAreaCm2" | "voltageReference"
+        "dilutionFactor" | "electrolyteVolumeMl" | "electrodeAreaCm2" | "voltageReference" | "replicateRsdWarningPercent"
       >;
       curvePatch: Pick<Partial<StandardCurve>, "slope" | "intercept" | "validMin" | "validMax">;
     }) => {
@@ -326,6 +351,7 @@ export function useElectroLab() {
       if (nextTemplate.dilutionFactor <= 0) return { ok: false, message: "稀释倍数必须大于0" };
       if (nextTemplate.electrolyteVolumeMl <= 0) return { ok: false, message: "电解液体积必须大于0" };
       if (nextTemplate.electrodeAreaCm2 <= 0) return { ok: false, message: "电极面积必须大于0" };
+      if ((nextTemplate.replicateRsdWarningPercent ?? 5) <= 0) return { ok: false, message: "RSD 阈值必须大于0" };
       if (nextCurve.slope === 0) return { ok: false, message: "标曲斜率不能为0" };
 
       await db.transaction("rw", db.reactionTemplates, db.standardCurves, async () => {
@@ -349,7 +375,7 @@ export function useElectroLab() {
     }) => {
       if (payload.templates?.length) await db.reactionTemplates.bulkPut(payload.templates);
       if (payload.curves?.length) await db.standardCurves.bulkPut(payload.curves);
-      if (payload.records?.length) await db.experimentRecords.bulkPut(payload.records);
+      if (payload.records?.length) await db.experimentRecords.bulkPut(payload.records.map(normalizeLegacyRecord));
       if (payload.drafts?.length) await db.experimentDrafts.bulkPut(payload.drafts);
       if (payload.revisions?.length) await db.experimentRevisions.bulkPut(payload.revisions);
       setTemplates(await getTemplates());
@@ -361,9 +387,9 @@ export function useElectroLab() {
 
   const createBackup = useCallback(async () => {
     return {
-      dataVersion: 1,
+      dataVersion: 2,
       exportedAt: new Date().toISOString(),
-      records: await db.experimentRecords.toArray(),
+      records: (await db.experimentRecords.toArray()).map(normalizeLegacyRecord),
       drafts: await db.experimentDrafts.toArray(),
       revisions: await db.experimentRevisions.toArray(),
       templates: await db.reactionTemplates.toArray(),
@@ -379,6 +405,7 @@ export function useElectroLab() {
     curve,
     curves,
     result,
+    replicateCalculation,
     calculationError,
     records,
     suggestions,

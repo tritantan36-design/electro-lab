@@ -1,4 +1,4 @@
-import { calculateExperiment } from "@/src/calculations";
+import { calculateExperimentReplicates, getInputSignalValues } from "@/src/calculations/replicates";
 import type { ExperimentInput, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
 
 export function validateCompleteInput(input: ExperimentInput): string {
@@ -6,7 +6,7 @@ export function validateCompleteInput(input: ExperimentInput): string {
   if (input.potentialV === null) return "请输入测试电压";
   if (input.durationSeconds === null) return "请输入测试时间";
   if (input.chargeC === null) return "请输入总电荷量";
-  if (input.signalValue === null) return "请输入检测信号";
+  if (!getInputSignalValues(input).length) return "请输入检测信号";
   return "";
 }
 
@@ -20,12 +20,12 @@ export function buildUpdatedRecord(params: {
   const validationError = validateCompleteInput(nextInput);
   if (validationError) throw new Error(validationError);
 
-  const result = calculateExperiment({
+  const calculation = calculateExperimentReplicates({
     input: nextInput,
     template: previous.parameterSnapshot.template,
     standardCurve: previous.parameterSnapshot.standardCurve,
   });
-  if (!result) throw new Error("请检查输入参数");
+  if (!calculation) throw new Error("请检查输入参数");
 
   const catalystName = nextInput.catalystName.trim();
   const updated: ExperimentRecord = {
@@ -34,12 +34,16 @@ export function buildUpdatedRecord(params: {
     potentialV: nextInput.potentialV,
     durationSeconds: nextInput.durationSeconds,
     chargeC: nextInput.chargeC,
-    signalValue: nextInput.signalValue,
+    signalValues: calculation.signalValues,
+    signalValue: calculation.signalValues[0],
+    signalStatistics: calculation.signalStatistics,
+    replicateResults: calculation.replicateResults,
+    resultSummary: calculation.resultSummary,
     updatedAt: now,
-    status: result.anomalyFlags.length ? "needsReview" : "normal",
-    anomalyFlags: result.anomalyFlags,
+    status: calculation.result.anomalyFlags.length ? "needsReview" : "normal",
+    anomalyFlags: calculation.result.anomalyFlags,
     inputSnapshot: { ...nextInput, catalystName },
-    resultSnapshot: result,
+    resultSnapshot: calculation.result,
     revisionCount: previous.revisionCount + 1,
   };
 

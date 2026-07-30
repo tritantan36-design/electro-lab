@@ -2,7 +2,7 @@
 
 项目名称：电催化实验数据 App
 
-状态日期：2026-07-30
+状态日期：2026-07-31
 
 ## 当前已完成
 
@@ -10,6 +10,7 @@
 - 四类反应模板
 - 制氨和制肟计算逻辑
 - 实验记录保存
+- 检测平行数据录入、统计、保存、详情和导出
 - 记录搜索、筛选、详情、编辑、复制、删除和恢复
 - 数据洞察与统计页面
 - 设置与模板管理
@@ -17,6 +18,7 @@
 - PWA 构建配置
 - Capacitor Android 工程
 - Android 静态资源同步
+- Android debug APK 构建
 - 自动测试
 
 ## 当前验证结果
@@ -25,53 +27,60 @@
 - `npm run build`：通过
 - `npm run build:mobile`：通过
 - `npm run android:sync`：通过
+- `npm run android:debug`：已完成前端同步和 Gradle 构建，APK 已生成
+- `npm run lint`：通过
+- `android\app\build\outputs\apk\debug\app-debug.apk`：已生成，4,392,138 bytes
 
-未执行：
+## Android 构建环境
 
-- `npm run android:debug`
+- 当前系统默认 Java 已从 Java 8 调整为 Temurin JDK 17
+- `@capacitor/android` 当前版本为 `8.4.2`
+- Capacitor Android 8.4.2 的 `capacitor/build.gradle` 使用 `JavaVersion.VERSION_21`
+- 因此 Android debug APK 构建实际需要 JDK 21，而不是 JDK 17
+- 已在项目本地 `.jdk\jdk-21.0.11+10` 准备 Temurin JDK 21
+- 已在项目本地 `.android-sdk` 准备 Android SDK command-line tools、platform-tools、Android SDK Platform 36、Build Tools 35/36
+- 已写入本地文件 `android\local.properties` 指向项目本地 SDK；该文件被 Android `.gitignore` 忽略
 
-根据暂停要求，在 JDK 17 配置完成前不再继续执行 Android Gradle 构建。
-
-## 当前阻塞
-
-- 系统当前默认使用 Java 8
-- 当前 Java 路径：
-
-```text
-C:\Program Files (x86)\Common Files\Oracle\Java\java8path\java.exe
-```
-
-- 当前 `java -version`：
+构建使用版本：
 
 ```text
-java version "1.8.0_441"
+Java: Temurin 21.0.11+10
+Gradle: 8.14.3
+Android SDK Platform: android-36
+APK: C:\Users\minc\Documents\Codex\2026-07-21\yo\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-- 当前 `javac -version`：不可用，命令未识别
-- Gradle / Android 构建需要 JDK 17
-- 因此 `app-debug.apk` 尚未生成
-- 这不是应用代码错误，而是本机 Java 开发环境版本问题
+## 构建注意事项
+
+- 在 Codex 沙盒用户下，JDK `Path.toRealPath()` 对工作区文件会触发 `AccessDeniedException`，导致 javac 读取 Android SDK `android.jar` 失败。
+- Android Gradle 构建需要在非沙盒权限下运行，或在用户本机终端中运行。
+- 构建过程中存在非阻塞警告：
+  - Gradle `flatDir` 警告，来自默认 Android/Capacitor 工程依赖配置
+  - Vite chunk 大于 500 kB 的体积提示
+  - Java unchecked/unsafe operations 编译提示
+- 当前没有发现这些警告阻止 APK 生成。
 
 ## 暂停期间不应修改
 
-- 不再运行 `npm run android:debug`
-- 不再修改 Gradle、Capacitor 或 Android 工程配置
-- 不通过降级 Gradle 或 Android Gradle Plugin 绕过 Java 版本问题
-- 不删除现有 Android 工程、Gradle 缓存或已下载依赖
 - 不修改当前已验证通过的计算逻辑和页面功能
+- 不为绕过环境问题而降级 Gradle、Android Gradle Plugin 或 Capacitor
+- 不删除现有 Android 工程、Gradle 缓存、项目本地 Android SDK 或项目本地 JDK
+- 不随意改动 `android/` 原生工程配置，除非后续真机测试明确需要
 
-## 恢复开发前置条件
+## 后续恢复/复现构建步骤
 
-用户需要先完成：
+推荐在非沙盒终端中执行，或使用 Codex 非沙盒授权执行：
 
-1. 安装 64 位 JDK 17
-   - 推荐 Eclipse Temurin JDK 17
-   - 或使用 Android Studio 自带 JBR
-2. 配置 `JAVA_HOME` 指向 JDK 17 安装目录
-3. 将 `%JAVA_HOME%\bin` 放到 `Path` 前部
-4. 避免旧 Java 8 路径优先于 JDK 17
-5. 重启 Codex、终端、VS Code 或 Android Studio
-6. 验证：
+1. 指向项目本地 JDK 21 和 Android SDK。
+
+```powershell
+$env:JAVA_HOME = "C:\Users\minc\Documents\Codex\2026-07-21\yo\.jdk\jdk-21.0.11+10"
+$env:ANDROID_HOME = "C:\Users\minc\Documents\Codex\2026-07-21\yo\.android-sdk"
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+```
+
+2. 验证 Java 版本。
 
 ```bash
 java -version
@@ -79,9 +88,7 @@ javac -version
 where java
 ```
 
-应显示 Java 17，并且不再优先使用 `java8path`。
-
-7. 在 `android` 目录验证：
+3. 验证 Gradle 使用的 JVM。
 
 ```bash
 cd android
@@ -89,62 +96,29 @@ cd android
 cd ..
 ```
 
-其中 JVM 应显示 Java 17。
-
-## 恢复开发后的执行顺序
-
-JDK 17 配置完成后，严格按以下顺序继续：
-
-1. 验证 Java 版本：
-
-```bash
-java -version
-javac -version
-where java
-```
-
-2. 验证 Gradle 使用的 JVM：
-
-```bash
-cd android
-.\gradlew.bat --version
-cd ..
-```
-
-3. 重新同步 Android 项目：
+4. 同步 Android 项目。
 
 ```bash
 npm run android:sync
 ```
 
-4. 构建 debug APK：
+5. 构建 debug APK。
 
 ```bash
 npm run android:debug
 ```
 
-5. 构建成功后确认 APK 是否存在：
+6. 确认 APK。
 
 ```text
 android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-6. 汇报：
-
-- 是否成功生成 APK
-- APK 完整路径
-- 文件大小
-- 构建使用的 Java 版本
-- 构建使用的 Gradle 版本
-- 是否存在警告
-
 ## 待办事项
 
 高优先级：
 
-- 安装和配置 JDK 17
-- 生成 Android debug APK
-- 在真实 Android 手机上安装测试
+- 在真实 Android 手机上安装测试 debug APK
 - 检查输入框、键盘、安全区域和底部导航
 - 检查离线使用
 - 检查 IndexedDB 数据持久化

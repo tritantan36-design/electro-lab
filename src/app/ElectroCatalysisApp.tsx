@@ -44,7 +44,12 @@ import {
   YAxis,
 } from "recharts";
 import { anomalyLabel } from "@/src/calculations/anomalies";
-import { calculateExperiment } from "@/src/calculations";
+import {
+  calculateExperimentReplicates,
+  getInputSignalValues,
+  normalizeLegacyRecord,
+  signalStatistics,
+} from "@/src/calculations/replicates";
 import { formatDuration } from "@/src/calculations/units";
 import { calculateParallelGroups } from "@/src/features/insights/parallel";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
@@ -124,6 +129,24 @@ function TextRow({
       </span>
     </label>
   );
+}
+
+function formatMeanSd(mean: number | null, sd: number | null, digits = 3, suffix = "") {
+  if (mean === null) return "—";
+  const base = `${formatNumber(mean, digits)}${suffix}`;
+  return sd === null ? base : `${base} ± ${formatNumber(sd, digits)}${suffix}`;
+}
+
+function signalInputLabel(template: ReactionTemplate) {
+  return template.signalType === "absorbance" ? "吸光度" : "相对积分面积";
+}
+
+function signalDisplayName(template: ReactionTemplate) {
+  return template.signalType === "absorbance" ? "NH₃ 吸光度" : "环己酮肟 NMR 相对积分面积";
+}
+
+function recordWithReplicates(record: ExperimentRecord): ReturnType<typeof normalizeLegacyRecord> {
+  return normalizeLegacyRecord(record);
 }
 
 function BottomNav({ active, onChange }: { active: TabKey; onChange: (tab: TabKey) => void }) {
@@ -228,8 +251,117 @@ function ConfirmSheet({
   );
 }
 
+function ReplicateSheet({
+  template,
+  initialValues,
+  onDone,
+  onClose,
+  onToast,
+}: {
+  template: ReactionTemplate;
+  initialValues: Array<number | null | undefined>;
+  onDone: (values: Array<number | null>) => void;
+  onClose: () => void;
+  onToast: (message: string) => void;
+}) {
+  const padded = initialValues.length ? initialValues : [null, null, null];
+  const [values, setValues] = useState<Array<number | null>>(
+    [...padded, null, null, null].slice(0, Math.max(3, Math.min(6, padded.length))).map((value) => value ?? null),
+  );
+  const validValues = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  const stats = signalStatistics(validValues);
+  const label = signalInputLabel(template);
+  const rsdLimit = template.replicateRsdWarningPercent ?? 5;
+
+  function updateAt(index: number, value: number | null) {
+    setValues((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
+  }
+
+  function removeAt(index: number) {
+    if (values.length <= 1) {
+      onToast("至少保留 1 个平行样");
+      return;
+    }
+    setValues((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  }
+
+  function addValue() {
+    if (values.length >= 6) {
+      onToast("最多允许 6 个平行样");
+      return;
+    }
+    setValues((current) => [...current, null]);
+  }
+
+  return (
+    <div className="sheet-backdrop" role="dialog" aria-modal="true">
+      <button className="sheet-scrim" aria-label="关闭检测平行数据" onClick={onClose} />
+      <div className="bottom-sheet replicate-sheet">
+        <div className="sheet-handle" />
+        <div className="section-heading center-title">
+          <h2>检测平行数据</h2>
+          <button className="icon-button small" onClick={onClose} aria-label="关闭">
+            <X size={19} />
+          </button>
+        </div>
+        <div className="replicate-list">
+          {values.map((value, index) => (
+            <label className="replicate-row" key={index}>
+              <span>平行样 {index + 1}</span>
+              <input
+                value={value ?? ""}
+                onChange={(event) => updateAt(index, parseOptionalNumber(event.target.value))}
+                inputMode="decimal"
+                type="number"
+                step="any"
+                placeholder={label}
+              />
+              <button type="button" className="icon-button tiny danger" onClick={() => removeAt(index)} aria-label={`删除平行样 ${index + 1}`}>
+                <Trash2 size={15} />
+              </button>
+            </label>
+          ))}
+        </div>
+        <button className="link-action" onClick={addValue}>
+          <Plus size={16} />
+          添加一个平行样
+        </button>
+        <div className="replicate-stats">
+          <div>
+            <span>平均值</span>
+            <strong>{stats.mean === null ? "—" : formatCompact(stats.mean, 5)}</strong>
+          </div>
+          <div>
+            <span>标准差 SD</span>
+            <strong>{stats.sd === null ? "—" : formatCompact(stats.sd, 5)}</strong>
+          </div>
+          <div>
+            <span>RSD</span>
+            <strong>{stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`}</strong>
+          </div>
+        </div>
+        {stats.rsdPercent !== null && stats.rsdPercent > rsdLimit ? (
+          <div className="warning">
+            <AlertTriangle size={15} />
+            <span>RSD 超过 {formatNumber(rsdLimit, 1)}%，保存前建议复核检测重复性。</span>
+          </div>
+        ) : null}
+        <button
+          className="primary-button"
+          onClick={() => {
+            onDone(values);
+            onClose();
+          }}
+        >
+          完成
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ResultCard({ lab }: { lab: LabApi }) {
-  const { result, calculationError } = lab;
+  const { result, calculationError, replicateCalculation } = lab;
 
   if (!result) {
     return (
@@ -241,6 +373,11 @@ function ResultCard({ lab }: { lab: LabApi }) {
       </section>
     );
   }
+
+  const summary = replicateCalculation?.resultSummary;
+  const stats = replicateCalculation?.signalStatistics;
+  const replicateCount = summary?.replicateCount ?? 1;
+  const hasReplicates = replicateCount > 1;
 
   return (
     <section className="card result-card">
@@ -261,30 +398,53 @@ function ResultCard({ lab }: { lab: LabApi }) {
       <div className="result-primary">
         <div>
           <span className="metric-label">法拉第效率</span>
-          <strong>{formatNumber(result.faradaicEfficiencyPercent, 2)}%</strong>
+          <strong>
+            {hasReplicates && summary
+              ? formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%")
+              : `${formatNumber(result.faradaicEfficiencyPercent, 2)}%`}
+          </strong>
         </div>
         <div>
           <span className="metric-label">产率</span>
-          <strong>{formatNumber(result.yieldRate, 2)}</strong>
+          <strong>
+            {hasReplicates && summary
+              ? formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2)
+              : formatNumber(result.yieldRate, 2)}
+          </strong>
           <span className="metric-unit">{result.yieldUnit}</span>
         </div>
       </div>
+      {hasReplicates ? <div className="replicate-badge">n = {replicateCount}</div> : null}
       <div className="metric-grid">
         <div className="metric-mini">
-          <span className="metric-label">浓度</span>
-          <strong>{formatCompact(result.concentration, 4)}</strong>
-          <span className="metric-unit">{result.concentrationUnit}</span>
+          <span className="metric-label">{hasReplicates ? "平均检测信号" : "浓度"}</span>
+          <strong>{hasReplicates && stats ? formatCompact(stats.mean ?? 0, 5) : formatCompact(result.concentration, 4)}</strong>
+          <span className="metric-unit">{hasReplicates ? "signal" : result.concentrationUnit}</span>
         </div>
         <div className="metric-mini">
-          <span className="metric-label">{result.amountLabel}</span>
-          <strong>{formatCompact(result.amount, 4)}</strong>
-          <span className="metric-unit">{result.amountUnit}</span>
+          <span className="metric-label">{hasReplicates ? "信号 SD" : result.amountLabel}</span>
+          <strong>{hasReplicates && stats ? (stats.sd === null ? "—" : formatCompact(stats.sd, 5)) : formatCompact(result.amount, 4)}</strong>
+          <span className="metric-unit">{hasReplicates ? "sample SD" : result.amountUnit}</span>
         </div>
         <div className="metric-mini">
-          <span className="metric-label">理论电荷</span>
-          <strong>{formatCompact(result.theoreticalChargeC, 4)}</strong>
-          <span className="metric-unit">C</span>
+          <span className="metric-label">{hasReplicates ? "信号 RSD" : "理论电荷"}</span>
+          <strong>{hasReplicates && stats ? (stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`) : formatCompact(result.theoreticalChargeC, 4)}</strong>
+          <span className="metric-unit">{hasReplicates ? "" : "C"}</span>
         </div>
+        {hasReplicates && summary ? (
+          <>
+            <div className="metric-mini">
+              <span className="metric-label">平均浓度</span>
+              <strong>{formatCompact(summary.concentrationMean, 4)}</strong>
+              <span className="metric-unit">{summary.concentrationUnit}</span>
+            </div>
+            <div className="metric-mini">
+              <span className="metric-label">平均{summary.amountLabel}</span>
+              <strong>{formatCompact(summary.amountMean, 4)}</strong>
+              <span className="metric-unit">{summary.amountUnit}</span>
+            </div>
+          </>
+        ) : null}
       </div>
       {result.anomalyFlags.length ? (
         <div className="warning-list">
@@ -370,11 +530,14 @@ function AdvancedCard({ lab }: { lab: LabApi }) {
 
 function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: string) => void }) {
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showReplicates, setShowReplicates] = useState(false);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
-  const signalLabel =
-    lab.template.signalType === "absorbance" ? "NH₃ 吸光度" : "环己酮肟 NMR 相对积分面积";
+  const signalLabel = signalDisplayName(lab.template);
   const durationHint = formatDuration(lab.input.durationSeconds);
   const recentCatalysts = lab.suggestions.slice(0, 4);
+  const signalValues = getInputSignalValues(lab.input);
+  const signalStats = signalStatistics(signalValues);
+  const hasSignalReplicates = signalValues.length > 1;
 
   async function save() {
     const response = await lab.saveRecord();
@@ -384,7 +547,7 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
   function selectTemplate(templateId: string) {
     const nextTemplate = lab.templates.find((template) => template.id === templateId);
     if (
-      lab.input.signalValue !== null &&
+      signalValues.length > 0 &&
       nextTemplate &&
       nextTemplate.signalType !== lab.template.signalType
     ) {
@@ -458,12 +621,49 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
             placeholder="320.0"
             onChange={(value) => lab.updateInput({ chargeC: value })}
           />
-          <NumericRow
-            label={signalLabel}
-            value={lab.input.signalValue}
-            placeholder={lab.template.signalType === "absorbance" ? "0.426" : "0.426"}
-            onChange={(value) => lab.updateInput({ signalValue: value })}
-          />
+          <div
+            className={`form-row signal-row ${hasSignalReplicates ? "summary" : ""}`}
+            role={hasSignalReplicates ? "button" : undefined}
+            tabIndex={hasSignalReplicates ? 0 : undefined}
+            onClick={() => hasSignalReplicates && setShowReplicates(true)}
+            onKeyDown={(event) => {
+              if (hasSignalReplicates && (event.key === "Enter" || event.key === " ")) setShowReplicates(true);
+            }}
+          >
+            <span className="form-label signal-label">
+              <span>{signalLabel}</span>
+              <button
+                type="button"
+                className="inline-link"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setShowReplicates(true);
+                }}
+              >
+                ＋检测平行
+              </button>
+            </span>
+            {hasSignalReplicates ? (
+              <span className="form-control signal-summary">
+                <button type="button" className="replicate-count" onClick={() => setShowReplicates(true)}>
+                  {signalValues.length}个平行样 <ChevronRight size={14} />
+                </button>
+                <strong>{formatMeanSd(signalStats.mean, signalStats.sd, 3)}</strong>
+              </span>
+            ) : (
+              <span className="form-control">
+                <input
+                  value={lab.input.signalValue ?? lab.input.signalValues?.[0] ?? ""}
+                  onChange={(event) => lab.updateInput({ signalValue: parseOptionalNumber(event.target.value) })}
+                  inputMode="decimal"
+                  pattern="[0-9]*[.]?[0-9]*"
+                  placeholder="0.426"
+                  type="number"
+                  step="any"
+                />
+              </span>
+            )}
+          </div>
         </div>
         <div className="quick-action-row">
           <button
@@ -507,7 +707,7 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
       {pendingTemplateId ? (
         <ConfirmSheet
           title="切换反应类型"
-          message="新的反应类型使用不同检测方式，当前吸光度或积分数据会被清空。"
+          message="新的反应类型使用不同检测方式，当前检测信号和平行数据会被清空。"
           confirmText="继续切换"
           onCancel={() => setPendingTemplateId(null)}
           onConfirm={() => {
@@ -515,6 +715,15 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
             setPendingTemplateId(null);
             setShowTemplates(false);
           }}
+        />
+      ) : null}
+      {showReplicates ? (
+        <ReplicateSheet
+          template={lab.template}
+          initialValues={lab.input.signalValues ?? (lab.input.signalValue === null || lab.input.signalValue === undefined ? [] : [lab.input.signalValue])}
+          onDone={(values) => lab.updateInput({ signalValues: values })}
+          onClose={() => setShowReplicates(false)}
+          onToast={onToast}
         />
       ) : null}
     </main>
@@ -542,8 +751,12 @@ function RecordCard({
   onDelete: () => void;
   onRestore: () => void;
 }) {
-  const result = record.resultSnapshot;
-  const template = recordTemplate(record);
+  const normalized = recordWithReplicates(record);
+  const result = normalized.resultSnapshot;
+  const template = recordTemplate(normalized);
+  const stats = normalized.signalStatistics;
+  const summary = normalized.resultSummary;
+  const count = stats.count || 1;
   return (
     <section
       className="record-card"
@@ -572,15 +785,15 @@ function RecordCard({
         {formatCompact(record.potentialV, 2)} V · {record.durationSeconds} s · {formatCompact(record.chargeC, 2)} C
       </div>
       <div className="record-meta">
-        {signalName(record)}：{formatCompact(record.signalValue, 4)}
+        {signalName(normalized)}：{formatMeanSd(stats.mean, stats.sd, 4)} · n={count}
       </div>
       <div className="record-results">
         <div>
-          <strong>{formatNumber(result.faradaicEfficiencyPercent, 2)}%</strong>
+          <strong>{count > 1 ? formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%") : `${formatNumber(result.faradaicEfficiencyPercent, 2)}%`}</strong>
           <span>FE</span>
         </div>
         <div>
-          <strong>{formatNumber(result.yieldRate, 2)}</strong>
+          <strong>{count > 1 ? formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2) : formatNumber(result.yieldRate, 2)}</strong>
           <span>{result.yieldUnit}</span>
         </div>
       </div>
@@ -643,9 +856,12 @@ function DetailPage({
   onRestore: () => void;
   onExport: () => void;
 }) {
-  const template = recordTemplate(record);
-  const curve = record.parameterSnapshot.standardCurve;
-  const result = record.resultSnapshot;
+  const normalized = recordWithReplicates(record);
+  const template = recordTemplate(normalized);
+  const curve = normalized.parameterSnapshot.standardCurve;
+  const result = normalized.resultSnapshot;
+  const stats = normalized.signalStatistics;
+  const summary = normalized.resultSummary;
   return (
     <main className="stack detail-page">
       <div className="topbar detail-topbar">
@@ -661,7 +877,7 @@ function DetailPage({
       <section className="card detail-hero">
         <div className="record-top">
           <div>
-            <strong>{record.catalystName}</strong>
+            <strong>{normalized.catalystName}</strong>
             <span className="status-chip" style={{ color: template.accentColor }}>
               {template.shortName}
             </span>
@@ -670,13 +886,13 @@ function DetailPage({
             <span className={`status-chip ${record.status === "needsReview" ? "warn" : ""}`}>
               {record.status === "needsReview" ? "需检查" : "正常"}
             </span>
-            {record.revisionCount > 0 ? <span className="status-chip subtle">已修改 {record.revisionCount}</span> : null}
+            {normalized.revisionCount > 0 ? <span className="status-chip subtle">已修改 {normalized.revisionCount}</span> : null}
           </span>
         </div>
         <p>{template.name}</p>
         <div className="detail-times">
-          <span>创建时间：{formatDateTime(record.createdAt)}</span>
-          <span>修改时间：{formatDateTime(record.updatedAt)}</span>
+          <span>创建时间：{formatDateTime(normalized.createdAt)}</span>
+          <span>修改时间：{formatDateTime(normalized.updatedAt)}</span>
         </div>
       </section>
 
@@ -684,13 +900,40 @@ function DetailPage({
         <h2 className="card-title">原始数据</h2>
         <div className="detail-list">
           <span>测试电压</span>
-          <strong>{formatCompact(record.potentialV, 2)} V {template.voltageReference}</strong>
+          <strong>{formatCompact(normalized.potentialV, 2)} V {template.voltageReference}</strong>
           <span>测试时间</span>
-          <strong>{record.durationSeconds} s</strong>
+          <strong>{normalized.durationSeconds} s</strong>
           <span>总电荷量 Q</span>
-          <strong>{formatCompact(record.chargeC, 4)} C</strong>
-          <span>{signalName(record)}</span>
-          <strong>{formatCompact(record.signalValue, 6)}</strong>
+          <strong>{formatCompact(normalized.chargeC, 4)} C</strong>
+          <span>{signalName(normalized)}</span>
+          <strong>{formatMeanSd(stats.mean, stats.sd, 6)} · n={stats.count}</strong>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="card-title">检测平行数据</h2>
+        <div className="replicate-detail-list">
+          {normalized.replicateResults.map((item) => (
+            <div className="replicate-detail-row" key={item.index}>
+              <span>平行样 {item.index}</span>
+              <strong>{formatCompact(item.signalValue, 6)}</strong>
+              <em>FE {formatNumber(item.result.faradaicEfficiencyPercent, 2)}% · 产率 {formatNumber(item.result.yieldRate, 2)}</em>
+            </div>
+          ))}
+        </div>
+        <div className="replicate-stats detail-stats">
+          <div>
+            <span>平均值</span>
+            <strong>{stats.mean === null ? "—" : formatCompact(stats.mean, 5)}</strong>
+          </div>
+          <div>
+            <span>SD</span>
+            <strong>{stats.sd === null ? "—" : formatCompact(stats.sd, 5)}</strong>
+          </div>
+          <div>
+            <span>RSD</span>
+            <strong>{stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`}</strong>
+          </div>
         </div>
       </section>
 
@@ -698,15 +941,15 @@ function DetailPage({
         <h2 className="card-title">计算结果</h2>
         <div className="detail-list">
           <span>法拉第效率</span>
-          <strong>{formatNumber(result.faradaicEfficiencyPercent, 2)}%</strong>
+          <strong>{formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%")}</strong>
           <span>产率</span>
-          <strong>{formatNumber(result.yieldRate, 2)} {result.yieldUnit}</strong>
+          <strong>{formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2)} {result.yieldUnit}</strong>
           <span>浓度</span>
-          <strong>{formatCompact(result.concentration, 4)} {result.concentrationUnit}</strong>
+          <strong>{formatMeanSd(summary.concentrationMean, summary.concentrationSD, 4)} {result.concentrationUnit}</strong>
           <span>{result.amountLabel}</span>
-          <strong>{formatCompact(result.amount, 4)} {result.amountUnit}</strong>
+          <strong>{formatMeanSd(summary.amountMean, summary.amountSD, 4)} {result.amountUnit}</strong>
           <span>理论电荷</span>
-          <strong>{formatCompact(result.theoreticalChargeC, 4)} C</strong>
+          <strong>{formatMeanSd(summary.theoreticalChargeMean, summary.theoreticalChargeSD, 4)} C</strong>
         </div>
       </section>
 
@@ -739,7 +982,7 @@ function DetailPage({
           <FileDown size={18} />
           导出
         </button>
-        {record.deletedAt ? (
+        {normalized.deletedAt ? (
           <button onClick={onRestore}>
             <ArchiveRestore size={18} />
             恢复
@@ -766,20 +1009,26 @@ function EditRecordPage({
   onBack: () => void;
   onSaved: (message: string, record?: ExperimentRecord) => void;
 }) {
+  const normalized = recordWithReplicates(record);
+  const [showReplicates, setShowReplicates] = useState(false);
   const [input, setInput] = useState<ExperimentInput>({
-    reactionTemplateId: record.reactionTemplateId,
-    catalystName: record.catalystName,
-    potentialV: record.potentialV,
-    durationSeconds: record.durationSeconds,
-    chargeC: record.chargeC,
-    signalValue: record.signalValue,
+    reactionTemplateId: normalized.reactionTemplateId,
+    catalystName: normalized.catalystName,
+    potentialV: normalized.potentialV,
+    durationSeconds: normalized.durationSeconds,
+    chargeC: normalized.chargeC,
+    signalValues: normalized.signalValues,
+    signalValue: normalized.signalValues[0] ?? null,
   });
-  const template = record.parameterSnapshot.template;
-  const curve = record.parameterSnapshot.standardCurve;
-  const signalLabel = template.signalType === "absorbance" ? "NH₃ 吸光度" : "环己酮肟 NMR 相对积分面积";
+  const template = normalized.parameterSnapshot.template;
+  const curve = normalized.parameterSnapshot.standardCurve;
+  const signalLabel = signalDisplayName(template);
+  const signalValues = getInputSignalValues(input);
+  const signalStats = signalStatistics(signalValues);
+  const hasSignalReplicates = signalValues.length > 1;
   const preview = useMemo(() => {
     try {
-      return calculateExperiment({ input, template, standardCurve: curve });
+      return calculateExperimentReplicates({ input, template, standardCurve: curve });
     } catch {
       return null;
     }
@@ -837,29 +1086,69 @@ function EditRecordPage({
             placeholder="320.0"
             onChange={(value) => setInput((current) => ({ ...current, chargeC: value }))}
           />
-          <NumericRow
-            label={signalLabel}
-            value={input.signalValue}
-            placeholder="0.426"
-            onChange={(value) => setInput((current) => ({ ...current, signalValue: value }))}
-          />
+          <div
+            className={`form-row signal-row ${hasSignalReplicates ? "summary" : ""}`}
+            role={hasSignalReplicates ? "button" : undefined}
+            tabIndex={hasSignalReplicates ? 0 : undefined}
+            onClick={() => hasSignalReplicates && setShowReplicates(true)}
+            onKeyDown={(event) => {
+              if (hasSignalReplicates && (event.key === "Enter" || event.key === " ")) setShowReplicates(true);
+            }}
+          >
+            <span className="form-label signal-label">
+              <span>{signalLabel}</span>
+              <button
+                type="button"
+                className="inline-link"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setShowReplicates(true);
+                }}
+              >
+                ＋检测平行
+              </button>
+            </span>
+            {hasSignalReplicates ? (
+              <span className="form-control signal-summary">
+                <button type="button" className="replicate-count" onClick={() => setShowReplicates(true)}>
+                  {signalValues.length}个平行样 <ChevronRight size={14} />
+                </button>
+                <strong>{formatMeanSd(signalStats.mean, signalStats.sd, 3)}</strong>
+              </span>
+            ) : (
+              <span className="form-control">
+                <input
+                  value={input.signalValue ?? input.signalValues?.[0] ?? ""}
+                  onChange={(event) => {
+                    const value = parseOptionalNumber(event.target.value);
+                    setInput((current) => ({ ...current, signalValue: value, signalValues: value === null ? [null] : [value] }));
+                  }}
+                  inputMode="decimal"
+                  pattern="[0-9]*[.]?[0-9]*"
+                  placeholder="0.426"
+                  type="number"
+                  step="any"
+                />
+              </span>
+            )}
+          </div>
         </div>
       </section>
       {preview ? (
         <section className="card result-card">
           <div className="section-heading">
             <h2>重新计算结果</h2>
-            {preview.anomalyFlags.length ? <span className="status-chip warn">需检查</span> : <span className="status-chip">正常</span>}
+            {preview.result.anomalyFlags.length ? <span className="status-chip warn">需检查</span> : <span className="status-chip">正常</span>}
           </div>
           <div className="result-primary">
             <div>
               <span className="metric-label">法拉第效率</span>
-              <strong>{formatNumber(preview.faradaicEfficiencyPercent, 2)}%</strong>
+              <strong>{formatMeanSd(preview.resultSummary.faradaicEfficiencyMean, preview.resultSummary.faradaicEfficiencySD, 2, "%")}</strong>
             </div>
             <div>
               <span className="metric-label">产率</span>
-              <strong>{formatNumber(preview.yieldRate, 2)}</strong>
-              <span className="metric-unit">{preview.yieldUnit}</span>
+              <strong>{formatMeanSd(preview.resultSummary.yieldRateMean, preview.resultSummary.yieldRateSD, 2)}</strong>
+              <span className="metric-unit">{preview.result.yieldUnit}</span>
             </div>
           </div>
         </section>
@@ -873,6 +1162,15 @@ function EditRecordPage({
           保存修改
         </button>
       </div>
+      {showReplicates ? (
+        <ReplicateSheet
+          template={template}
+          initialValues={input.signalValues ?? (input.signalValue === null || input.signalValue === undefined ? [] : [input.signalValue])}
+          onDone={(values) => setInput((current) => ({ ...current, signalValues: values, signalValue: values.find((value): value is number => typeof value === "number" && Number.isFinite(value)) ?? null }))}
+          onClose={() => setShowReplicates(false)}
+          onToast={onSaved}
+        />
+      ) : null}
     </main>
   );
 }
@@ -903,8 +1201,8 @@ function RecordsPage({
       .filter((record) => record.catalystName.toLowerCase().includes(normalized))
       .sort((a, b) => {
         if (sort === "potentialV") return a.potentialV - b.potentialV;
-        if (sort === "fe") return b.resultSnapshot.faradaicEfficiencyPercent - a.resultSnapshot.faradaicEfficiencyPercent;
-        if (sort === "yield") return b.resultSnapshot.yieldRate - a.resultSnapshot.yieldRate;
+        if (sort === "fe") return recordWithReplicates(b).resultSummary.faradaicEfficiencyMean - recordWithReplicates(a).resultSummary.faradaicEfficiencyMean;
+        if (sort === "yield") return recordWithReplicates(b).resultSummary.yieldRateMean - recordWithReplicates(a).resultSummary.yieldRateMean;
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       });
   }, [lab.records, query, quickFilter, showTrash, sort, templateFilter]);
@@ -1288,6 +1586,7 @@ function TemplateEditorSheet({
   const [intercept, setIntercept] = useState<number | null>(curve.intercept);
   const [validMin, setValidMin] = useState<number | null>(curve.validMin ?? null);
   const [validMax, setValidMax] = useState<number | null>(curve.validMax ?? null);
+  const [rsdWarning, setRsdWarning] = useState<number | null>(template.replicateRsdWarningPercent ?? 5);
 
   async function save() {
     if (
@@ -1305,9 +1604,10 @@ function TemplateEditorSheet({
       templatePatch: {
         dilutionFactor,
         electrolyteVolumeMl: volumeMl,
-        electrodeAreaCm2: areaCm2,
-        voltageReference: voltageReference.trim() || template.voltageReference,
-      },
+          electrodeAreaCm2: areaCm2,
+          voltageReference: voltageReference.trim() || template.voltageReference,
+          replicateRsdWarningPercent: rsdWarning ?? template.replicateRsdWarningPercent ?? 5,
+        },
       curvePatch: {
         slope,
         intercept,
@@ -1343,6 +1643,7 @@ function TemplateEditorSheet({
           <NumericRow label="稀释倍数" value={dilutionFactor} placeholder="500" onChange={setDilutionFactor} />
           <NumericRow label="体积" value={volumeMl} unit="mL" placeholder="30" onChange={setVolumeMl} />
           <NumericRow label="面积" value={areaCm2} unit="cm²" placeholder="1" onChange={setAreaCm2} />
+          <NumericRow label="平行 RSD 阈值" value={rsdWarning} unit="%" placeholder="5" onChange={setRsdWarning} />
           <label className="form-row">
             <span className="form-label">电压参比</span>
             <span className="form-control">
@@ -1521,16 +1822,16 @@ export function ElectroCatalysisApp() {
   const [tab, setTab] = useState<TabKey>("calculate");
   const [toast, setToast] = useState("");
   const [installPrompt, setInstallPrompt] = useState<AppInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [online, setOnline] = useState(true);
+  const [installed, setInstalled] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    );
+  });
+  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
 
   useEffect(() => {
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    setInstalled(standalone);
-    setOnline(navigator.onLine);
-
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as AppInstallPromptEvent);
