@@ -109,7 +109,16 @@ npm run build
 - `docs/database.md`：IndexedDB 表结构、快照和备份说明
 - `docs/android.md`：Capacitor Android 打包准备与后续步骤
 
-当前已加入 `capacitor.config.json`。Android 原生工程需要在安装 Capacitor 依赖后生成。
+当前已加入 `capacitor.config.json`，并已生成 Android 原生工程。
+当前已生成 `android/` 工程，并新增：
+
+```bash
+npm run build:mobile
+npm run android:sync
+npm run android:debug
+```
+
+当前环境中 `android:debug` 受 Gradle 首次下载速度影响尚未产出 APK；`android:sync` 已验证通过。
 
 ## 旧网页差异说明
 

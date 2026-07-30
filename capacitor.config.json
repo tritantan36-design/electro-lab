@@ -1,7 +1,7 @@
 {
   "appId": "cn.minc.electrocatalysislab",
   "appName": "电催化实验计算",
-  "webDir": "dist/client",
+  "webDir": "dist-mobile",
   "server": {
     "androidScheme": "https"
   },

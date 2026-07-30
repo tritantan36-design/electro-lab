@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">电催化实验计算</string>
+    <string name="title_activity_main">电催化实验计算</string>
+    <string name="package_name">cn.minc.electrocatalysislab</string>
+    <string name="custom_url_scheme">cn.minc.electrocatalysislab</string>
+</resources>

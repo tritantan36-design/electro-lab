@@ -106,7 +106,9 @@ export function useElectroLab() {
   }, [theme]);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+    const canUseServiceWorker =
+      window.location.protocol === "https:" || window.location.hostname === "localhost";
+    if ("serviceWorker" in navigator && canUseServiceWorker) {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
   }, []);
