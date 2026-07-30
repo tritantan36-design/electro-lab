@@ -105,6 +105,7 @@ npm run build
 
 ## 交付文档
 
+- `DEVELOPMENT_STATUS.md`：当前暂停状态、验证结果、阻塞点、恢复条件和待办
 - `docs/formulas.md`：公式、单位和异常提示说明
 - `docs/database.md`：IndexedDB 表结构、快照和备份说明
 - `docs/android.md`：Capacitor Android 打包准备与后续步骤

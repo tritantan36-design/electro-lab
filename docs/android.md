@@ -45,4 +45,6 @@ npx cap open android
 - PWA 的 service worker 在生产环境注册；Capacitor WebView 下主要依赖本地资源，不依赖 service worker 完成首次离线可用。
 - 打包前建议在手机浏览器中先验证新增、编辑、导出、备份和恢复流程。
 - 当前环境中已生成 Android 工程，`npm run android:sync` 已通过。
-- 当前环境中 `npm run android:debug` 卡在 Gradle 8.14.3 首次下载，10 分钟到约 10% 后超时，尚未产出 APK。网络恢复后重复执行同一命令即可继续。
+- Gradle 8.14.3 已下载完成。
+- 当前环境默认使用 Java 8，且 `javac` 不可用。Android Gradle 构建需要 JDK 17，因此尚未产出 APK。
+- 在 JDK 17 配置完成前，不再执行 `npm run android:debug`。
