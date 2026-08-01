@@ -2455,7 +2455,7 @@ function InsightsPage({ lab }: { lab: LabApi }) {
   );
   const [customStart, setCustomStart] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("electro-insight-start") ?? ""));
   const [customEnd, setCustomEnd] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("electro-insight-end") ?? ""));
-  const [openSheet, setOpenSheet] = useState<"catalyst" | "reaction" | "range" | "customRange" | null>(null);
+  const [openSheet, setOpenSheet] = useState<"catalyst" | "reaction" | "range" | "customRange" | "exclusions" | null>(null);
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
   const [focusedRecordId, setFocusedRecordId] = useState<string | null>(null);
   const resetInsightDetailState = () => {
@@ -2482,7 +2482,7 @@ function InsightsPage({ lab }: { lab: LabApi }) {
   const selectedReactionTemplate = lab.templates.find((template) => template.id === reactionFilter);
   const selectedReactionLabel = selectedReactionTemplate?.shortName ?? "选择反应";
   const isTimeRangeComplete = timeRange !== "custom" || Boolean(customStart && customEnd);
-  const isInsightFilterComplete = Boolean(isTimeRangeComplete && effectiveCatalyst && selectedReactionTemplate);
+  const isInsightFilterComplete = Boolean(isTimeRangeComplete && effectiveCatalyst && reactionFilter !== "all" && selectedReactionTemplate);
   const insight = useMemo(() => {
     if (!isInsightFilterComplete) return emptyMaterialInsight(dateRange);
     return buildMaterialInsight({
@@ -2541,6 +2541,20 @@ function InsightsPage({ lab }: { lab: LabApi }) {
           <span>{insightTimeLabel(timeRange, customStart, customEnd)}</span>
         </div>
       </section>
+      <section className="card insight-scope-card">
+        <div className="section-heading">
+          <h2>当前比较范围</h2>
+          <span className={`status-chip ${isInsightFilterComplete ? "success" : ""}`}>{isInsightFilterComplete ? `${insight.records.length} 条记录` : "待完成筛选"}</span>
+        </div>
+        <p className="muted-copy">{selectedCatalystLabel} · {selectedReactionLabel} · {insightTimeLabel(timeRange, customStart, customEnd)}</p>
+        {isInsightFilterComplete && insight.records.length ? (
+          <div className="insight-scope-stats">
+            <span>实验数量 <b>{insight.assessment.experimentCountRecords.length}</b></span>
+            <span>FE可比 <b>{insight.assessment.ammoniaFeRecords.length}</b></span>
+            <span>产率可比 <b>{insight.assessment.yieldRecords.length}</b></span>
+          </div>
+        ) : null}
+      </section>
       {!catalystOptions.length ? (
         <section className="card">
           <p className="empty-state">暂无实验记录</p>
@@ -2596,6 +2610,14 @@ function InsightsPage({ lab }: { lab: LabApi }) {
               <p>
                 当前记录暂不直接平均：{insight.summary.comparabilityReasons.join("、")}。请选择具体反应或统一实验条件后查看平均 {selectedFeLabel}、平均产率和性能趋势。
               </p>
+              {insight.assessment.excludedRecords.length ? <button className="secondary-button compact" onClick={() => setOpenSheet("exclusions")}>查看排除原因</button> : null}
+            </section>
+          ) : null}
+          {insight.summary.comparable && insight.assessment.excludedRecords.length ? (
+            <section className="card notice-card">
+              <AlertTriangle size={17} />
+              <p>有 {insight.assessment.excludedRecords.length} 条记录缺少可用于当前图表的有效数据，未按 0 计入。</p>
+              <button className="secondary-button compact" onClick={() => setOpenSheet("exclusions")}>查看排除原因</button>
             </section>
           ) : null}
           <section className="card">
@@ -2793,6 +2815,22 @@ function InsightsPage({ lab }: { lab: LabApi }) {
           }}
           onClose={() => setOpenSheet(null)}
         />
+      ) : null}
+      {openSheet === "exclusions" ? (
+        <BottomSheet title="数据可比性说明" onClose={() => setOpenSheet(null)}>
+          <p className="muted-copy">实验数量仍基于当前筛选记录；FE 和产率图表只使用对应指标有效且单位、实验条件可比的记录。</p>
+          <div className="exclusion-list">
+            {insight.assessment.excludedRecords.map((item) => (
+              <div className="parallel-row" key={item.record.id}>
+                <div>
+                  <strong>{item.record.catalystName}</strong>
+                  <span>{formatDateTime(item.record.createdAt)} · {item.record.id}</span>
+                </div>
+                <span>{item.reasons.join("、")}</span>
+              </div>
+            ))}
+          </div>
+        </BottomSheet>
       ) : null}
       {openSheet === "range" ? (
         <SingleSelectSheet
