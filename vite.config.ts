@@ -44,6 +44,10 @@ export default defineConfig(async () => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    define: {
+      __BUILD_ID__: JSON.stringify(`web-${Date.now().toString(36)}`),
+      __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,

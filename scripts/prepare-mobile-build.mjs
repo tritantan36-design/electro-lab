@@ -1,4 +1,4 @@
-import { copyFile, mkdir, stat } from "node:fs/promises";
+import { copyFile, mkdir, rm, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const dist = resolve("dist-mobile");
@@ -7,11 +7,11 @@ const rootIndex = resolve(dist, "index.html");
 
 await mkdir(dist, { recursive: true });
 await copyFile(nestedIndex, rootIndex);
+await rm(resolve(dist, "sw.js"), { force: true });
 
 const requiredFiles = [
   "index.html",
   "manifest.webmanifest",
-  "sw.js",
   "favicon.svg",
   "icon-192.png",
   "icon-512.png",

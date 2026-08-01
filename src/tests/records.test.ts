@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { calculateExperiment } from "@/src/calculations";
 import { buildUpdatedRecord, validateCompleteInput } from "@/src/features/experiments/records";
+import { buildParameterSnapshot, hasCompleteParameterSnapshot } from "@/src/features/experiments/snapshots";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 
 const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
+const nitriteCurve = defaultStandardCurves.find((item) => item.type === "nitrite")!;
 
 function makeRecord(input: ExperimentInput): ExperimentRecord {
   const result = calculateExperiment({ input, template, standardCurve: curve });
@@ -69,10 +71,161 @@ describe("experiment record editing", () => {
     expect(updated.catalystName).toBe("Bi-CeOx-2");
     expect(updated.revisionCount).toBe(1);
     expect(updated.updatedAt).toBe("2026-07-30T13:00:00.000Z");
-    expect(updated.resultSnapshot.faradaicEfficiencyPercent).toBeLessThan(
-      previous.resultSnapshot.faradaicEfficiencyPercent,
+    expect(updated.resultSnapshot!.faradaicEfficiencyPercent).toBeLessThan(
+      previous.resultSnapshot!.faradaicEfficiencyPercent,
     );
     expect(revision.previousData).toBe(previous);
     expect(revision.newData).toBe(updated);
+  });
+
+  it("stores normalized replicate arrays when editing records", () => {
+    const previousInput: ExperimentInput = {
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    };
+    const previous = makeRecord(previousInput);
+    const nextInput: ExperimentInput = {
+      ...previousInput,
+      signalValues: [0.418, null, 0.426, 0.434],
+      signalValue: 0.418,
+    };
+
+    const { updated } = buildUpdatedRecord({
+      previous,
+      nextInput,
+      now: "2026-07-30T13:00:00.000Z",
+      revisionId: "rev-2",
+    });
+
+    expect(updated.signalValues).toEqual([0.418, 0.426, 0.434]);
+    expect(updated.signalStatistics?.count).toBe(3);
+    expect(updated.replicateResults).toHaveLength(3);
+    expect(updated.resultSummary?.replicateCount).toBe(3);
+    expect(updated.inputSnapshot.signalValues).toEqual([0.418, 0.426, 0.434]);
+    expect(updated.inputSnapshot.signalValue).toBe(0.418);
+  });
+
+  it("allows NO2-only detection for nitrate-to-ammonia records without fake NH3 results", () => {
+    const previousInput: ExperimentInput = {
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    };
+    const previous = {
+      ...makeRecord(previousInput),
+      parameterSnapshot: buildParameterSnapshot({
+        template,
+        standardCurve: curve,
+        calculatedAt: "2026-07-30T12:00:00.000Z",
+        nitriteCurve,
+      }),
+    };
+    const nextInput: ExperimentInput = {
+      ...previousInput,
+      signalValue: null,
+      signalValues: [null],
+      nitriteByproduct: {
+        enabled: true,
+        signalValue: 0.1,
+        signalValues: [0.095, null, 0.1, 0.105],
+        dilutionFactor: 1,
+        standardCurveId: nitriteCurve.id,
+      },
+    };
+
+    const { updated } = buildUpdatedRecord({
+      previous,
+      nextInput,
+      now: "2026-07-30T13:00:00.000Z",
+      revisionId: "rev-no2",
+    });
+
+    expect(updated.resultSnapshot).toBeNull();
+    expect(updated.resultSummary).toBeUndefined();
+    expect(updated.signalValues).toEqual([]);
+    expect(updated.nitriteByproduct?.resultSummary?.replicateCount).toBe(3);
+    expect(updated.nitriteByproduct?.resultSummary?.faradaicEfficiencyMean).toBeGreaterThan(0);
+    expect(updated.nitriteByproduct?.resultSummary?.detectedProductsTotalFE).toBeNull();
+  });
+
+  it("requires at least one primary or NO2 detection signal", () => {
+    const previousInput: ExperimentInput = {
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    };
+    const previous = makeRecord(previousInput);
+
+    expect(() =>
+      buildUpdatedRecord({
+        previous,
+        nextInput: {
+          ...previousInput,
+          signalValue: null,
+          signalValues: [null],
+          nitriteByproduct: {
+            enabled: true,
+            signalValue: null,
+            signalValues: [null],
+            dilutionFactor: 1,
+            standardCurveId: nitriteCurve.id,
+          },
+        },
+        now: "2026-07-30T13:00:00.000Z",
+        revisionId: "rev-empty",
+      }),
+    ).toThrow("请至少输入 NH₃或NO₂⁻检测信号");
+  });
+
+  it("records a complete parameter snapshot for edited legacy records", () => {
+    const previousInput: ExperimentInput = {
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    };
+    const previous = makeRecord(previousInput);
+
+    expect(hasCompleteParameterSnapshot(previous.parameterSnapshot)).toBe(false);
+
+    const { updated } = buildUpdatedRecord({
+      previous,
+      nextInput: previousInput,
+      now: "2026-07-30T13:00:00.000Z",
+      revisionId: "rev-3",
+    });
+
+    expect(hasCompleteParameterSnapshot(updated.parameterSnapshot)).toBe(true);
+    expect(updated.parameterSnapshot.electronNumber).toBe(8);
+    expect(updated.parameterSnapshot.standardCurveSlope).toBe(curve.slope);
+    expect(updated.parameterSnapshot.faradayConstant).toBe(96485);
+  });
+
+  it("builds standalone snapshots with curve and formula metadata", () => {
+    const snapshot = buildParameterSnapshot({
+      template,
+      standardCurve: curve,
+      calculatedAt: "2026-07-30T13:00:00.000Z",
+    });
+
+    expect(snapshot.reactionTemplateId).toBe("no3-to-nh3");
+    expect(snapshot.standardCurveId).toBe(curve.id);
+    expect(snapshot.standardCurveSnapshot?.standardCurveEquationConvention).toBe(
+      "signal = slope * concentration + intercept",
+    );
+    expect(snapshot.formulaVersion).toBeTruthy();
+    expect(snapshot.appVersion).toBe("1.0.9");
   });
 });

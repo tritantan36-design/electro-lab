@@ -34,7 +34,8 @@ import {
   type BackupMergeReport,
   type BackupPayload,
 } from "@/src/features/backup/backup";
-import { APP_VERSION } from "@/src/config/appMeta";
+import { APP_VERSION, APP_VERSION_CODE } from "@/src/config/appMeta";
+import { BUILD_ID } from "@/src/config/buildInfo";
 
 const DRAFT_ID = "active";
 const DEFAULT_CURVE_R2_WARNING_THRESHOLD = 0.99;
@@ -710,8 +711,8 @@ export function useElectroLab() {
   const createBackup = useCallback(async () => {
     return createBackupPayload({
       appVersion: APP_VERSION,
-      versionCode: 9,
-      buildId: "dev",
+      versionCode: APP_VERSION_CODE,
+      buildId: BUILD_ID,
       records: (await db.experimentRecords.toArray()).map(normalizeLegacyRecord),
       curves: await db.standardCurves.toArray(),
       revisions: await db.experimentRevisions.toArray(),

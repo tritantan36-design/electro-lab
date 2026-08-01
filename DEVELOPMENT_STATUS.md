@@ -39,20 +39,22 @@
 - Android debug APK 构建
 - 自动测试
 - JSON 完整备份与恢复闭环：版本化备份格式、只读校验、导入预览、按 ID 合并和事务替换；默认不导出未保存草稿
+- 稳定性建设阶段 2：核心计算金标准测试与 `docs/calculation-golden-cases.md`
+- 稳定性建设阶段 3：Capacitor Android 不注册 Service Worker，原生平台一次性清理旧 Cache Storage，移动端 buildId/版本/构建时间可见
 
 ## 当前验证结果
 
-- `npm test`：通过，9 个测试文件，79 个测试用例通过
+- `npm test`：通过，11 个测试文件，90 个测试用例通过
 - `npm run lint`：通过
 - `npm run build`：通过
 - `npm run build:mobile`：通过
 - `npm run android:sync`：通过
 - `.\gradlew.bat assembleDebug --no-problems-report`：通过
-- `android\app\build\outputs\apk\debug\app-debug.apk`：已生成，4,716,075 bytes，更新时间 2026-07-31 15:33:14
-- `outputs\app-debug.apk`：已复制同版本 APK，4,716,075 bytes，更新时间 2026-07-31 15:33:14
-- `outputs\app-debug-1.0.6.apk`：已复制同版本 APK，4,716,075 bytes，更新时间 2026-07-31 15:33:14
+- `android\app\build\outputs\apk\debug\app-debug.apk`：当前版本 1.0.9（versionCode 10），4,727,620 bytes，更新时间 2026-08-01 19:07:36
+- `outputs\app-debug-1.0.9.apk`：已复制同版本 APK，4,727,620 bytes，更新时间 2026-08-01 19:07:36
+- 移动端 buildId：`mobile-msa9o1of`；构建时间：`2026-08-01T11:06:55.743Z`
 - 开发预览服务未保留；这不影响 Web 构建、移动端静态资源同步或 Android APK 产物
-- 已针对覆盖安装保留旧缓存的情况修订：移动端 JS/CSS 使用稳定文件名，service worker 缓存版本升级为 `electrocatalysis-lab-v2`
+- 已针对覆盖安装保留旧缓存的情况修订：Web/PWA 保留 Service Worker；Capacitor Android 不注册 Service Worker，首次升级一次性注销旧 Worker 并清理 Cache Storage，不触碰 IndexedDB、Dexie 或业务 localStorage
 
 ## Android 构建环境
 
@@ -72,8 +74,11 @@ Gradle: 8.14.3
 Android SDK Platform: android-36
 APK: C:\Users\minc\Documents\Codex\2026-07-21\yo\android\app\build\outputs\apk\debug\app-debug.apk
 应用包名: cn.minc.electrocatalysislab
-versionName: 1.0.6
-versionCode: 7
+versionName: 1.0.9
+versionCode: 10
+buildId: mobile-msa9o1of
+APK size: 4,727,620 bytes
+APK SHA-256: 3660dfb189306e49d973a7f91c9cbc1cb35cc93921f0292e8db28b3fa10b4094
 ```
 
 ## 构建注意事项

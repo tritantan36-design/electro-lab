@@ -47,6 +47,7 @@ import {
   YAxis,
 } from "recharts";
 import { anomalyDetail } from "@/src/calculations/anomalies";
+import { Capacitor } from "@capacitor/core";
 import {
   curveEquationLabel,
   curveSignalLabel,
@@ -63,7 +64,7 @@ import {
 } from "@/src/calculations/replicates";
 import { formatDuration } from "@/src/calculations/units";
 import { calculateParallelGroups } from "@/src/features/insights/parallel";
-import { summarizeBackup, validateBackup, type BackupPayload } from "@/src/features/backup/backup";
+import { DATABASE_VERSION, summarizeBackup, validateBackup, type BackupPayload } from "@/src/features/backup/backup";
 import {
   buildCatalystOptions,
   buildDateRange,
@@ -100,6 +101,8 @@ import {
   summarizeCurveTypes,
 } from "@/src/features/standardCurves/lifecycle";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
+import { APP_VERSION, APP_VERSION_CODE } from "@/src/config/appMeta";
+import { BUILD_ID, BUILD_TIME } from "@/src/config/buildInfo";
 import type {
   CurveQualityStatus,
   ExperimentInput,
@@ -3884,6 +3887,14 @@ function SettingsPage({
       </section>
 
       <section className="settings-group">
+        <h2>应用信息</h2>
+        <SettingsRow icon={<Smartphone size={20} />} title="版本" detail={`${APP_VERSION}（${APP_VERSION_CODE}）`} />
+        <SettingsRow icon={<CalendarDays size={20} />} title="构建时间" detail={BUILD_TIME} />
+        <SettingsRow icon={<LineChartIcon size={20} />} title="前端 buildId" detail={BUILD_ID} />
+        <SettingsRow icon={<DatabaseBackup size={20} />} title="数据库版本" detail={`Dexie v${DATABASE_VERSION}`} />
+      </section>
+
+      <section className="settings-group">
         <h2>其他</h2>
         <SettingsRow
           icon={<Smartphone size={20} />}
@@ -4082,6 +4093,11 @@ function ElectroCatalysisAppInner() {
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
 
   useEffect(() => {
+    if (!Capacitor.isNativePlatform() && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js").catch((error) => {
+        console.warn("PWA service worker registration failed", error);
+      });
+    }
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as AppInstallPromptEvent);
