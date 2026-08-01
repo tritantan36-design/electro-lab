@@ -18,6 +18,7 @@ import {
   FileDown,
   FileSpreadsheet,
   FlaskConical,
+  LineChart as LineChartIcon,
   ListFilter,
   Moon,
   Plus,
@@ -31,11 +32,13 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type ReactNode } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  ComposedChart,
+  Line,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -43,7 +46,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { anomalyLabel } from "@/src/calculations/anomalies";
+import { anomalyDetail } from "@/src/calculations/anomalies";
+import {
+  curveEquationLabel,
+  curveSignalLabel,
+  curveTypeLabel,
+  linearRegression,
+  validCurvePoints,
+  type CurveFitResult,
+} from "@/src/calculations/standardCurve";
 import {
   calculateExperimentReplicates,
   getInputSignalValues,
@@ -52,15 +63,61 @@ import {
 } from "@/src/calculations/replicates";
 import { formatDuration } from "@/src/calculations/units";
 import { calculateParallelGroups } from "@/src/features/insights/parallel";
+import { summarizeBackup, validateBackup, type BackupPayload } from "@/src/features/backup/backup";
+import {
+  buildCatalystOptions,
+  buildDateRange,
+  buildMaterialInsight,
+  emptyMaterialInsight,
+  formatMonthTitle,
+  type InsightTimeRangeKey,
+} from "@/src/features/insights/material";
+import {
+  applyRecordFilters,
+  hasActiveRecordFilters,
+  type RecordFilterState,
+  type RecordSortKey,
+  type RecordTimeFilter,
+} from "@/src/features/experiments/filters";
+import {
+  curveForTemplateType,
+  curveTypeOrder,
+  defaultCurveForType,
+  nextCurveVersion,
+  normalizeStandardCurve,
+} from "@/src/features/standardCurves/curves";
+import {
+  canDeleteCurve,
+  curveInterceptUnit,
+  curveReferencedCount,
+  curveSlopeUnit,
+  curveSourceLabel,
+  curveStatusLabel,
+  isHistoricalCurve,
+  isSelectableCurve,
+  prepareEditedCurve,
+  splitCurvesByStatus,
+  summarizeCurveTypes,
+} from "@/src/features/standardCurves/lifecycle";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
-import type { ExperimentInput, ExperimentRecord, ReactionTemplate, ThemeMode } from "@/src/types/domain";
-import { downloadText, recordsToCsv, recordsToExcelHtml } from "@/src/utils/export";
+import type {
+  CurveQualityStatus,
+  ExperimentInput,
+  ExperimentRecord,
+  NitriteByproductInput,
+  ReactionTemplate,
+  StandardCurve,
+  StandardCurvePoint,
+  StandardCurveType,
+  ThemeMode,
+  AnomalyFlag,
+} from "@/src/types/domain";
+import { downloadText, recordsToCsv, recordsToExcelHtml, recordsToLongCsv, standardCurvesToCsv } from "@/src/utils/export";
 import { formatCompact, formatDateTime, formatNumber, parseOptionalNumber } from "@/src/utils/format";
+import { createId } from "@/src/utils/id";
 
 type LabApi = ReturnType<typeof useElectroLab>;
-type BackupPayload = Awaited<ReturnType<LabApi["createBackup"]>>;
 type TabKey = "calculate" | "records" | "insights" | "settings";
-type SortKey = "createdAt" | "potentialV" | "fe" | "yield";
 type RecordQuickFilter = "all" | "needsReview" | "modified";
 
 interface AppInstallPromptEvent extends Event {
@@ -145,6 +202,10 @@ function signalDisplayName(template: ReactionTemplate) {
   return template.signalType === "absorbance" ? "NH₃ 吸光度" : "环己酮肟 NMR 相对积分面积";
 }
 
+function primaryProductLabel(template: ReactionTemplate) {
+  return template.product === "ammonia" ? "NH₃" : "环己酮肟";
+}
+
 function recordWithReplicates(record: ExperimentRecord): ReturnType<typeof normalizeLegacyRecord> {
   return normalizeLegacyRecord(record);
 }
@@ -222,12 +283,14 @@ function ConfirmSheet({
   title,
   message,
   confirmText,
+  danger = false,
   onConfirm,
   onCancel,
 }: {
   title: string;
   message: string;
   confirmText: string;
+  danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -242,7 +305,7 @@ function ConfirmSheet({
           <button className="secondary-button" onClick={onCancel}>
             取消
           </button>
-          <button className="primary-button" onClick={onConfirm}>
+          <button className={danger ? "primary-button danger" : "primary-button"} onClick={onConfirm}>
             {confirmText}
           </button>
         </div>
@@ -251,15 +314,111 @@ function ConfirmSheet({
   );
 }
 
+function BottomSheet({
+  title,
+  children,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  return (
+    <div className="sheet-backdrop" role="dialog" aria-modal="true">
+      <button className="sheet-scrim" aria-label={`关闭${title}`} onClick={onClose} />
+      <div className="bottom-sheet filter-sheet">
+        <div className="sheet-handle" />
+        <div className="section-heading center-title">
+          <h2>{title}</h2>
+          <button className="icon-button small" onClick={onClose} aria-label="关闭">
+            <X size={19} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function FilterChip({
+  label,
+  active,
+  onClick,
+  onClear,
+}: {
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+  onClear?: () => void;
+}) {
+  return (
+    <button className={`filter-chip ${active ? "active" : ""}`} onClick={onClick}>
+      <span>{label}</span>
+      {active && onClear ? (
+        <X
+          size={15}
+          onClick={(event) => {
+            event.stopPropagation();
+            onClear();
+          }}
+        />
+      ) : (
+        <ChevronDown size={16} />
+      )}
+    </button>
+  );
+}
+
+function SingleSelectSheet<T extends string>({
+  title,
+  options,
+  value,
+  onSelect,
+  onClose,
+}: {
+  title: string;
+  options: Array<{ value: T; label: string; description?: string }>;
+  value: T;
+  onSelect: (value: T) => void | false;
+  onClose: () => void;
+}) {
+  return (
+    <BottomSheet title={title} onClose={onClose}>
+      <div className="select-list">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            className={`select-row ${option.value === value ? "active" : ""}`}
+            onClick={() => {
+              const shouldClose = onSelect(option.value);
+              if (shouldClose !== false) onClose();
+            }}
+          >
+            <span className="select-check">{option.value === value ? <Check size={17} /> : null}</span>
+            <span>
+              <strong>{option.label}</strong>
+              {option.description ? <em>{option.description}</em> : null}
+            </span>
+          </button>
+        ))}
+      </div>
+    </BottomSheet>
+  );
+}
+
 function ReplicateSheet({
   template,
   initialValues,
+  title = "检测平行数据",
+  signalLabel,
   onDone,
   onClose,
   onToast,
 }: {
   template: ReactionTemplate;
   initialValues: Array<number | null | undefined>;
+  title?: string;
+  signalLabel?: string;
   onDone: (values: Array<number | null>) => void;
   onClose: () => void;
   onToast: (message: string) => void;
@@ -270,7 +429,7 @@ function ReplicateSheet({
   );
   const validValues = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   const stats = signalStatistics(validValues);
-  const label = signalInputLabel(template);
+  const label = signalLabel ?? signalInputLabel(template);
   const rsdLimit = template.replicateRsdWarningPercent ?? 5;
 
   function updateAt(index: number, value: number | null) {
@@ -299,7 +458,7 @@ function ReplicateSheet({
       <div className="bottom-sheet replicate-sheet">
         <div className="sheet-handle" />
         <div className="section-heading center-title">
-          <h2>检测平行数据</h2>
+          <h2>{title}</h2>
           <button className="icon-button small" onClick={onClose} aria-label="关闭">
             <X size={19} />
           </button>
@@ -360,16 +519,44 @@ function ReplicateSheet({
   );
 }
 
+function AnomalyList({ flags }: { flags: AnomalyFlag[] }) {
+  if (!flags.length) return null;
+  return (
+    <div className="warning-list">
+      {flags.map((flag) => {
+        const detail = anomalyDetail(flag);
+        return (
+          <details className="warning anomaly-detail" key={flag}>
+            <summary>
+              <AlertTriangle size={15} />
+              <span>{detail.title}</span>
+            </summary>
+            <p>{detail.description}</p>
+            <em>{detail.checks.join("；")}</em>
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
 function ResultCard({ lab }: { lab: LabApi }) {
   const { result, calculationError, replicateCalculation } = lab;
+  const nitriteSummary = lab.nitriteByproductCalculation?.resultSummary;
+  const nitriteAnomalies = lab.nitriteByproductCalculation?.anomalies ?? [];
+  const hasAnyResult = Boolean(result || nitriteSummary);
 
-  if (!result) {
+  if (!hasAnyResult) {
     return (
       <section className="card result-card">
         <div className="section-heading">
           <h2>计算结果</h2>
         </div>
-        <p className="empty-state">{calculationError || "输入实验数据后自动计算"}</p>
+        <p className="empty-state">
+          {lab.input.nitriteByproduct?.enabled
+            ? lab.nitriteByproductCalculation?.errorMessage ?? calculationError ?? "输入 NH₃或NO₂⁻检测信号后自动计算"
+            : calculationError || "输入实验数据后自动计算"}
+        </p>
       </section>
     );
   }
@@ -378,12 +565,14 @@ function ResultCard({ lab }: { lab: LabApi }) {
   const stats = replicateCalculation?.signalStatistics;
   const replicateCount = summary?.replicateCount ?? 1;
   const hasReplicates = replicateCount > 1;
+  const allFlags = [...(result?.anomalyFlags ?? []), ...nitriteAnomalies];
+  const productLabel = primaryProductLabel(lab.template);
 
   return (
     <section className="card result-card">
       <div className="section-heading">
         <h2>计算结果</h2>
-        {result.anomalyFlags.length ? (
+        {allFlags.length ? (
           <span className="status-chip warn">
             <AlertTriangle size={14} />
             需检查
@@ -395,67 +584,100 @@ function ResultCard({ lab }: { lab: LabApi }) {
           </span>
         )}
       </div>
-      <div className="result-primary">
-        <div>
-          <span className="metric-label">法拉第效率</span>
-          <strong>
-            {hasReplicates && summary
-              ? formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%")
-              : `${formatNumber(result.faradaicEfficiencyPercent, 2)}%`}
-          </strong>
-        </div>
-        <div>
-          <span className="metric-label">产率</span>
-          <strong>
-            {hasReplicates && summary
-              ? formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2)
-              : formatNumber(result.yieldRate, 2)}
-          </strong>
-          <span className="metric-unit">{result.yieldUnit}</span>
-        </div>
-      </div>
-      {hasReplicates ? <div className="replicate-badge">n = {replicateCount}</div> : null}
-      <div className="metric-grid">
-        <div className="metric-mini">
-          <span className="metric-label">{hasReplicates ? "平均检测信号" : "浓度"}</span>
-          <strong>{hasReplicates && stats ? formatCompact(stats.mean ?? 0, 5) : formatCompact(result.concentration, 4)}</strong>
-          <span className="metric-unit">{hasReplicates ? "signal" : result.concentrationUnit}</span>
-        </div>
-        <div className="metric-mini">
-          <span className="metric-label">{hasReplicates ? "信号 SD" : result.amountLabel}</span>
-          <strong>{hasReplicates && stats ? (stats.sd === null ? "—" : formatCompact(stats.sd, 5)) : formatCompact(result.amount, 4)}</strong>
-          <span className="metric-unit">{hasReplicates ? "sample SD" : result.amountUnit}</span>
-        </div>
-        <div className="metric-mini">
-          <span className="metric-label">{hasReplicates ? "信号 RSD" : "理论电荷"}</span>
-          <strong>{hasReplicates && stats ? (stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`) : formatCompact(result.theoreticalChargeC, 4)}</strong>
-          <span className="metric-unit">{hasReplicates ? "" : "C"}</span>
-        </div>
-        {hasReplicates && summary ? (
-          <>
-            <div className="metric-mini">
-              <span className="metric-label">平均浓度</span>
-              <strong>{formatCompact(summary.concentrationMean, 4)}</strong>
-              <span className="metric-unit">{summary.concentrationUnit}</span>
+      <div className="product-result-list">
+        {result ? (
+          <article className="product-result-card">
+            <div className="section-heading">
+              <h3>{productLabel}</h3>
+              {hasReplicates ? <span className="status-chip subtle">n = {replicateCount}</span> : null}
             </div>
-            <div className="metric-mini">
-              <span className="metric-label">平均{summary.amountLabel}</span>
-              <strong>{formatCompact(summary.amountMean, 4)}</strong>
-              <span className="metric-unit">{summary.amountUnit}</span>
+            <div className="result-primary">
+              <div>
+                <span className="metric-label">{`${productLabel} FE`}</span>
+                <strong>
+                  {hasReplicates && summary
+                    ? formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%")
+                    : `${formatNumber(result.faradaicEfficiencyPercent, 2)}%`}
+                </strong>
+              </div>
+              <div>
+                <span className="metric-label">{`${productLabel}产率`}</span>
+                <strong>{hasReplicates && summary ? formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2) : formatNumber(result.yieldRate, 2)}</strong>
+                <span className="metric-unit">{result.yieldUnit}</span>
+              </div>
             </div>
-          </>
+            <div className="metric-grid">
+              <div className="metric-mini">
+                <span className="metric-label">{hasReplicates ? "平均检测信号" : `${productLabel}浓度`}</span>
+                <strong>{hasReplicates && stats ? formatCompact(stats.mean ?? 0, 5) : formatCompact(result.concentration, 4)}</strong>
+                <span className="metric-unit">{hasReplicates ? "signal" : result.concentrationUnit}</span>
+              </div>
+              <div className="metric-mini">
+                <span className="metric-label">{hasReplicates ? "信号 SD" : result.amountLabel}</span>
+                <strong>{hasReplicates && stats ? (stats.sd === null ? "—" : formatCompact(stats.sd, 5)) : formatCompact(result.amount, 4)}</strong>
+                <span className="metric-unit">{hasReplicates ? "sample SD" : result.amountUnit}</span>
+              </div>
+              <div className="metric-mini">
+                <span className="metric-label">{hasReplicates ? "信号 RSD" : "理论电荷"}</span>
+                <strong>{hasReplicates && stats ? (stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`) : formatCompact(result.theoreticalChargeC, 4)}</strong>
+                <span className="metric-unit">{hasReplicates ? "" : "C"}</span>
+              </div>
+              {hasReplicates && summary ? (
+                <>
+                  <div className="metric-mini">
+                    <span className="metric-label">平均浓度</span>
+                    <strong>{formatCompact(summary.concentrationMean, 4)}</strong>
+                    <span className="metric-unit">{summary.concentrationUnit}</span>
+                  </div>
+                  <div className="metric-mini">
+                    <span className="metric-label">平均{summary.amountLabel}</span>
+                    <strong>{formatCompact(summary.amountMean, 4)}</strong>
+                    <span className="metric-unit">{summary.amountUnit}</span>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </article>
+        ) : null}
+        {nitriteSummary ? (
+          <article className="product-result-card">
+            <div className="section-heading">
+              <h3>NO₂⁻</h3>
+              <span className="status-chip subtle">n = {nitriteSummary.replicateCount}</span>
+            </div>
+            <div className="result-primary">
+              <div>
+                <span className="metric-label">NO₂⁻ FE</span>
+                <strong>{formatMeanSd(nitriteSummary.faradaicEfficiencyMean, nitriteSummary.faradaicEfficiencySD, 2, "%")}</strong>
+              </div>
+              <div>
+                <span className="metric-label">NO₂⁻浓度</span>
+                <strong>{formatMeanSd(nitriteSummary.concentrationMean, nitriteSummary.concentrationSD, 3)}</strong>
+                <span className="metric-unit">{nitriteSummary.concentrationUnit}</span>
+              </div>
+            </div>
+            <div className="metric-grid">
+              <div className="metric-mini">
+                <span className="metric-label">NO₂⁻总量</span>
+                <strong>{formatCompact(nitriteSummary.amountMicromolMean, 3)}</strong>
+                <span className="metric-unit">μmol</span>
+              </div>
+              <div className="metric-mini">
+                <span className="metric-label">理论电荷</span>
+                <strong>{formatCompact(nitriteSummary.theoreticalChargeCMean, 4)}</strong>
+                <span className="metric-unit">C</span>
+              </div>
+            </div>
+          </article>
+        ) : null}
+        {nitriteSummary?.detectedProductsTotalFE !== null && nitriteSummary?.detectedProductsTotalFE !== undefined && result ? (
+          <div className="product-total-fe">
+            <span>已检测产物 FE 合计</span>
+            <strong>{formatNumber(nitriteSummary.detectedProductsTotalFE, 2)}%</strong>
+          </div>
         ) : null}
       </div>
-      {result.anomalyFlags.length ? (
-        <div className="warning-list">
-          {result.anomalyFlags.map((flag) => (
-            <div className="warning" key={flag}>
-              <AlertTriangle size={15} />
-              <span>{anomalyLabel(flag)}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <AnomalyList flags={allFlags} />
     </section>
   );
 }
@@ -476,6 +698,7 @@ function FormulaCard({ template }: { template: ReactionTemplate }) {
             <code>Q理论 = (Cm / 14 / 1000) × (V / 1000) × n × F</code>
             <code>FE = Q理论 / Q × 100%</code>
             <code>产率 = 质量N / (t / 3600 × 面积)</code>
+            {template.id === "no3-to-nh3" ? <code>可选 NO₂⁻副产物：Q理论,NO2 = molNO2 × 2 × F</code> : null}
           </>
         ) : (
           <>
@@ -492,12 +715,30 @@ function FormulaCard({ template }: { template: ReactionTemplate }) {
 }
 
 function AdvancedCard({ lab }: { lab: LabApi }) {
+  const [showCurveSheet, setShowCurveSheet] = useState(false);
+  const curveType = curveForTemplateType(lab.template.product);
+  const curveOptions = lab.curves
+    .map(normalizeStandardCurve)
+    .filter((curve) => curve.type === curveType && isSelectableCurve(curve))
+    .map((curve) => ({
+      value: curve.id,
+      label: curve.name,
+      description: `${formatCurveEquation(curve)} · R² ${formatOptional(curve.rSquared, 5)}${curve.isDefault ? " · 默认" : ""}`,
+    }));
   return (
     <details className="advanced">
       <summary>
         <span>本次高级参数</span>
         <ChevronDown size={18} />
       </summary>
+      <button className="current-curve-row" onClick={() => setShowCurveSheet(true)}>
+        <span>
+          <em>当前标曲</em>
+          <strong>{lab.curve.name}</strong>
+          <small>R² {formatOptional(lab.curve.rSquared, 5)} · {formatCurveEquation(lab.curve)}</small>
+        </span>
+        <ChevronRight size={18} />
+      </button>
       <div className="parameter-grid">
         <div>
           <span>电子数</span>
@@ -524,14 +765,287 @@ function AdvancedCard({ lab }: { lab: LabApi }) {
           <strong>{lab.curve.intercept}</strong>
         </div>
       </div>
+      {showCurveSheet ? (
+        <SingleSelectSheet
+          title="选择本次标曲"
+          options={curveOptions}
+          value={lab.curve.id}
+          onSelect={(curveId) => {
+            lab.updateInput({ standardCurveId: curveId });
+          }}
+          onClose={() => setShowCurveSheet(false)}
+        />
+      ) : null}
     </details>
   );
 }
 
-function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: string) => void }) {
+function getNitriteInputValues(input: ExperimentInput): number[] {
+  const nitrite = input.nitriteByproduct;
+  if (!nitrite?.enabled) return [];
+  const fromValues = (nitrite.signalValues ?? []).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  if (fromValues.length) return fromValues;
+  return nitrite.signalValue === null || nitrite.signalValue === undefined ? [] : [nitrite.signalValue];
+}
+
+function mergeNitriteInput(current: NitriteByproductInput | undefined, patch: Partial<NitriteByproductInput>): NitriteByproductInput {
+  return {
+    enabled: true,
+    signalValues: current?.signalValues ?? [null],
+    signalValue: current?.signalValue ?? null,
+    dilutionFactor: current?.dilutionFactor ?? null,
+    standardCurveId: current?.standardCurveId,
+    ...patch,
+  };
+}
+
+function NitriteByproductPanel({
+  lab,
+  onToast,
+  onOpenSettings,
+}: {
+  lab: LabApi;
+  onToast: (message: string) => void;
+  onOpenSettings: () => void;
+}) {
+  const [showReplicates, setShowReplicates] = useState(false);
+  const [showCurveSheet, setShowCurveSheet] = useState(false);
+  const nitriteInput = lab.input.nitriteByproduct;
+  const enabled = Boolean(lab.isNitriteByproductApplicable && nitriteInput?.enabled);
+  const values = getNitriteInputValues(lab.input);
+  const stats = signalStatistics(values);
+  const hasReplicates = values.length > 1;
+  const calculation = lab.nitriteByproductCalculation;
+  const summary = calculation?.resultSummary;
+  const curveOptions = lab.curves
+    .map(normalizeStandardCurve)
+    .filter((curve) => curve.type === "nitrite" && isSelectableCurve(curve))
+    .map((curve) => ({
+      value: curve.id,
+      label: curve.name,
+      description: `${formatCurveEquation(curve)} · ${curve.concentrationUnit}${curve.isDefault ? " · 默认" : ""}`,
+    }));
+
+  function updateNitrite(patch: Partial<NitriteByproductInput>) {
+    lab.updateInput({ nitriteByproduct: mergeNitriteInput(nitriteInput, patch) });
+  }
+
+  if (!lab.isNitriteByproductApplicable) return null;
+
+  if (!enabled) {
+    return (
+      <button
+        type="button"
+        className="inline-add-row"
+        onClick={() =>
+          updateNitrite({
+            enabled: true,
+            signalValues: [null],
+            signalValue: null,
+            dilutionFactor: lab.template.nitriteByproductDilutionFactor ?? 1,
+            standardCurveId: lab.nitriteCurve?.id,
+          })
+        }
+      >
+        <Plus size={16} />
+        添加 NO₂⁻检测
+      </button>
+    );
+  }
+
+  return (
+    <section className="product-detection-card">
+      <div className="section-heading">
+        <h2>NO₂⁻</h2>
+        <button className="text-button danger" onClick={() => lab.updateInput({ nitriteByproduct: undefined })}>
+          移除
+        </button>
+      </div>
+      <div
+        className={`form-row signal-row ${hasReplicates ? "summary" : ""}`}
+        role={hasReplicates ? "button" : undefined}
+        tabIndex={hasReplicates ? 0 : undefined}
+        onClick={() => hasReplicates && setShowReplicates(true)}
+        onKeyDown={(event) => {
+          if (hasReplicates && (event.key === "Enter" || event.key === " ")) setShowReplicates(true);
+        }}
+      >
+        <span className="form-label signal-label">
+          <span>NO₂⁻ 吸光度</span>
+          <button
+            type="button"
+            className="inline-link"
+            onClick={(event) => {
+              event.stopPropagation();
+              setShowReplicates(true);
+            }}
+          >
+            ＋检测平行
+          </button>
+        </span>
+        {hasReplicates ? (
+          <span className="form-control signal-summary">
+            <button type="button" className="replicate-count" onClick={() => setShowReplicates(true)}>
+              {values.length}个平行样 <ChevronRight size={14} />
+            </button>
+            <strong>{formatMeanSd(stats.mean, stats.sd, 3)}</strong>
+          </span>
+        ) : (
+          <span className="form-control">
+            <input
+              value={nitriteInput?.signalValue ?? nitriteInput?.signalValues?.[0] ?? ""}
+              onChange={(event) => {
+                const value = parseOptionalNumber(event.target.value);
+                updateNitrite({ signalValue: value, signalValues: [value] });
+              }}
+              inputMode="decimal"
+              pattern="[0-9]*[.]?[0-9]*"
+              placeholder="0.100"
+              type="number"
+              step="any"
+            />
+          </span>
+        )}
+      </div>
+      <button className="current-curve-row nitrite-curve-row" onClick={() => setShowCurveSheet(true)}>
+        <span>
+          <em>当前亚硝酸根标曲</em>
+          <strong>{lab.nitriteCurve?.name ?? "尚未设置默认亚硝酸根标曲"}</strong>
+          <small>
+            {lab.nitriteCurve
+              ? `${formatCurveEquation(lab.nitriteCurve)} · ${lab.nitriteCurve.concentrationUnit}`
+              : "请到设置页创建或启用 type=nitrite 的默认标曲"}
+          </small>
+        </span>
+        <ChevronRight size={18} />
+      </button>
+      {!lab.nitriteCurve ? (
+        <button className="secondary-button compact" onClick={onOpenSettings}>
+          前往标曲管理
+        </button>
+      ) : null}
+      <NumericRow
+        label="NO₂⁻稀释倍数"
+        value={nitriteInput?.dilutionFactor ?? lab.template.nitriteByproductDilutionFactor ?? 1}
+        placeholder="1"
+        onChange={(value) => updateNitrite({ dilutionFactor: value })}
+      />
+      {!summary && calculation?.errorMessage ? <p className="empty-state">{calculation.errorMessage}</p> : null}
+      <AnomalyList flags={calculation?.anomalies ?? []} />
+      {showReplicates ? (
+        <ReplicateSheet
+          template={lab.template}
+          title="NO₂⁻检测平行数据"
+          signalLabel="NO₂⁻吸光度"
+          initialValues={nitriteInput?.signalValues ?? (nitriteInput?.signalValue === null || nitriteInput?.signalValue === undefined ? [] : [nitriteInput.signalValue])}
+          onDone={(nextValues) => updateNitrite({ signalValues: nextValues, signalValue: nextValues.find((value): value is number => typeof value === "number") ?? null })}
+          onClose={() => setShowReplicates(false)}
+          onToast={onToast}
+        />
+      ) : null}
+      {showCurveSheet ? (
+        <SingleSelectSheet
+          title="选择亚硝酸根标曲"
+          options={curveOptions}
+          value={lab.nitriteCurve?.id ?? ""}
+          onSelect={(curveId) => updateNitrite({ standardCurveId: curveId })}
+          onClose={() => setShowCurveSheet(false)}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function SavedRecordSheet({
+  record,
+  lab,
+  onClose,
+  onOpenRecords,
+  onToast,
+}: {
+  record: ExperimentRecord;
+  lab: LabApi;
+  onClose: () => void;
+  onOpenRecords: () => void;
+  onToast: (message: string) => void;
+}) {
+  function applyBase(clearPotential: boolean, keepChargeAndSignal: boolean) {
+    const snapshot = record.inputSnapshot;
+    lab.updateInput({
+      reactionTemplateId: snapshot.reactionTemplateId,
+      standardCurveId: snapshot.standardCurveId,
+      nitriteByproduct: snapshot.nitriteByproduct
+        ? {
+            ...snapshot.nitriteByproduct,
+            signalValues: keepChargeAndSignal ? snapshot.nitriteByproduct.signalValues : [null],
+            signalValue: keepChargeAndSignal ? snapshot.nitriteByproduct.signalValue : null,
+          }
+        : undefined,
+      catalystName: snapshot.catalystName,
+      potentialV: clearPotential ? null : snapshot.potentialV,
+      durationSeconds: snapshot.durationSeconds,
+      chargeC: keepChargeAndSignal ? snapshot.chargeC : null,
+      signalValues: keepChargeAndSignal ? snapshot.signalValues : [null],
+      signalValue: keepChargeAndSignal ? snapshot.signalValue : null,
+    });
+    onClose();
+  }
+
+  return (
+    <BottomSheet title="已保存实验记录" onClose={onClose}>
+      <div className="saved-record-summary">
+        <strong>{record.catalystName}</strong>
+        <span>{record.reactionTemplateName} · {formatDateTime(record.createdAt)}</span>
+      </div>
+      <div className="select-list">
+        <button className="select-row" onClick={() => applyBase(true, false)}>
+          <span className="select-check"><Plus size={17} /></span>
+          <span><strong>下一个电位</strong><em>保留材料和时长，清空电位、电荷和检测信号</em></span>
+        </button>
+        <button className="select-row" onClick={() => applyBase(false, false)}>
+          <span className="select-check"><Copy size={17} /></span>
+          <span><strong>同条件再做</strong><em>保留电位和时长，清空电荷和检测信号</em></span>
+        </button>
+        <button className="select-row" onClick={() => applyBase(false, true)}>
+          <span className="select-check"><Copy size={17} /></span>
+          <span><strong>复制本条记录</strong><em>完整复制为新的草稿</em></span>
+        </button>
+        <button className="select-row" onClick={() => {
+          lab.resetInput();
+          onToast("已清空输入");
+          onClose();
+        }}>
+          <span className="select-check"><Trash2 size={17} /></span>
+          <span><strong>清空新建</strong><em>仅保留当前反应模板</em></span>
+        </button>
+        <button className="select-row" onClick={() => {
+          onOpenRecords();
+          onClose();
+        }}>
+          <span className="select-check"><BookOpen size={17} /></span>
+          <span><strong>查看记录列表</strong><em>转到实验记录页面</em></span>
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+function CalculatePage({
+  lab,
+  onToast,
+  onOpenSettings,
+  onOpenRecords,
+}: {
+  lab: LabApi;
+  onToast: (message: string) => void;
+  onOpenSettings: () => void;
+  onOpenRecords: () => void;
+}) {
   const [showTemplates, setShowTemplates] = useState(false);
   const [showReplicates, setShowReplicates] = useState(false);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
+  const [pendingTemplateMessage, setPendingTemplateMessage] = useState("");
+  const [savedRecord, setSavedRecord] = useState<ExperimentRecord | null>(null);
   const signalLabel = signalDisplayName(lab.template);
   const durationHint = formatDuration(lab.input.durationSeconds);
   const recentCatalysts = lab.suggestions.slice(0, 4);
@@ -542,15 +1056,23 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
   async function save() {
     const response = await lab.saveRecord();
     onToast(response.message);
+    if (response.ok && response.record) setSavedRecord(response.record);
   }
 
   function selectTemplate(templateId: string) {
     const nextTemplate = lab.templates.find((template) => template.id === templateId);
+    const hasNitriteData = Boolean(lab.input.nitriteByproduct?.enabled && getNitriteInputValues(lab.input).length);
+    if (hasNitriteData && nextTemplate?.id !== "no3-to-nh3") {
+      setPendingTemplateMessage("切换反应类型后，亚硝酸根副产物数据将被移除。");
+      setPendingTemplateId(templateId);
+      return;
+    }
     if (
       signalValues.length > 0 &&
       nextTemplate &&
       nextTemplate.signalType !== lab.template.signalType
     ) {
+      setPendingTemplateMessage("新的反应类型使用不同检测方式，当前检测信号和平行数据会被清空。");
       setPendingTemplateId(templateId);
       return;
     }
@@ -560,9 +1082,6 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
   return (
     <main className="stack">
       <div className="topbar app-topbar">
-        <button className="icon-button" onClick={lab.copyLatestRecord} aria-label="复制最近实验">
-          <Copy size={20} />
-        </button>
         <h1 className="page-title">实验计算</h1>
         <button className="pill-button reaction-pill" onClick={() => setShowTemplates(true)}>
           {lab.template.shortName}
@@ -571,15 +1090,8 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
       </div>
 
       <section className="card input-card">
-        <div className="section-heading">
+        <div className="section-heading data-heading">
           <h2>实验数据</h2>
-          <button
-            className="secondary-button compact"
-            onClick={() => onToast(lab.copyLatestRecord() ? "已使用上一条实验条件" : "暂无可复制记录")}
-          >
-            <Copy size={14} />
-            最近
-          </button>
         </div>
         <div className="form-list">
           <TextRow
@@ -621,49 +1133,58 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
             placeholder="320.0"
             onChange={(value) => lab.updateInput({ chargeC: value })}
           />
-          <div
-            className={`form-row signal-row ${hasSignalReplicates ? "summary" : ""}`}
-            role={hasSignalReplicates ? "button" : undefined}
-            tabIndex={hasSignalReplicates ? 0 : undefined}
-            onClick={() => hasSignalReplicates && setShowReplicates(true)}
-            onKeyDown={(event) => {
-              if (hasSignalReplicates && (event.key === "Enter" || event.key === " ")) setShowReplicates(true);
-            }}
-          >
-            <span className="form-label signal-label">
-              <span>{signalLabel}</span>
-              <button
-                type="button"
-                className="inline-link"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setShowReplicates(true);
-                }}
-              >
-                ＋检测平行
-              </button>
-            </span>
-            {hasSignalReplicates ? (
-              <span className="form-control signal-summary">
-                <button type="button" className="replicate-count" onClick={() => setShowReplicates(true)}>
-                  {signalValues.length}个平行样 <ChevronRight size={14} />
-                </button>
-                <strong>{formatMeanSd(signalStats.mean, signalStats.sd, 3)}</strong>
-              </span>
-            ) : (
-              <span className="form-control">
-                <input
-                  value={lab.input.signalValue ?? lab.input.signalValues?.[0] ?? ""}
-                  onChange={(event) => lab.updateInput({ signalValue: parseOptionalNumber(event.target.value) })}
-                  inputMode="decimal"
-                  pattern="[0-9]*[.]?[0-9]*"
-                  placeholder="0.426"
-                  type="number"
-                  step="any"
-                />
-              </span>
-            )}
+          <div className="section-heading detection-heading">
+            <h2>检测数据</h2>
           </div>
+          <section className="product-detection-card">
+            <div className="section-heading">
+              <h2>{primaryProductLabel(lab.template)}</h2>
+            </div>
+            <div
+              className={`form-row signal-row ${hasSignalReplicates ? "summary" : ""}`}
+              role={hasSignalReplicates ? "button" : undefined}
+              tabIndex={hasSignalReplicates ? 0 : undefined}
+              onClick={() => hasSignalReplicates && setShowReplicates(true)}
+              onKeyDown={(event) => {
+                if (hasSignalReplicates && (event.key === "Enter" || event.key === " ")) setShowReplicates(true);
+              }}
+            >
+              <span className="form-label signal-label">
+                <span>{signalLabel}</span>
+                <button
+                  type="button"
+                  className="inline-link"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setShowReplicates(true);
+                  }}
+                >
+                  ＋检测平行
+                </button>
+              </span>
+              {hasSignalReplicates ? (
+                <span className="form-control signal-summary">
+                  <button type="button" className="replicate-count" onClick={() => setShowReplicates(true)}>
+                    {signalValues.length}个平行样 <ChevronRight size={14} />
+                  </button>
+                  <strong>{formatMeanSd(signalStats.mean, signalStats.sd, 3)}</strong>
+                </span>
+              ) : (
+                <span className="form-control">
+                  <input
+                    value={lab.input.signalValue ?? lab.input.signalValues?.[0] ?? ""}
+                    onChange={(event) => lab.updateInput({ signalValue: parseOptionalNumber(event.target.value) })}
+                    inputMode="decimal"
+                    pattern="[0-9]*[.]?[0-9]*"
+                    placeholder="0.426"
+                    type="number"
+                    step="any"
+                  />
+                </span>
+              )}
+            </div>
+          </section>
+          <NitriteByproductPanel lab={lab} onToast={onToast} onOpenSettings={onOpenSettings} />
         </div>
         <div className="quick-action-row">
           <button
@@ -707,12 +1228,13 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
       {pendingTemplateId ? (
         <ConfirmSheet
           title="切换反应类型"
-          message="新的反应类型使用不同检测方式，当前检测信号和平行数据会被清空。"
+          message={pendingTemplateMessage || "切换反应类型后，当前临时数据会被清空。"}
           confirmText="继续切换"
           onCancel={() => setPendingTemplateId(null)}
           onConfirm={() => {
             lab.switchTemplate(pendingTemplateId);
             setPendingTemplateId(null);
+            setPendingTemplateMessage("");
             setShowTemplates(false);
           }}
         />
@@ -723,6 +1245,15 @@ function CalculatePage({ lab, onToast }: { lab: LabApi; onToast: (message: strin
           initialValues={lab.input.signalValues ?? (lab.input.signalValue === null || lab.input.signalValue === undefined ? [] : [lab.input.signalValue])}
           onDone={(values) => lab.updateInput({ signalValues: values })}
           onClose={() => setShowReplicates(false)}
+          onToast={onToast}
+        />
+      ) : null}
+      {savedRecord ? (
+        <SavedRecordSheet
+          record={savedRecord}
+          lab={lab}
+          onClose={() => setSavedRecord(null)}
+          onOpenRecords={onOpenRecords}
           onToast={onToast}
         />
       ) : null}
@@ -756,7 +1287,9 @@ function RecordCard({
   const template = recordTemplate(normalized);
   const stats = normalized.signalStatistics;
   const summary = normalized.resultSummary;
-  const count = stats.count || 1;
+  const count = stats.count || 0;
+  const nitriteSummary = normalized.nitriteByproduct?.resultSummary;
+  const productLabel = primaryProductLabel(template);
   return (
     <section
       className="record-card"
@@ -784,18 +1317,30 @@ function RecordCard({
       <div className="record-meta">
         {formatCompact(record.potentialV, 2)} V · {record.durationSeconds} s · {formatCompact(record.chargeC, 2)} C
       </div>
-      <div className="record-meta">
-        {signalName(normalized)}：{formatMeanSd(stats.mean, stats.sd, 4)} · n={count}
-      </div>
+      {count ? (
+        <div className="record-meta">
+          {productLabel} {signalName(normalized)}：{formatMeanSd(stats.mean, stats.sd, 4)} · n={count}
+        </div>
+      ) : null}
+      {nitriteSummary ? (
+        <div className="record-meta nitrite-record-meta">
+          NO₂⁻ FE {formatMeanSd(nitriteSummary.faradaicEfficiencyMean, nitriteSummary.faradaicEfficiencySD, 2, "%")}
+          {nitriteSummary.detectedProductsTotalFE !== null ? ` · 已检测产物 FE 合计 ${formatNumber(nitriteSummary.detectedProductsTotalFE, 2)}%` : ""}
+        </div>
+      ) : null}
       <div className="record-results">
-        <div>
-          <strong>{count > 1 ? formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%") : `${formatNumber(result.faradaicEfficiencyPercent, 2)}%`}</strong>
-          <span>FE</span>
-        </div>
-        <div>
-          <strong>{count > 1 ? formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2) : formatNumber(result.yieldRate, 2)}</strong>
-          <span>{result.yieldUnit}</span>
-        </div>
+        {result && summary ? (
+          <div>
+            <strong>{count > 1 ? formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%") : `${formatNumber(result.faradaicEfficiencyPercent, 2)}%`}</strong>
+            <span>{productLabel} FE</span>
+          </div>
+        ) : null}
+        {nitriteSummary ? (
+          <div>
+            <strong>{formatMeanSd(nitriteSummary.faradaicEfficiencyMean, nitriteSummary.faradaicEfficiencySD, 2, "%")}</strong>
+            <span>NO₂⁻ FE</span>
+          </div>
+        ) : null}
       </div>
       <div className="record-bottom">
         <span>{formatDateTime(record.createdAt)}</span>
@@ -841,20 +1386,24 @@ function RecordCard({
 
 function DetailPage({
   record,
+  lab,
   onBack,
   onEdit,
   onCopy,
   onDelete,
   onRestore,
   onExport,
+  onToast,
 }: {
   record: ExperimentRecord;
+  lab: LabApi;
   onBack: () => void;
   onEdit: () => void;
   onCopy: () => void;
   onDelete: () => void;
   onRestore: () => void;
   onExport: () => void;
+  onToast: (message: string) => void;
 }) {
   const normalized = recordWithReplicates(record);
   const template = recordTemplate(normalized);
@@ -862,6 +1411,9 @@ function DetailPage({
   const result = normalized.resultSnapshot;
   const stats = normalized.signalStatistics;
   const summary = normalized.resultSummary;
+  const nitrite = normalized.nitriteByproduct;
+  const nitriteSummary = nitrite?.resultSummary;
+  const productLabel = primaryProductLabel(template);
   return (
     <main className="stack detail-page">
       <div className="topbar detail-topbar">
@@ -910,47 +1462,155 @@ function DetailPage({
         </div>
       </section>
 
-      <section className="card">
-        <h2 className="card-title">检测平行数据</h2>
-        <div className="replicate-detail-list">
-          {normalized.replicateResults.map((item) => (
-            <div className="replicate-detail-row" key={item.index}>
-              <span>平行样 {item.index}</span>
-              <strong>{formatCompact(item.signalValue, 6)}</strong>
-              <em>FE {formatNumber(item.result.faradaicEfficiencyPercent, 2)}% · 产率 {formatNumber(item.result.yieldRate, 2)}</em>
-            </div>
-          ))}
-        </div>
-        <div className="replicate-stats detail-stats">
-          <div>
-            <span>平均值</span>
-            <strong>{stats.mean === null ? "—" : formatCompact(stats.mean, 5)}</strong>
-          </div>
-          <div>
-            <span>SD</span>
-            <strong>{stats.sd === null ? "—" : formatCompact(stats.sd, 5)}</strong>
-          </div>
-          <div>
-            <span>RSD</span>
-            <strong>{stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`}</strong>
-          </div>
-        </div>
-      </section>
+      {(normalized.replicateResults.length || nitrite?.replicateResults?.length) ? (
+        <section className="card">
+          <h2 className="card-title">检测平行数据</h2>
+          {normalized.replicateResults.length ? (
+            <>
+              <h3 className="subsection-title">{productLabel}</h3>
+              <div className="replicate-detail-list">
+                {normalized.replicateResults.map((item) => (
+                  <div className="replicate-detail-row" key={item.index}>
+                    <span>{productLabel} 平行样 {item.index}</span>
+                    <strong>{formatCompact(item.signalValue, 6)}</strong>
+                    <em>{productLabel} FE {formatNumber(item.result.faradaicEfficiencyPercent, 2)}% · 产率 {formatNumber(item.result.yieldRate, 2)}</em>
+                  </div>
+                ))}
+              </div>
+              <div className="replicate-stats detail-stats">
+                <div>
+                  <span>平均值</span>
+                  <strong>{stats.mean === null ? "—" : formatCompact(stats.mean, 5)}</strong>
+                </div>
+                <div>
+                  <span>SD</span>
+                  <strong>{stats.sd === null ? "—" : formatCompact(stats.sd, 5)}</strong>
+                </div>
+                <div>
+                  <span>RSD</span>
+                  <strong>{stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`}</strong>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="card">
         <h2 className="card-title">计算结果</h2>
-        <div className="detail-list">
-          <span>法拉第效率</span>
-          <strong>{formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%")}</strong>
-          <span>产率</span>
-          <strong>{formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2)} {result.yieldUnit}</strong>
-          <span>浓度</span>
-          <strong>{formatMeanSd(summary.concentrationMean, summary.concentrationSD, 4)} {result.concentrationUnit}</strong>
-          <span>{result.amountLabel}</span>
-          <strong>{formatMeanSd(summary.amountMean, summary.amountSD, 4)} {result.amountUnit}</strong>
-          <span>理论电荷</span>
-          <strong>{formatMeanSd(summary.theoreticalChargeMean, summary.theoreticalChargeSD, 4)} C</strong>
+        {result && summary ? (
+          <div className="detail-list">
+            <span>{productLabel} FE</span>
+            <strong>{formatMeanSd(summary.faradaicEfficiencyMean, summary.faradaicEfficiencySD, 2, "%")}</strong>
+            <span>{productLabel}产率</span>
+            <strong>{formatMeanSd(summary.yieldRateMean, summary.yieldRateSD, 2)} {result.yieldUnit}</strong>
+            <span>{productLabel}浓度</span>
+            <strong>{formatMeanSd(summary.concentrationMean, summary.concentrationSD, 4)} {result.concentrationUnit}</strong>
+            <span>{result.amountLabel}</span>
+            <strong>{formatMeanSd(summary.amountMean, summary.amountSD, 4)} {result.amountUnit}</strong>
+            <span>理论电荷</span>
+            <strong>{formatMeanSd(summary.theoreticalChargeMean, summary.theoreticalChargeSD, 4)} C</strong>
+          </div>
+        ) : null}
+        {nitriteSummary ? (
+          <div className="detail-list">
+            <span>NO₂⁻ FE</span>
+            <strong>{formatMeanSd(nitriteSummary.faradaicEfficiencyMean, nitriteSummary.faradaicEfficiencySD, 2, "%")}</strong>
+            <span>NO₂⁻浓度</span>
+            <strong>{formatMeanSd(nitriteSummary.concentrationMean, nitriteSummary.concentrationSD, 4)} {nitriteSummary.concentrationUnit}</strong>
+            <span>NO₂⁻总量</span>
+            <strong>{formatCompact(nitriteSummary.amountMicromolMean, 4)} μmol</strong>
+            <span>NO₂⁻理论电荷</span>
+            <strong>{formatCompact(nitriteSummary.theoreticalChargeCMean, 4)} C</strong>
+            {nitriteSummary.detectedProductsTotalFE !== null ? (
+              <>
+                <span>已检测产物 FE 合计</span>
+                <strong>{formatNumber(nitriteSummary.detectedProductsTotalFE, 2)}%</strong>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {!result && !nitriteSummary ? <p className="empty-state">暂无有效计算结果。</p> : null}
+      </section>
+
+      {nitrite?.enabled ? (
+        <details className="card curve-residuals" open={Boolean(nitriteSummary)}>
+          <summary>亚硝酸根副产物</summary>
+          {nitriteSummary ? (
+            <>
+              <div className="detail-list">
+                <span>NO₂⁻ FE</span>
+                <strong>{formatMeanSd(nitriteSummary.faradaicEfficiencyMean, nitriteSummary.faradaicEfficiencySD, 2, "%")}</strong>
+                <span>已检测产物 FE 合计</span>
+                <strong>{nitriteSummary.detectedProductsTotalFE === null ? "—" : `${formatNumber(nitriteSummary.detectedProductsTotalFE, 2)}%`}</strong>
+                <span>浓度</span>
+                <strong>{formatMeanSd(nitriteSummary.concentrationMean, nitriteSummary.concentrationSD, 4)} {nitriteSummary.concentrationUnit}</strong>
+                <span>总物质的量</span>
+                <strong>{formatCompact(nitriteSummary.amountMicromolMean, 4)} μmol</strong>
+                <span>理论电荷</span>
+                <strong>{formatCompact(nitriteSummary.theoreticalChargeCMean, 4)} C</strong>
+                <span>稀释倍数</span>
+                <strong>{nitrite.dilutionFactor}</strong>
+                <span>当前标曲</span>
+                <strong>{nitrite.standardCurveSnapshot?.standardCurveName ?? "—"} · {nitrite.standardCurveSnapshot?.standardCurveConcentrationUnit ?? "—"}</strong>
+              </div>
+              <div className="replicate-detail-list">
+                {nitrite.replicateResults?.map((item) => (
+                  <div className="replicate-detail-row" key={item.index}>
+                    <span>NO₂⁻平行 {item.index}</span>
+                    <strong>{formatCompact(item.signalValue, 6)}</strong>
+                    <em>FE {formatNumber(item.faradaicEfficiencyPercent, 2)}% · {formatCompact(item.amountMicromol, 4)} μmol</em>
+                  </div>
+                ))}
+              </div>
+              <div className="replicate-stats detail-stats">
+                <div>
+                  <span>吸光度均值</span>
+                  <strong>{nitrite.signalStatistics?.mean === null || nitrite.signalStatistics?.mean === undefined ? "—" : formatCompact(nitrite.signalStatistics.mean, 5)}</strong>
+                </div>
+                <div>
+                  <span>SD</span>
+                  <strong>{nitrite.signalStatistics?.sd === null || nitrite.signalStatistics?.sd === undefined ? "—" : formatCompact(nitrite.signalStatistics.sd, 5)}</strong>
+                </div>
+                <div>
+                  <span>RSD</span>
+                  <strong>{nitrite.signalStatistics?.rsdPercent === null || nitrite.signalStatistics?.rsdPercent === undefined ? "—" : `${formatNumber(nitrite.signalStatistics.rsdPercent, 2)}%`}</strong>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="empty-state">{nitrite.errorMessage ?? "未保存有效 NO₂⁻副产物结果。"}</p>
+          )}
+          <AnomalyList flags={nitrite.anomalies ?? []} />
+        </details>
+      ) : null}
+
+      <section className="card">
+        <div className="section-heading">
+          <h2>实验平行</h2>
+          {normalized.parallelGroupId ? <span className="status-chip">已分组</span> : <span className="status-chip subtle">未分组</span>}
         </div>
+        {normalized.parallelGroupId ? (
+          <>
+            <div className="detail-list">
+              <span>分组名称</span>
+              <strong>{normalized.parallelGroupLabel ?? normalized.parallelGroupId}</strong>
+              <span>组内编号</span>
+              <strong>{normalized.parallelIndex ?? "—"}</strong>
+            </div>
+            <button
+              className="secondary-button compact"
+              onClick={async () => {
+                const response = await lab.clearRecordParallelGroup(normalized.id);
+                onToast(response.message);
+              }}
+            >
+              清除实验平行标记
+            </button>
+          </>
+        ) : (
+          <p className="muted-copy">这里用于多次独立电解实验的平行分组；检测平行样仍保存在上方“检测平行数据”中。</p>
+        )}
       </section>
 
       <section className="card">
@@ -1019,6 +1679,7 @@ function EditRecordPage({
     chargeC: normalized.chargeC,
     signalValues: normalized.signalValues,
     signalValue: normalized.signalValues[0] ?? null,
+    nitriteByproduct: normalized.inputSnapshot.nitriteByproduct,
   });
   const template = normalized.parameterSnapshot.template;
   const curve = normalized.parameterSnapshot.standardCurve;
@@ -1175,6 +1836,170 @@ function EditRecordPage({
   );
 }
 
+const recordTimeOptions: Array<{ value: RecordTimeFilter; label: string; description?: string }> = [
+  { value: "all", label: "全部时间" },
+  { value: "today", label: "今天" },
+  { value: "last7", label: "最近7天" },
+  { value: "last30", label: "最近30天" },
+  { value: "thisMonth", label: "本月" },
+  { value: "lastMonth", label: "上个月" },
+  { value: "thisYear", label: "本年度" },
+  { value: "custom", label: "自定义日期范围", description: "输入 YYYY-MM-DD" },
+];
+
+const recordSortOptions: Array<{ value: RecordSortKey; label: string }> = [
+  { value: "createdDesc", label: "最新记录优先" },
+  { value: "createdAsc", label: "最早记录优先" },
+  { value: "potentialAsc", label: "电位从低到高" },
+  { value: "potentialDesc", label: "电位从高到低" },
+  { value: "feDesc", label: "FE 从高到低" },
+  { value: "feAsc", label: "FE 从低到高" },
+  { value: "yieldDesc", label: "产率从高到低" },
+  { value: "yieldAsc", label: "产率从低到高" },
+];
+
+const insightTimeOptions: Array<{ value: InsightTimeRangeKey; label: string; description?: string }> = [
+  { value: "last3", label: "近3个月" },
+  { value: "last6", label: "近6个月" },
+  { value: "last12", label: "近12个月" },
+  { value: "year", label: "本年度" },
+  { value: "custom", label: "自定义范围", description: "输入 YYYY-MM-DD" },
+];
+
+function timeFilterLabel(filter: RecordTimeFilter, customStart: string, customEnd: string) {
+  if (filter === "custom" && customStart && customEnd) return `${customStart} 至 ${customEnd}`;
+  return recordTimeOptions.find((option) => option.value === filter)?.label ?? "全部时间";
+}
+
+function insightTimeLabel(filter: InsightTimeRangeKey, customStart: string, customEnd: string) {
+  if (filter === "custom" && customStart && customEnd) return `${customStart} 至 ${customEnd}`;
+  return insightTimeOptions.find((option) => option.value === filter)?.label ?? "近12个月";
+}
+
+function savedRecordFilters(): Partial<RecordFilterState> {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(window.localStorage.getItem("electro-record-filters") ?? "{}") as Partial<RecordFilterState>;
+  } catch {
+    return {};
+  }
+}
+
+function defaultRecordFilters(): RecordFilterState {
+  const saved = savedRecordFilters();
+  return {
+    query: saved.query ?? "",
+    reactionTemplateId: saved.reactionTemplateId ?? "all",
+    timeFilter: saved.timeFilter ?? "all",
+    customStart: saved.customStart ?? "",
+    customEnd: saved.customEnd ?? "",
+    sort: saved.sort ?? "createdDesc",
+    quickFilter: saved.quickFilter ?? "all",
+    showTrash: saved.showTrash ?? false,
+  };
+}
+
+function CustomDateSheet({
+  initialStart,
+  initialEnd,
+  onApply,
+  onClose,
+}: {
+  initialStart: string;
+  initialEnd: string;
+  onApply: (start: string, end: string) => void;
+  onClose: () => void;
+}) {
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
+  return (
+    <BottomSheet title="自定义日期范围" onClose={onClose}>
+      <div className="date-range-form">
+        <label>
+          <span>开始日期</span>
+          <input value={start} onChange={(event) => setStart(event.target.value)} placeholder="2026-07-01" inputMode="numeric" />
+        </label>
+        <label>
+          <span>结束日期</span>
+          <input value={end} onChange={(event) => setEnd(event.target.value)} placeholder="2026-07-31" inputMode="numeric" />
+        </label>
+      </div>
+      <div className="confirm-actions">
+        <button className="secondary-button" onClick={() => onApply("", "")}>
+          重置
+        </button>
+        <button className="primary-button" onClick={() => onApply(start.trim(), end.trim())}>
+          应用
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+function CatalystSelectSheet({
+  options,
+  value,
+  totalCount,
+  latestDate,
+  onSelect,
+  onClose,
+}: {
+  options: Array<{ name: string; count: number; lastUsedAt: string }>;
+  value: string;
+  totalCount: number;
+  latestDate?: string;
+  onSelect: (value: string) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered = options.filter((option) => option.name.toLowerCase().includes(normalizedQuery));
+  const rows = [
+    {
+      name: "all",
+      label: "全部材料",
+      count: totalCount,
+      lastUsedAt: latestDate ?? "",
+    },
+    ...filtered.map((option) => ({
+      name: option.name,
+      label: option.name,
+      count: option.count,
+      lastUsedAt: option.lastUsedAt,
+    })),
+  ];
+
+  return (
+    <BottomSheet title="选择材料" onClose={onClose}>
+      <div className="search-box sheet-search">
+        <Search size={17} />
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索材料名称" />
+      </div>
+      <div className="select-list">
+        {rows.map((option) => (
+          <button
+            className={`select-row ${option.name === value ? "active" : ""}`}
+            key={option.name}
+            onClick={() => {
+              onSelect(option.name);
+              onClose();
+            }}
+          >
+            <span className="select-check">{option.name === value ? <Check size={17} /> : null}</span>
+            <span>
+              <strong>{option.label}</strong>
+              <em>
+                {option.count} 条实验
+                {option.lastUsedAt ? ` · 最近 ${option.lastUsedAt.slice(0, 10)}` : ""}
+              </em>
+            </span>
+          </button>
+        ))}
+      </div>
+    </BottomSheet>
+  );
+}
+
 function RecordsPage({
   lab,
   onToast,
@@ -1184,28 +2009,47 @@ function RecordsPage({
   onToast: (message: string) => void;
   onOpenCalculator: () => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [templateFilter, setTemplateFilter] = useState("all");
-  const [sort, setSort] = useState<SortKey>("createdAt");
-  const [quickFilter, setQuickFilter] = useState<RecordQuickFilter>("all");
-  const [showTrash, setShowTrash] = useState(false);
+  const [filters, setFilters] = useState<RecordFilterState>(() => defaultRecordFilters());
+  const [openFilter, setOpenFilter] = useState<"reaction" | "time" | "sort" | "customDate" | null>(null);
   const [selected, setSelected] = useState<ExperimentRecord | null>(null);
   const [editing, setEditing] = useState<ExperimentRecord | null>(null);
+  const activeFilterCount = hasActiveRecordFilters(filters);
+  const reactionOptions = [
+    { value: "all", label: "全部反应", description: "不限定反应模板" },
+    ...lab.templates.map((template) => ({
+      value: template.id,
+      label: template.shortName,
+      description: template.name,
+    })),
+  ];
+  const reactionLabel =
+    lab.templates.find((template) => template.id === filters.reactionTemplateId)?.shortName ?? "全部反应";
+  const sortLabel = recordSortOptions.find((option) => option.value === filters.sort)?.label ?? "最新记录优先";
+
+  useEffect(() => {
+    window.localStorage.setItem("electro-record-filters", JSON.stringify(filters));
+  }, [filters]);
 
   const records = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return lab.records
-      .filter((record) => (showTrash ? Boolean(record.deletedAt) : !record.deletedAt))
-      .filter((record) => templateFilter === "all" || record.reactionTemplateId === templateFilter)
-      .filter((record) => quickFilter === "all" || (quickFilter === "needsReview" ? record.status === "needsReview" : record.revisionCount > 0))
-      .filter((record) => record.catalystName.toLowerCase().includes(normalized))
-      .sort((a, b) => {
-        if (sort === "potentialV") return a.potentialV - b.potentialV;
-        if (sort === "fe") return recordWithReplicates(b).resultSummary.faradaicEfficiencyMean - recordWithReplicates(a).resultSummary.faradaicEfficiencyMean;
-        if (sort === "yield") return recordWithReplicates(b).resultSummary.yieldRateMean - recordWithReplicates(a).resultSummary.yieldRateMean;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      });
-  }, [lab.records, query, quickFilter, showTrash, sort, templateFilter]);
+    return applyRecordFilters(lab.records, filters);
+  }, [filters, lab.records]);
+
+  function patchFilters(patch: Partial<RecordFilterState>) {
+    setFilters((current) => ({ ...current, ...patch }));
+  }
+
+  function clearFilters() {
+    setFilters((current) => ({
+      ...current,
+      query: "",
+      reactionTemplateId: "all",
+      timeFilter: "all",
+      customStart: "",
+      customEnd: "",
+      sort: "createdDesc",
+      quickFilter: "all",
+    }));
+  }
 
   if (editing) {
     return (
@@ -1226,6 +2070,7 @@ function RecordsPage({
     return (
       <DetailPage
         record={selected}
+        lab={lab}
         onBack={() => setSelected(null)}
         onEdit={() => setEditing(selected)}
         onCopy={() => {
@@ -1244,6 +2089,7 @@ function RecordsPage({
           setSelected(null);
         }}
         onExport={() => downloadText(`${selected.catalystName}.csv`, recordsToCsv([selected]), "text/csv;charset=utf-8")}
+        onToast={onToast}
       />
     );
   }
@@ -1252,35 +2098,39 @@ function RecordsPage({
     <main className="stack">
       <div className="topbar app-topbar">
         <h1 className="page-title">实验记录</h1>
-        <button className="icon-button" onClick={() => setShowTrash((value) => !value)} aria-label="回收站">
-          {showTrash ? <BookOpen size={20} /> : <Trash2 size={20} />}
+        <button className="icon-button" onClick={() => patchFilters({ showTrash: !filters.showTrash })} aria-label="回收站">
+          {filters.showTrash ? <BookOpen size={20} /> : <Trash2 size={20} />}
         </button>
       </div>
       <div className="toolbar">
         <div className="search-row">
           <div className="search-box">
             <Search size={17} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索催化剂名称" />
+            <input value={filters.query} onChange={(event) => patchFilters({ query: event.target.value })} placeholder="搜索催化剂名称" />
           </div>
-          <button className="icon-button" aria-label="筛选">
+          <button className="icon-button" aria-label="清除筛选" onClick={clearFilters}>
             <ListFilter size={20} />
           </button>
         </div>
-        <div className="chip-row">
-          <select value={templateFilter} onChange={(event) => setTemplateFilter(event.target.value)}>
-            <option value="all">全部反应</option>
-            {lab.templates.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.shortName}
-              </option>
-            ))}
-          </select>
-          <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
-            <option value="createdAt">按时间</option>
-            <option value="potentialV">按电位</option>
-            <option value="fe">按 FE</option>
-            <option value="yield">按产率</option>
-          </select>
+        <div className="filter-chip-row">
+          <FilterChip
+            label={reactionLabel}
+            active={filters.reactionTemplateId !== "all"}
+            onClick={() => setOpenFilter("reaction")}
+            onClear={() => patchFilters({ reactionTemplateId: "all" })}
+          />
+          <FilterChip
+            label={timeFilterLabel(filters.timeFilter, filters.customStart, filters.customEnd)}
+            active={filters.timeFilter !== "all"}
+            onClick={() => setOpenFilter("time")}
+            onClear={() => patchFilters({ timeFilter: "all", customStart: "", customEnd: "" })}
+          />
+          <FilterChip
+            label={sortLabel}
+            active={filters.sort !== "createdDesc"}
+            onClick={() => setOpenFilter("sort")}
+            onClear={() => patchFilters({ sort: "createdDesc" })}
+          />
         </div>
         <div className="segmented-filter" aria-label="记录快捷筛选">
           {[
@@ -1290,15 +2140,22 @@ function RecordsPage({
           ].map(([key, label]) => (
             <button
               key={key}
-              className={quickFilter === key ? "active" : ""}
-              onClick={() => setQuickFilter(key as RecordQuickFilter)}
+              className={filters.quickFilter === key ? "active" : ""}
+              onClick={() => patchFilters({ quickFilter: key as RecordQuickFilter })}
             >
               {label}
             </button>
           ))}
         </div>
       </div>
-      <div className="record-count">{showTrash ? "回收站" : `${records.length} 条记录`}</div>
+      <div className="record-count">
+        {filters.showTrash ? "回收站" : `共 ${records.length} 条记录`}
+        {activeFilterCount ? (
+          <button onClick={clearFilters}>
+            清除全部筛选
+          </button>
+        ) : null}
+      </div>
       {records.length ? (
         records.map((record) => (
           <RecordCard
@@ -1322,15 +2179,65 @@ function RecordsPage({
         ))
       ) : (
         <section className="card">
-          <p className="empty-state">{showTrash ? "回收站暂无记录" : "暂无实验记录"}</p>
+          <p className="empty-state">{filters.showTrash ? "回收站暂无记录" : activeFilterCount ? "没有符合当前条件的实验记录" : "暂无实验记录"}</p>
+          {!filters.showTrash && activeFilterCount ? (
+            <button className="secondary-button" onClick={clearFilters}>
+              清除全部筛选
+            </button>
+          ) : null}
         </section>
       )}
+      {openFilter === "reaction" ? (
+        <SingleSelectSheet
+          title="选择反应类型"
+          options={reactionOptions}
+          value={filters.reactionTemplateId}
+          onSelect={(value) => patchFilters({ reactionTemplateId: value })}
+          onClose={() => setOpenFilter(null)}
+        />
+      ) : null}
+      {openFilter === "time" ? (
+        <SingleSelectSheet
+          title="选择时间范围"
+          options={recordTimeOptions}
+          value={filters.timeFilter}
+          onSelect={(value) => {
+            if (value === "custom") {
+              patchFilters({ timeFilter: "custom" });
+              setOpenFilter("customDate");
+              return false;
+            }
+            patchFilters({ timeFilter: value, customStart: "", customEnd: "" });
+          }}
+          onClose={() => setOpenFilter(null)}
+        />
+      ) : null}
+      {openFilter === "sort" ? (
+        <SingleSelectSheet
+          title="选择排序方式"
+          options={recordSortOptions}
+          value={filters.sort}
+          onSelect={(value) => patchFilters({ sort: value })}
+          onClose={() => setOpenFilter(null)}
+        />
+      ) : null}
+      {openFilter === "customDate" ? (
+        <CustomDateSheet
+          initialStart={filters.customStart}
+          initialEnd={filters.customEnd}
+          onApply={(customStart, customEnd) => {
+            patchFilters({
+              timeFilter: customStart && customEnd ? "custom" : "all",
+              customStart,
+              customEnd,
+            });
+            setOpenFilter(null);
+          }}
+          onClose={() => setOpenFilter(null)}
+        />
+      ) : null}
     </main>
   );
-}
-
-function monthKey(date: string) {
-  return date.slice(0, 7);
 }
 
 function CalendarPanel({ records }: { records: ExperimentRecord[] }) {
@@ -1395,124 +2302,314 @@ function CalendarPanel({ records }: { records: ExperimentRecord[] }) {
       <div className="calendar-summary">
         {selectedDay ? `${selectedDay} · ${selectedRecords.length} 条实验` : "点击有标记日期查看当天实验"}
       </div>
-      {selectedRecords.slice(0, 3).map((record) => (
-        <div className="mini-record" key={record.id}>
-          <strong>{record.catalystName}</strong>
-          <span>{recordTemplate(record).shortName}</span>
-          <b>{formatNumber(record.resultSnapshot.faradaicEfficiencyPercent, 2)}%</b>
-        </div>
-      ))}
+      {selectedRecords.slice(0, 3).map((record) => {
+        const summary = recordWithReplicates(record).resultSummary;
+        return (
+          <div className="mini-record" key={record.id}>
+            <strong>{record.catalystName}</strong>
+            <span>{recordTemplate(record).shortName}</span>
+            <b>{summary ? `${formatNumber(summary.faradaicEfficiencyMean, 2)}%` : "—"}</b>
+          </div>
+        );
+      })}
     </section>
   );
 }
 
 function InsightsPage({ lab }: { lab: LabApi }) {
   const activeRecords = lab.records.filter((record) => !record.deletedAt);
-  const stats = useMemo(() => {
-    const count = activeRecords.length;
-    const feValues = activeRecords.map((record) => record.resultSnapshot.faradaicEfficiencyPercent);
-    const yieldValues = activeRecords.map((record) => record.resultSnapshot.yieldRate);
-    return {
-      count,
-      ammonia: activeRecords.filter((record) => record.signalType === "absorbance").length,
-      oxime: activeRecords.filter((record) => record.signalType === "nmrRatio").length,
-      avgFe: count ? feValues.reduce((sum, value) => sum + value, 0) / count : 0,
-      maxFe: count ? Math.max(...feValues) : 0,
-      avgYield: count ? yieldValues.reduce((sum, value) => sum + value, 0) / count : 0,
-      anomaly: activeRecords.filter((record) => record.status === "needsReview").length,
-    };
-  }, [activeRecords]);
-  const monthly = useMemo(() => {
-    const groups = new Map<string, number>();
-    activeRecords.forEach((record) => groups.set(monthKey(record.createdAt), (groups.get(monthKey(record.createdAt)) ?? 0) + 1));
-    return Array.from(groups.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-12)
-      .map(([name, count]) => ({ name: name.slice(5), count }));
-  }, [activeRecords]);
-  const scatterData = activeRecords.map((record) => ({
-    potential: record.potentialV,
-    fe: Number(record.resultSnapshot.faradaicEfficiencyPercent.toFixed(2)),
-    catalyst: record.catalystName,
-  }));
-  const parallelGroups = useMemo(() => calculateParallelGroups(activeRecords), [activeRecords]);
+  const catalystOptions = useMemo(() => buildCatalystOptions(activeRecords), [activeRecords]);
+  const savedCatalyst = typeof window === "undefined" ? null : window.localStorage.getItem("electro-insight-catalyst");
+  const savedReaction = typeof window === "undefined" ? null : window.localStorage.getItem("electro-insight-reaction");
+  const savedRange = typeof window === "undefined" ? null : window.localStorage.getItem("electro-insight-range");
+  const [selectedCatalyst, setSelectedCatalyst] = useState(() => (savedCatalyst && savedCatalyst !== "all" ? savedCatalyst : ""));
+  const [reactionFilter, setReactionFilter] = useState(() => savedReaction ?? "all");
+  const [timeRange, setTimeRange] = useState<InsightTimeRangeKey>(() =>
+    savedRange === "last3" || savedRange === "last6" || savedRange === "last12" || savedRange === "year" || savedRange === "custom"
+      ? savedRange
+      : "last12",
+  );
+  const [customStart, setCustomStart] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("electro-insight-start") ?? ""));
+  const [customEnd, setCustomEnd] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("electro-insight-end") ?? ""));
+  const [openSheet, setOpenSheet] = useState<"catalyst" | "reaction" | "range" | "customRange" | null>(null);
+  const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
+  const [focusedRecordId, setFocusedRecordId] = useState<string | null>(null);
+  const resetInsightDetailState = () => {
+    setFocusedRecordId(null);
+    setExpandedMonth(null);
+  };
+  const effectiveCatalyst = useMemo(
+    () => (selectedCatalyst && catalystOptions.some((option) => option.name === selectedCatalyst) ? selectedCatalyst : ""),
+    [catalystOptions, selectedCatalyst],
+  );
+
+  useEffect(() => {
+    window.localStorage.setItem("electro-insight-catalyst", effectiveCatalyst);
+    window.localStorage.setItem("electro-insight-reaction", reactionFilter);
+    window.localStorage.setItem("electro-insight-range", timeRange);
+    window.localStorage.setItem("electro-insight-start", customStart);
+    window.localStorage.setItem("electro-insight-end", customEnd);
+  }, [customEnd, customStart, effectiveCatalyst, reactionFilter, timeRange]);
+
+  const dateRange = useMemo(
+    () => buildDateRange(timeRange, new Date(), { start: customStart, end: customEnd }),
+    [customEnd, customStart, timeRange],
+  );
+  const selectedReactionTemplate = lab.templates.find((template) => template.id === reactionFilter);
+  const selectedReactionLabel = selectedReactionTemplate?.shortName ?? "选择反应";
+  const isTimeRangeComplete = timeRange !== "custom" || Boolean(customStart && customEnd);
+  const isInsightFilterComplete = Boolean(isTimeRangeComplete && effectiveCatalyst && selectedReactionTemplate);
+  const insight = useMemo(() => {
+    if (!isInsightFilterComplete) return emptyMaterialInsight(dateRange);
+    return buildMaterialInsight({
+      records: activeRecords,
+      templates: lab.templates,
+      catalystName: effectiveCatalyst,
+      reactionTemplateId: reactionFilter,
+      range: dateRange,
+    });
+  }, [activeRecords, dateRange, effectiveCatalyst, isInsightFilterComplete, lab.templates, reactionFilter]);
+  const selectedFeLabel = selectedReactionTemplate ? `${primaryProductLabel(selectedReactionTemplate)} FE` : "FE";
+  const selectedCatalystLabel = effectiveCatalyst || "选择材料";
+  const totalLatest = catalystOptions[0]?.lastUsedAt;
+  const countTrendData = insight.dailyCounts;
+  const trendTitle = `${selectedCatalystLabel} · 实验数量`;
+  const monthlyWithData = insight.monthly.filter((item) => item.count > 0);
+  const focusedRecord = focusedRecordId ? insight.records.find((record) => record.id === focusedRecordId) : null;
+  const parallelGroups = useMemo(() => (isInsightFilterComplete ? calculateParallelGroups(insight.records) : []), [insight.records, isInsightFilterComplete]);
 
   return (
     <main className="stack">
       <div className="topbar app-topbar">
         <h1 className="page-title">数据洞察</h1>
-        <button className="pill-button">
-          全部月份
-          <ChevronDown size={17} />
-        </button>
       </div>
-      <section className="summary-grid">
-        <div>
-          <span>本月实验数</span>
-          <strong>{stats.count}</strong>
+      <section className="insight-filter-panel">
+        <button className="material-selector" onClick={() => setOpenSheet("catalyst")}>
+          <span>当前材料</span>
+          <strong>{selectedCatalystLabel}</strong>
+          <ChevronDown size={18} />
+        </button>
+        <div className="filter-chip-row two">
+          <FilterChip
+            label={selectedReactionLabel}
+            active={reactionFilter !== "all"}
+            onClick={() => setOpenSheet("reaction")}
+            onClear={() => {
+              setReactionFilter("all");
+              resetInsightDetailState();
+            }}
+          />
+          <FilterChip
+            label={insightTimeLabel(timeRange, customStart, customEnd)}
+            active={timeRange !== "last12"}
+            onClick={() => setOpenSheet("range")}
+            onClear={() => {
+              setTimeRange("last12");
+              setCustomStart("");
+              setCustomEnd("");
+              resetInsightDetailState();
+            }}
+          />
         </div>
-        <div>
-          <span>平均 FE</span>
-          <strong>{formatNumber(stats.avgFe, 1)}%</strong>
-        </div>
-        <div>
-          <span>最高 FE</span>
-          <strong>{formatNumber(stats.maxFe, 1)}%</strong>
-        </div>
-        <div>
-          <span>制氨实验</span>
-          <strong>{stats.ammonia}</strong>
-        </div>
-        <div>
-          <span>制肟实验</span>
-          <strong>{stats.oxime}</strong>
-        </div>
-        <div>
-          <span>异常实验</span>
-          <strong>{stats.anomaly}</strong>
+        <div className="filter-context">
+          <span>{selectedCatalystLabel}</span>
+          <span>{selectedReactionLabel}</span>
+          <span>{insightTimeLabel(timeRange, customStart, customEnd)}</span>
         </div>
       </section>
+      {!catalystOptions.length ? (
+        <section className="card">
+          <p className="empty-state">暂无实验记录</p>
+        </section>
+      ) : !isInsightFilterComplete ? (
+        <section className="card">
+          <p className="empty-state">
+            请选择时间范围、催化剂和反应类型
+            <br />
+            完成筛选后，将展示实验数量、{selectedFeLabel}与产率趋势。
+          </p>
+        </section>
+      ) : insight.records.length === 0 ? (
+        <section className="card">
+          <p className="empty-state">
+            当前筛选条件下暂无实验记录
+            <br />
+            可以调整时间范围、催化剂或反应类型后重试。
+          </p>
+        </section>
+      ) : null}
+      {isInsightFilterComplete && insight.records.length ? (
+        <>
+          <section className="summary-grid">
+            <div>
+              <span>实验总数</span>
+              <strong>{insight.summary.totalCount}</strong>
+            </div>
+            <div>
+              <span>有效实验</span>
+              <strong>{insight.summary.effectiveCount}</strong>
+            </div>
+            <div>
+              <span>平均 {selectedFeLabel}</span>
+              <strong>{insight.summary.avgFe === null ? "—" : `${formatNumber(insight.summary.avgFe, 1)}%`}</strong>
+            </div>
+            <div>
+              <span>最高 {selectedFeLabel}</span>
+              <strong>{insight.summary.maxFe === null ? "—" : `${formatNumber(insight.summary.maxFe, 1)}%`}</strong>
+            </div>
+            <div>
+              <span>平均产率</span>
+              <strong>{insight.summary.avgYield === null ? "—" : formatNumber(insight.summary.avgYield, 2)}</strong>
+            </div>
+            <div>
+              <span>异常实验</span>
+              <strong>{insight.summary.anomalyCount}</strong>
+            </div>
+          </section>
+          {!insight.summary.comparable && insight.records.length ? (
+            <section className="card notice-card">
+              <AlertTriangle size={17} />
+              <p>
+                当前记录暂不直接平均：{insight.summary.comparabilityReasons.join("、")}。请选择具体反应或统一实验条件后查看平均 {selectedFeLabel}、平均产率和性能趋势。
+              </p>
+            </section>
+          ) : null}
+          <section className="card">
+            <div className="section-heading">
+              <h2>{trendTitle}</h2>
+            </div>
+            <p className="muted-copy">{selectedReactionLabel} · {insightTimeLabel(timeRange, customStart, customEnd)}</p>
+            {countTrendData.length ? (
+              <div className="chart-box">
+                <ResponsiveContainer>
+                  <BarChart data={countTrendData}>
+                    <XAxis dataKey="date" tickLine={false} axisLine={false} />
+                    <YAxis hide />
+                    <Tooltip cursor={false} />
+                    <Bar dataKey="count" fill="var(--accent)" radius={[12, 12, 12, 12]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="empty-state">当前筛选条件下暂无实验数量数据。</p>
+            )}
+          </section>
       <section className="card">
         <div className="section-heading">
-          <h2>实验趋势</h2>
-          <span className="status-chip">数量</span>
+          <h2>月度明细 · {selectedCatalystLabel}</h2>
         </div>
-        {monthly.length ? (
-          <div className="chart-box">
-            <ResponsiveContainer>
-              <BarChart data={monthly}>
-                <XAxis dataKey="name" tickLine={false} axisLine={false} />
-                <YAxis hide />
-                <Tooltip cursor={false} />
-                <Bar dataKey="count" fill="var(--accent)" radius={[12, 12, 12, 12]} />
-              </BarChart>
-            </ResponsiveContainer>
+        {monthlyWithData.length ? (
+          <div className="month-detail-list">
+            {monthlyWithData.map((item) => (
+              <button
+                className={`month-detail-card ${expandedMonth === item.month ? "active" : ""}`}
+                key={item.month}
+                onClick={() => setExpandedMonth((current) => (current === item.month ? null : item.month))}
+              >
+                <strong>{formatMonthTitle(item.month)}</strong>
+                <span>实验数 <b>{item.count}</b></span>
+                <span>平均 {selectedFeLabel} <b>{item.avgFe === null ? "—" : `${formatNumber(item.avgFe, 2)}%`}</b></span>
+                <span>最高 {selectedFeLabel} <b>{item.maxFe === null ? "—" : `${formatNumber(item.maxFe, 2)}%`}</b></span>
+                <span>平均产率 <b>{item.avgYield === null ? "—" : formatNumber(item.avgYield, 2)}</b></span>
+                <span>异常记录 <b>{item.anomalyCount}</b></span>
+                {expandedMonth === item.month ? (
+                  <em>{item.records.map((record) => `${record.catalystName} · ${record.parameterSnapshot.template.shortName}`).join(" / ")}</em>
+                ) : null}
+              </button>
+            ))}
           </div>
         ) : (
-          <p className="empty-state">保存实验后会显示趋势。</p>
+          <p className="empty-state">暂无月度明细。</p>
         )}
       </section>
       <section className="card">
         <div className="section-heading">
-          <h2>FE 随电位变化</h2>
+          <h2>{selectedCatalystLabel} · {selectedFeLabel} vs 电位</h2>
         </div>
-        {scatterData.length ? (
-          <div className="chart-box">
-            <ResponsiveContainer>
-              <ScatterChart margin={{ left: 0, right: 8, top: 8, bottom: 8 }}>
-                <CartesianGrid stroke="var(--line)" />
-                <XAxis dataKey="potential" name="电位" unit=" V" tickLine={false} />
-                <YAxis dataKey="fe" name="FE" unit="%" tickLine={false} />
-                <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-                <Scatter data={scatterData} fill="var(--accent)" />
-              </ScatterChart>
-            </ResponsiveContainer>
-          </div>
+        <p className="muted-copy">{selectedReactionLabel} · {insightTimeLabel(timeRange, customStart, customEnd)}</p>
+        {insight.feByPotential.length ? (
+          <>
+            <div className="chart-box">
+              <ResponsiveContainer>
+                <ScatterChart margin={{ left: 0, right: 8, top: 8, bottom: 8 }}>
+                  <CartesianGrid stroke="var(--line)" />
+                  <XAxis dataKey="potential" name="电位" unit=" V" tickLine={false} />
+                  <YAxis dataKey="mean" name={selectedFeLabel} unit="%" tickLine={false} />
+                  <Tooltip cursor={{ strokeDasharray: "3 3" }} />
+                  <Scatter
+                    data={insight.feByPotential}
+                    fill="var(--accent)"
+                    onClick={(point) => setFocusedRecordId((point as { payload?: { recordIds?: string[] } }).payload?.recordIds?.[0] ?? null)}
+                  />
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="potential-detail-list">
+              {insight.feByPotential.map((point) => (
+                <div className="parallel-row" key={`fe-${point.potential}`}>
+                  <div>
+                    <strong>{formatCompact(point.potential, 3)} V</strong>
+                    <span>n={point.count}{point.sd === null ? "" : ` · SD ${formatNumber(point.sd, 2)}`}</span>
+                  </div>
+                  <div>
+                    <b>{formatNumber(point.mean, 2)}%</b>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {focusedRecord ? (
+              <div className="mini-record focused-record">
+                <strong>{focusedRecord.catalystName}</strong>
+                <span>{formatDateTime(focusedRecord.createdAt)} · {focusedRecord.parameterSnapshot.template.shortName}</span>
+                <b>{recordWithReplicates(focusedRecord).resultSummary ? `${formatNumber(recordWithReplicates(focusedRecord).resultSummary!.faradaicEfficiencyMean, 2)}%` : "—"}</b>
+              </div>
+            ) : null}
+          </>
         ) : (
-          <p className="empty-state">暂无电位对比数据。</p>
+          <p className="empty-state">当前筛选记录中没有可用的{selectedFeLabel}数据。</p>
         )}
       </section>
-      <CalendarPanel records={activeRecords} />
+      <section className="card">
+        <div className="section-heading">
+          <h2>{selectedCatalystLabel} · 产率 vs 电位</h2>
+        </div>
+        <p className="muted-copy">{selectedReactionLabel} · {insightTimeLabel(timeRange, customStart, customEnd)}</p>
+        {insight.yieldByPotential.length ? (
+          <>
+            <div className="chart-box">
+              <ResponsiveContainer>
+                <ScatterChart margin={{ left: 0, right: 8, top: 8, bottom: 8 }}>
+                  <CartesianGrid stroke="var(--line)" />
+                  <XAxis dataKey="potential" name="电位" unit=" V" tickLine={false} />
+                  <YAxis dataKey="mean" name="产率" tickLine={false} />
+                  <Tooltip cursor={{ strokeDasharray: "3 3" }} />
+                  <Scatter
+                    data={insight.yieldByPotential}
+                    fill="var(--accent)"
+                    onClick={(point) => setFocusedRecordId((point as { payload?: { recordIds?: string[] } }).payload?.recordIds?.[0] ?? null)}
+                  />
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="potential-detail-list">
+              {insight.yieldByPotential.map((point) => (
+                <div className="parallel-row" key={`yield-${point.potential}`}>
+                  <div>
+                    <strong>{formatCompact(point.potential, 3)} V</strong>
+                    <span>n={point.count}{point.sd === null ? "" : ` · SD ${formatNumber(point.sd, 2)}`}</span>
+                  </div>
+                  <div>
+                    <b>{formatNumber(point.mean, 2)}</b>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="empty-state">当前筛选记录中没有可用的产率数据。</p>
+        )}
+      </section>
+      <CalendarPanel records={insight.records} />
       <section className="card">
         <div className="section-heading">
           <h2>平行实验建议</h2>
@@ -1539,6 +2636,73 @@ function InsightsPage({ lab }: { lab: LabApi }) {
           <p className="empty-state">相同反应、催化剂、电位和相近日期下保存 2 条以上记录后，会显示平行实验统计。</p>
         )}
       </section>
+        </>
+      ) : null}
+      {openSheet === "catalyst" ? (
+        <CatalystSelectSheet
+          options={catalystOptions}
+          value={effectiveCatalyst}
+          totalCount={activeRecords.length}
+          latestDate={totalLatest}
+          onSelect={(value) => {
+            setSelectedCatalyst(value);
+            resetInsightDetailState();
+          }}
+          onClose={() => setOpenSheet(null)}
+        />
+      ) : null}
+      {openSheet === "reaction" ? (
+        <SingleSelectSheet
+          title="选择反应类型"
+          options={[
+            { value: "all", label: "全部反应", description: "选择具体反应后显示图表" },
+            ...lab.templates.map((template) => ({
+              value: template.id,
+              label: template.shortName,
+              description: template.name,
+            })),
+          ]}
+          value={reactionFilter}
+          onSelect={(value) => {
+            setReactionFilter(value);
+            resetInsightDetailState();
+          }}
+          onClose={() => setOpenSheet(null)}
+        />
+      ) : null}
+      {openSheet === "range" ? (
+        <SingleSelectSheet
+          title="选择时间范围"
+          options={insightTimeOptions}
+          value={timeRange}
+          onSelect={(value) => {
+            if (value === "custom") {
+              setTimeRange("custom");
+              setOpenSheet("customRange");
+              return false;
+            }
+            setTimeRange(value);
+            setCustomStart("");
+            setCustomEnd("");
+            resetInsightDetailState();
+          }}
+          onClose={() => setOpenSheet(null)}
+        />
+      ) : null}
+      {openSheet === "customRange" ? (
+        <CustomDateSheet
+          initialStart={customStart}
+          initialEnd={customEnd}
+          onApply={(start, end) => {
+            setCustomStart(start);
+            setCustomEnd(end);
+            setTimeRange(start && end ? "custom" : "last12");
+            resetInsightDetailState();
+            setOpenSheet(null);
+          }}
+          onClose={() => setOpenSheet(null)}
+        />
+      ) : null}
     </main>
   );
 }
@@ -1566,6 +2730,939 @@ function SettingsRow({
   );
 }
 
+type CurveEditorMode = "new" | "edit" | "copy";
+type CurveEditorSourceMode = "manual" | "fitted";
+
+interface CurvePointDraft {
+  id: string;
+  concentration: number | null;
+  signal: number | null;
+  isBlank?: boolean;
+}
+
+function curveTypeHelp(type: StandardCurveType) {
+  if (type === "ammonia") {
+    return {
+      analyte: "NH₃-N",
+      signalType: "absorbance" as const,
+      unit: "mg-N/L",
+      x: "氨标准溶液浓度",
+      y: "氨显色吸光度",
+      symbol: "A",
+    };
+  }
+  if (type === "nitrite") {
+    return {
+      analyte: "NO₂⁻-N",
+      signalType: "absorbance" as const,
+      unit: "mg-N/L",
+      x: "亚硝酸根标准溶液浓度",
+      y: "亚硝酸根显色吸光度",
+      symbol: "A",
+    };
+  }
+  return {
+    analyte: "Cyclohexanone oxime",
+    signalType: "nmrRatio" as const,
+    unit: "mmol/L",
+    x: "环己酮肟浓度",
+    y: "NMR 相对积分面积",
+    symbol: "Irelative",
+  };
+}
+
+function qualityMeta(status: CurveQualityStatus | undefined) {
+  if (status === "good") return { text: "拟合良好", className: "" };
+  if (status === "warning") return { text: "需复核", className: "warn" };
+  if (status === "insufficient") return { text: "未评价", className: "subtle" };
+  return { text: "无效", className: "warn" };
+}
+
+function formatOptional(value: number | null | undefined, digits = 4) {
+  return value === null || value === undefined || !Number.isFinite(value) ? "—" : formatCompact(value, digits);
+}
+
+function formatCurveEquation(curve: Pick<StandardCurve, "type" | "slope" | "intercept">) {
+  const type = curve.type ?? "ammonia";
+  const symbol = curveEquationLabel(type);
+  const sign = curve.intercept >= 0 ? "+" : "-";
+  return `${symbol} = ${formatCompact(curve.slope, 5)}C ${sign} ${formatCompact(Math.abs(curve.intercept), 5)}`;
+}
+
+function makeEmptyCurvePoints(count = 5): CurvePointDraft[] {
+  return Array.from({ length: count }, () => ({
+    id: createId("point"),
+    concentration: null,
+    signal: null,
+    isBlank: false,
+  }));
+}
+
+function curvePointsToDraft(points: StandardCurvePoint[] | undefined): CurvePointDraft[] {
+  if (!points?.length) return makeEmptyCurvePoints();
+  return points.map((point) => ({
+    id: point.id,
+    concentration: point.concentration,
+    signal: point.signal,
+    isBlank: point.isBlank,
+  }));
+}
+
+function fitForDisplay(points: CurvePointDraft[], rSquaredWarningThreshold?: number): CurveFitResult {
+  return linearRegression(points, { rSquaredWarningThreshold });
+}
+
+function StandardCurveManagerPage({
+  lab,
+  onBack,
+  onToast,
+}: {
+  lab: LabApi;
+  onBack: () => void;
+  onToast: (message: string) => void;
+}) {
+  const [selectedType, setSelectedType] = useState<StandardCurveType | null>(null);
+  const [editor, setEditor] = useState<{ type: StandardCurveType; curve?: StandardCurve; mode: CurveEditorMode; sourceMode: CurveEditorSourceMode } | null>(null);
+  const [createMode, setCreateMode] = useState<CurveEditorSourceMode | null>(null);
+  const productOptions = curveTypeOrder.map((type) => ({
+    value: type,
+    label: curveTypeLabel(type),
+    description: curveTypeHelp(type).y,
+  }));
+
+  if (editor) {
+    return (
+      <StandardCurveEditorPage
+        lab={lab}
+        type={editor.type}
+        sourceCurve={editor.curve}
+        mode={editor.mode}
+        sourceMode={editor.sourceMode}
+        onBack={() => setEditor(null)}
+        onToast={onToast}
+      />
+    );
+  }
+
+  if (selectedType) {
+    return (
+      <StandardCurveTypePage
+        lab={lab}
+        type={selectedType}
+        onBack={() => setSelectedType(null)}
+        onEdit={(curve) =>
+          setEditor({
+            type: selectedType,
+            curve,
+            mode: "edit",
+            sourceMode: normalizeStandardCurve(curve).sourceType === "fitted" ? "fitted" : "manual",
+          })
+        }
+        onCopy={(curve, sourceMode = normalizeStandardCurve(curve).sourceType === "fitted" ? "fitted" : "manual") =>
+          setEditor({ type: selectedType, curve, mode: "copy", sourceMode })
+        }
+        onToast={onToast}
+      />
+    );
+  }
+
+  return (
+    <main className="stack">
+      <div className="topbar detail-topbar">
+        <button className="icon-button small" onClick={onBack} aria-label="返回">
+          <ChevronLeft size={22} />
+        </button>
+        <h1 className="page-title compact-title">标准曲线管理</h1>
+        <button
+          className="icon-button small"
+          onClick={() => downloadText("standard-curves.csv", standardCurvesToCsv(lab.curves), "text/csv;charset=utf-8")}
+          aria-label="导出标曲"
+        >
+          <FileDown size={19} />
+        </button>
+      </div>
+      <section className="card">
+        <h2 className="card-title">方程约定</h2>
+        <p className="muted-copy">
+          三类标曲统一采用信号 = k × 浓度 + b，实验换算统一采用浓度 = (信号 - b) / k。旧实验会继续使用保存时的参数快照。
+        </p>
+      </section>
+      <section className="curve-create-actions">
+        <button className="curve-create-card" onClick={() => setCreateMode("manual")}>
+          <span className="settings-icon">
+            <Edit3 size={20} />
+          </span>
+          <span>
+            <strong>手动新增标曲</strong>
+            <em>直接输入斜率 k 和截距 b</em>
+          </span>
+        </button>
+        <button className="curve-create-card" onClick={() => setCreateMode("fitted")}>
+          <span className="settings-icon">
+            <LineChartIcon size={20} />
+          </span>
+          <span>
+            <strong>由标准点新建标曲</strong>
+            <em>录入标准点后实时线性拟合</em>
+          </span>
+        </button>
+      </section>
+      <section className="curve-type-list">
+        {summarizeCurveTypes(lab.curves, curveTypeOrder).map(({ type, defaultCurve, historyCount }) => {
+          const curve = defaultCurve ? normalizeStandardCurve(defaultCurve) : normalizeStandardCurve(defaultCurveForType(lab.curves, type));
+          const meta = qualityMeta(curve.qualityStatus);
+          return (
+            <button key={type} className="curve-type-card" onClick={() => setSelectedType(type)}>
+              <span className="settings-icon">
+                <LineChartIcon size={20} />
+              </span>
+              <span>
+                <strong>{curveTypeLabel(type)}</strong>
+                <em>当前默认：{curve.name}</em>
+                <code>{formatCurveEquation(curve)}</code>
+                <small>
+                  R² {formatOptional(curve.rSquared, 5)} · 历史版本：{historyCount}
+                </small>
+              </span>
+              <span className={`status-chip ${meta.className}`}>{meta.text}</span>
+            </button>
+          );
+        })}
+      </section>
+      {createMode ? (
+        <SingleSelectSheet
+          title={createMode === "manual" ? "选择手动标曲类型" : "选择拟合标曲类型"}
+          options={productOptions}
+          value=""
+          onSelect={(type) => {
+            setCreateMode(null);
+            setEditor({ type: type as StandardCurveType, mode: "new", sourceMode: createMode });
+          }}
+          onClose={() => setCreateMode(null)}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function StandardCurveTypePage({
+  lab,
+  type,
+  onBack,
+  onEdit,
+  onCopy,
+  onToast,
+}: {
+  lab: LabApi;
+  type: StandardCurveType;
+  onBack: () => void;
+  onEdit: (curve: StandardCurve) => void;
+  onCopy: (curve: StandardCurve, sourceMode?: CurveEditorSourceMode) => void;
+  onToast: (message: string) => void;
+}) {
+  const curves = lab.curves.map(normalizeStandardCurve).filter((curve) => curve.type === type);
+  const groupedCurves = splitCurvesByStatus(curves);
+  const [segment, setSegment] = useState<"current" | "history">("current");
+  const shownCurves = segment === "current" ? groupedCurves.current : groupedCurves.history;
+  const help = curveTypeHelp(type);
+  const [deleteTarget, setDeleteTarget] = useState<StandardCurve | null>(null);
+
+  async function setDefault(curve: StandardCurve) {
+    if (curve.qualityStatus === "warning") onToast("该标曲存在质量提醒，已继续设置默认");
+    const response = await lab.setDefaultStandardCurve(curve.id);
+    onToast(response.message);
+  }
+
+  async function deactivate(curve: StandardCurve) {
+    const response = await lab.deactivateStandardCurve(curve.id);
+    onToast(response.message);
+  }
+
+  async function activate(curve: StandardCurve) {
+    const response = await lab.activateStandardCurve(curve.id);
+    onToast(response.message);
+  }
+
+  async function deleteCurve(curve: StandardCurve) {
+    const response = await lab.deleteStandardCurve(curve.id);
+    onToast(response.message);
+    if (response.ok) setDeleteTarget(null);
+  }
+
+  return (
+    <main className="stack">
+      <div className="topbar detail-topbar">
+        <button className="icon-button small" onClick={onBack} aria-label="返回">
+          <ChevronLeft size={22} />
+        </button>
+        <h1 className="page-title compact-title">{curveTypeLabel(type)}</h1>
+        <span className="topbar-spacer" />
+      </div>
+      <section className="card">
+        <h2 className="card-title">坐标定义</h2>
+        <div className="detail-list">
+          <span>横轴</span>
+          <strong>{help.x} / {help.unit}</strong>
+          <span>纵轴</span>
+          <strong>{help.y} / {curveSignalLabel(type)}</strong>
+        </div>
+      </section>
+      <div className="segmented-control">
+        <button className={segment === "current" ? "active" : ""} onClick={() => setSegment("current")}>
+          当前与可用
+        </button>
+        <button className={segment === "history" ? "active" : ""} onClick={() => setSegment("history")}>
+          历史标曲
+        </button>
+      </div>
+      <section className="curve-list">
+        {shownCurves.length ? shownCurves.map((curve) => {
+          const quality = qualityMeta(curve.qualityStatus);
+          const references = curveReferencedCount(curve, lab.records);
+          const successor = curve.supersededByCurveId ? lab.curves.map(normalizeStandardCurve).find((item) => item.id === curve.supersededByCurveId) : null;
+          const deleteRule = canDeleteCurve(curve, references);
+          return (
+            <article className={`curve-card ${isHistoricalCurve(curve) ? "muted" : ""}`} key={curve.id}>
+              <div className="curve-card-head">
+                <div>
+                  <strong>{curve.name}</strong>
+                  <span>{curveTypeLabel(type)} · v{curve.version ?? "旧版本"}</span>
+                </div>
+                <span className={`status-chip ${curve.isDefault ? "" : "subtle"}`}>
+                  {curveStatusLabel(curve.status, curve.isDefault)}
+                </span>
+              </div>
+              <code>{formatCurveEquation(curve)}</code>
+              <div className="curve-meta-grid">
+                <span>k <strong>{formatOptional(curve.slope, 5)}</strong></span>
+                <span>b <strong>{formatOptional(curve.intercept, 5)}</strong></span>
+                <span>来源 <strong>{curveSourceLabel(curve.sourceType)}</strong></span>
+                <span>R² <strong>{curve.sourceType === "manual" ? "未记录" : formatOptional(curve.rSquared, 5)}</strong></span>
+                <span>n <strong>{curve.pointCount ?? curve.points?.length ?? 0}</strong></span>
+                <span>范围 <strong>{formatOptional(curve.validMin, 4)}–{formatOptional(curve.validMax, 4)}</strong></span>
+                <span>引用 <strong>{references}</strong></span>
+                {successor ? <span>后续版本 <strong>{successor.name}</strong></span> : null}
+                {curve.archivedAt ? <span>归档 <strong>{formatDateTime(curve.archivedAt)}</strong></span> : null}
+              </div>
+              <div className="curve-card-foot">
+                <span className={`status-chip ${quality.className}`}>{quality.text}</span>
+                <span>{formatDateTime(curve.updatedAt)}</span>
+              </div>
+              <div className="button-row curve-actions">
+                {!isHistoricalCurve(curve) ? <button className="secondary-button compact" onClick={() => onEdit(curve)}>{curve.sourceType === "fitted" ? "编辑标准点" : "编辑参数"}</button> : null}
+                <button className="secondary-button compact" onClick={() => onCopy(curve, "manual")}>复制为手动参数标曲</button>
+                {curve.points?.length ? <button className="secondary-button compact" onClick={() => onCopy(curve, "fitted")}>复制并由标准点创建</button> : null}
+                {!curve.isDefault && isSelectableCurve(curve) ? (
+                  <button className="secondary-button compact" onClick={() => setDefault(curve)}>设为默认</button>
+                ) : null}
+                {!curve.isDefault && isSelectableCurve(curve) ? (
+                  <button className="secondary-button compact danger" onClick={() => deactivate(curve)}>归档</button>
+                ) : null}
+                {isHistoricalCurve(curve) ? <button className="secondary-button compact" onClick={() => activate(curve)}>重新启用</button> : null}
+                {deleteRule.ok ? <button className="secondary-button compact danger" onClick={() => setDeleteTarget(curve)}>删除</button> : null}
+              </div>
+            </article>
+          );
+        }) : <p className="empty-state">{segment === "current" ? "暂无可用标曲。" : "暂无历史标曲。"}</p>}
+      </section>
+      {deleteTarget ? (
+        <ConfirmSheet
+          title="永久删除标曲"
+          message={canDeleteCurve(deleteTarget, curveReferencedCount(deleteTarget, lab.records)).message}
+          confirmText="永久删除"
+          danger
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => deleteCurve(deleteTarget)}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+export function StandardCurveEditorPage(props: {
+  lab: LabApi;
+  type: StandardCurveType;
+  sourceCurve?: StandardCurve;
+  mode: CurveEditorMode;
+  sourceMode: CurveEditorSourceMode;
+  onBack: () => void;
+  onToast: (message: string) => void;
+}) {
+  if (props.sourceMode === "manual") return <ManualStandardCurveEditorPage {...props} />;
+  return <FittedStandardCurveEditorPage {...props} />;
+}
+
+function ManualStandardCurveEditorPage({
+  lab,
+  type,
+  sourceCurve,
+  mode,
+  onBack,
+  onToast,
+}: {
+  lab: LabApi;
+  type: StandardCurveType;
+  sourceCurve?: StandardCurve;
+  mode: CurveEditorMode;
+  sourceMode: CurveEditorSourceMode;
+  onBack: () => void;
+  onToast: (message: string) => void;
+}) {
+  const normalizedSource = sourceCurve ? normalizeStandardCurve(sourceCurve) : null;
+  const help = curveTypeHelp(type);
+  const referencedCount = normalizedSource ? curveReferencedCount(normalizedSource, lab.records) : 0;
+  const referenced = referencedCount > 0;
+  const now = new Date().toISOString();
+  const [name, setName] = useState(
+    mode === "new" || !normalizedSource
+      ? `${curveTypeLabel(type)} · ${new Date().toISOString().slice(0, 7)}`
+      : mode === "copy"
+        ? `${normalizedSource.name}-manual-v${nextCurveVersion(lab.curves, type)}`
+        : normalizedSource.name,
+  );
+  const [unit, setUnit] = useState(normalizedSource?.concentrationUnit ?? help.unit);
+  const [note, setNote] = useState(normalizedSource?.note ?? "");
+  const [establishedAt, setEstablishedAt] = useState((normalizedSource?.establishedAt ?? normalizedSource?.createdAt ?? now).slice(0, 10));
+  const [slope, setSlope] = useState<number | null>(normalizedSource?.slope ?? null);
+  const [intercept, setIntercept] = useState<number | null>(normalizedSource?.intercept ?? 0);
+  const [validMin, setValidMin] = useState<number | null>(normalizedSource?.validMin ?? null);
+  const [validMax, setValidMax] = useState<number | null>(normalizedSource?.validMax ?? null);
+  const [setAsDefault, setSetAsDefault] = useState(mode !== "edit" ? true : Boolean(normalizedSource?.isDefault));
+  const [confirmCreateVersion, setConfirmCreateVersion] = useState(false);
+  const canSave = Boolean(name.trim()) && Boolean(establishedAt) && slope !== null && intercept !== null && Number.isFinite(slope) && Number.isFinite(intercept) && Math.abs(slope) > 1e-12;
+
+  async function save(confirmedVersion = false) {
+    if (referenced && mode === "edit" && !confirmedVersion) {
+      setConfirmCreateVersion(true);
+      return;
+    }
+    if (!name.trim()) {
+      onToast("请填写标曲名称");
+      return;
+    }
+    if (!establishedAt) {
+      onToast("请选择建立日期");
+      return;
+    }
+    if (slope === null || intercept === null || !Number.isFinite(slope) || !Number.isFinite(intercept)) {
+      onToast("请填写有效的斜率和截距");
+      return;
+    }
+    if (Math.abs(slope) <= 1e-12) {
+      onToast("标曲斜率不能为0");
+      return;
+    }
+    const shouldCreateVersion = mode === "new" || mode === "copy" || referenced;
+    const base = normalizedSource;
+    const draftCurve: StandardCurve = {
+      id: shouldCreateVersion ? createId("curve") : base?.id ?? createId("curve"),
+      type,
+      sourceType: "manual",
+      status: "active",
+      name: name.trim(),
+      analyte: help.analyte,
+      signalType: help.signalType,
+      signalUnit: help.signalType === "absorbance" ? "Abs" : "relative integral",
+      slope,
+      intercept,
+      rSquared: null,
+      residualSumOfSquares: null,
+      residualVariance: null,
+      regressionStandardError: null,
+      maxAbsoluteResidual: null,
+      maxRelativeResidualPercent: null,
+      residuals: [],
+      concentrationUnit: unit.trim() || help.unit,
+      points: [],
+      includesBlank: false,
+      pointCount: 0,
+      qualityStatus: "insufficient",
+      qualityFlags: ["手动参数标曲，未记录原始标准点"],
+      validMin: validMin ?? undefined,
+      validMax: validMax ?? undefined,
+      parentCurveId: shouldCreateVersion ? base?.id : base?.parentCurveId,
+      isDefault: setAsDefault,
+      isActive: true,
+      version: shouldCreateVersion ? nextCurveVersion(lab.curves, type) : base?.version ?? 1,
+      createdAt: shouldCreateVersion ? now : base?.createdAt ?? now,
+      updatedAt: now,
+      establishedAt: new Date(`${establishedAt}T00:00:00.000`).toISOString(),
+      archivedAt: null,
+      note: note.trim() || undefined,
+    };
+    const curve = base && mode === "edit"
+      ? prepareEditedCurve({
+          source: base,
+          patch: draftCurve,
+          curves: lab.curves,
+          referencedCount,
+          now,
+        }).curve
+      : draftCurve;
+    const response = await lab.saveStandardCurve(curve, setAsDefault);
+    onToast(referenced && response.ok ? `${response.message}，已创建新版本` : response.message);
+    if (response.ok) onBack();
+  }
+
+  return (
+    <main className="stack">
+      <div className="topbar detail-topbar">
+        <button className="icon-button small" onClick={onBack} aria-label="返回">
+          <ChevronLeft size={22} />
+        </button>
+        <h1 className="page-title compact-title">{mode === "new" ? "手动新增标曲" : mode === "copy" ? "复制为手动参数标曲" : "编辑手动标曲"}</h1>
+        <button className="icon-button small" onClick={() => void save()} aria-label="保存" disabled={!canSave}>
+          <Check size={20} />
+        </button>
+      </div>
+      {referenced && mode === "edit" ? (
+        <section className="warning">
+          <AlertTriangle size={17} />
+          <span>该标曲已被历史实验引用，保存时会复制并创建新版本，旧实验不会变化。</span>
+        </section>
+      ) : null}
+      <section className="card">
+        <h2 className="card-title">基本信息</h2>
+        <div className="detail-list">
+          <span>标曲类型</span>
+          <strong>{curveTypeLabel(type)}</strong>
+          <span>方程</span>
+          <strong>检测信号 = k × 浓度 + b</strong>
+          <span>换算</span>
+          <strong>浓度 =（检测信号 − b）÷ k</strong>
+        </div>
+        <div className="form-list curve-editor-form">
+          <TextRow label="标曲名称" value={name} placeholder="NH3-2026-07-v1" onChange={setName} />
+          <TextRow label="浓度单位" value={unit} placeholder={help.unit} onChange={setUnit} />
+          <NumericRow label="斜率 k" value={slope} unit={curveSlopeUnit(type, unit || help.unit)} placeholder="0.2929" onChange={setSlope} />
+          <NumericRow label="截距 b" value={intercept} unit={curveInterceptUnit(type)} allowNegative placeholder="0.0481" onChange={setIntercept} />
+          <NumericRow label="有效下限" value={validMin} allowNegative placeholder="可选" onChange={setValidMin} />
+          <NumericRow label="有效上限" value={validMax} allowNegative placeholder="可选" onChange={setValidMax} />
+          <TextRow label="建立日期" value={establishedAt} placeholder="2026-07-31" onChange={setEstablishedAt} />
+          <TextRow label="备注" value={note} placeholder="可选" onChange={setNote} />
+          <label className="toggle-row">
+            <span>
+              <strong>设为当前默认</strong>
+              <em>只影响后续新实验，不改旧记录</em>
+            </span>
+            <input type="checkbox" checked={setAsDefault} onChange={(event) => setSetAsDefault(event.target.checked)} />
+          </label>
+        </div>
+      </section>
+      <section className="card">
+        <h2 className="card-title">来源与质量</h2>
+        <div className="detail-list">
+          <span>来源</span>
+          <strong>手动输入斜率与截距</strong>
+          <span>R²</span>
+          <strong>未记录</strong>
+          <span>残差方差</span>
+          <strong>未记录</strong>
+          <span>原始标准点</span>
+          <strong>无原始标准点</strong>
+        </div>
+        <p className="muted-copy">手动标曲不会伪造 R²、残差或标准点；如需补录标准点，请复制并由标准点创建新版本。</p>
+      </section>
+      <button className="primary-button" onClick={() => void save()} disabled={!canSave}>
+        保存标准曲线
+      </button>
+      {confirmCreateVersion ? (
+        <ConfirmSheet
+          title="创建标曲新版本"
+          message={`该标曲已被 ${referencedCount} 条实验记录使用。为保证历史数据可追溯，本次修改将创建一个新版本，原版本保持不变。`}
+          confirmText="创建新版本"
+          onCancel={() => setConfirmCreateVersion(false)}
+          onConfirm={() => {
+            setConfirmCreateVersion(false);
+            void save(true);
+          }}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function FittedStandardCurveEditorPage({
+  lab,
+  type,
+  sourceCurve,
+  mode,
+  onBack,
+  onToast,
+}: {
+  lab: LabApi;
+  type: StandardCurveType;
+  sourceCurve?: StandardCurve;
+  mode: CurveEditorMode;
+  sourceMode: CurveEditorSourceMode;
+  onBack: () => void;
+  onToast: (message: string) => void;
+}) {
+  const normalizedSource = sourceCurve ? normalizeStandardCurve(sourceCurve) : null;
+  const help = curveTypeHelp(type);
+  const referencedCount = normalizedSource ? curveReferencedCount(normalizedSource, lab.records) : 0;
+  const referenced = referencedCount > 0;
+  const now = new Date().toISOString();
+  const [name, setName] = useState(
+    mode === "new" || !normalizedSource
+      ? `${curveTypeLabel(type)} · ${new Date().toISOString().slice(0, 7)}`
+      : mode === "copy"
+        ? `${normalizedSource.name}-v${nextCurveVersion(lab.curves, type)}`
+        : normalizedSource.name,
+  );
+  const [unit, setUnit] = useState(normalizedSource?.concentrationUnit ?? help.unit);
+  const [note, setNote] = useState(normalizedSource?.note ?? "");
+  const [establishedAt, setEstablishedAt] = useState((normalizedSource?.establishedAt ?? normalizedSource?.createdAt ?? now).slice(0, 10));
+  const [setAsDefault, setSetAsDefault] = useState(mode !== "edit" ? true : Boolean(normalizedSource?.isDefault));
+  const [validMin, setValidMin] = useState<number | null>(normalizedSource?.validMin ?? null);
+  const [validMax, setValidMax] = useState<number | null>(normalizedSource?.validMax ?? null);
+  const [points, setPoints] = useState<CurvePointDraft[]>(curvePointsToDraft(normalizedSource?.points));
+  const [confirmCreateVersion, setConfirmCreateVersion] = useState(false);
+  const fit = fitForDisplay(points, lab.curveR2WarningThreshold);
+  const validPoints = validCurvePoints(points);
+  const partialRows = points.filter(
+    (point) =>
+      (point.concentration === null && point.signal !== null) ||
+      (point.concentration !== null && point.signal === null),
+  );
+  const canUseFit = fit.ok && fit.slope !== null && fit.intercept !== null;
+  const chartPoints = validPoints.map((point) => ({ concentration: point.concentration, signal: point.signal }));
+  const fitLine =
+    canUseFit && fit.validMin !== null && fit.validMax !== null
+      ? [
+          { concentration: fit.validMin, fittedSignal: fit.slope! * fit.validMin + fit.intercept! },
+          { concentration: fit.validMax, fittedSignal: fit.slope! * fit.validMax + fit.intercept! },
+        ]
+      : [];
+
+  function updatePoint(id: string, patch: Partial<CurvePointDraft>) {
+    setPoints((current) => current.map((point) => (point.id === id ? { ...point, ...patch } : point)));
+  }
+
+  function removePoint(id: string) {
+    setPoints((current) => (current.length <= 1 ? current : current.filter((point) => point.id !== id)));
+  }
+
+  async function save(confirmedVersion = false) {
+    if (referenced && mode === "edit" && !confirmedVersion) {
+      setConfirmCreateVersion(true);
+      return;
+    }
+    if (!name.trim()) {
+      onToast("请填写标曲名称");
+      return;
+    }
+    if (!establishedAt) {
+      onToast("请选择建立日期");
+      return;
+    }
+    if (partialRows.length) {
+      onToast("存在只填写一半的标准点，请补全或清空");
+      return;
+    }
+    if (!canUseFit) {
+      onToast("至少需要两个有效标准点生成可用标曲");
+      return;
+    }
+    const minLimit = validMin ?? fit.validMin ?? normalizedSource?.validMin;
+    const maxLimit = validMax ?? fit.validMax ?? normalizedSource?.validMax;
+    if (fit.validMin !== null && minLimit !== undefined && minLimit < fit.validMin) {
+      onToast("有效下限不能低于标准点最低浓度");
+      return;
+    }
+    if (fit.validMax !== null && maxLimit !== undefined && maxLimit > fit.validMax) {
+      onToast("有效上限不能高于标准点最高浓度");
+      return;
+    }
+
+    const shouldCreateVersion = mode === "new" || mode === "copy" || referenced;
+    const base = normalizedSource;
+    const draftCurve: StandardCurve = {
+      id: shouldCreateVersion ? createId("curve") : base?.id ?? createId("curve"),
+      type,
+      name: name.trim(),
+      analyte: help.analyte,
+      signalType: help.signalType,
+      signalUnit: help.signalType === "absorbance" ? "Abs" : "relative integral",
+      sourceType: "fitted",
+      status: "active",
+      slope: fit.slope!,
+      intercept: fit.intercept!,
+      rSquared: fit.rSquared,
+      residualSumOfSquares: fit.residualSumOfSquares,
+      residualVariance: fit.residualVariance,
+      regressionStandardError: fit.regressionStandardError,
+      maxAbsoluteResidual: fit.maxAbsoluteResidual,
+      maxRelativeResidualPercent: fit.maxRelativeResidualPercent,
+      residuals: fit.residuals.map((point) => ({
+            pointId: point.id,
+            concentration: point.concentration,
+            measuredSignal: point.signal,
+            fittedSignal: point.predictedSignal,
+            residual: point.residual,
+            relativeResidualPercent: point.relativeResidualPercent,
+          })),
+      concentrationUnit: unit.trim() || help.unit,
+      points: validPoints,
+      includesBlank: validPoints.some((point) => point.isBlank),
+      pointCount: validPoints.length,
+      qualityStatus: fit.qualityStatus,
+      qualityFlags: fit.qualityFlags,
+      validMin: minLimit,
+      validMax: maxLimit,
+      parentCurveId: shouldCreateVersion ? base?.id : base?.parentCurveId,
+      isDefault: setAsDefault,
+      isActive: true,
+      version: shouldCreateVersion ? nextCurveVersion(lab.curves, type) : base?.version ?? 1,
+      createdAt: shouldCreateVersion ? now : base?.createdAt ?? now,
+      updatedAt: now,
+      establishedAt: new Date(`${establishedAt}T00:00:00.000`).toISOString(),
+      archivedAt: null,
+      note: note.trim() || undefined,
+    };
+    const curve = base && mode === "edit"
+      ? prepareEditedCurve({
+          source: base,
+          patch: draftCurve,
+          curves: lab.curves,
+          referencedCount,
+          now,
+        }).curve
+      : draftCurve;
+    const response = await lab.saveStandardCurve(curve, setAsDefault);
+    onToast(referenced && response.ok ? `${response.message}，已创建新版本` : response.message);
+    if (response.ok) onBack();
+  }
+
+  return (
+    <main className="stack">
+      <div className="topbar detail-topbar">
+        <button className="icon-button small" onClick={onBack} aria-label="返回">
+          <ChevronLeft size={22} />
+        </button>
+        <h1 className="page-title compact-title">{mode === "new" ? "由标准点新建标曲" : mode === "copy" ? "由标准点复制标曲" : "编辑拟合标曲"}</h1>
+        <button className="icon-button small" onClick={() => void save()} aria-label="保存" disabled={!canUseFit || partialRows.length > 0}>
+          <Check size={20} />
+        </button>
+      </div>
+      {referenced && mode === "edit" ? (
+        <section className="warning">
+          <AlertTriangle size={17} />
+          <span>该标曲已被历史实验引用，保存时会复制并创建新版本，旧实验不会变化。</span>
+        </section>
+      ) : null}
+      <section className="card">
+        <h2 className="card-title">基本信息</h2>
+        <div className="detail-list">
+          <span>标曲类型</span>
+          <strong>{curveTypeLabel(type)}</strong>
+          <span>横轴</span>
+          <strong>{help.x} / {unit || help.unit}</strong>
+          <span>纵轴</span>
+          <strong>{help.y} / {curveSignalLabel(type)}</strong>
+        </div>
+        <div className="form-list curve-editor-form">
+          <TextRow label="标曲名称" value={name} placeholder="NH3-2026-07-v1" onChange={setName} />
+          <TextRow label="浓度单位" value={unit} placeholder={help.unit} onChange={setUnit} />
+          <TextRow label="建立日期" value={establishedAt} placeholder="2026-07-31" onChange={setEstablishedAt} />
+          <TextRow label="备注" value={note} placeholder="可选" onChange={setNote} />
+          <NumericRow label="有效下限" value={validMin} allowNegative placeholder={formatOptional(fit.validMin, 4)} onChange={setValidMin} />
+          <NumericRow label="有效上限" value={validMax} allowNegative placeholder={formatOptional(fit.validMax, 4)} onChange={setValidMax} />
+          <NumericRow
+            label="R²提醒阈值"
+            value={lab.curveR2WarningThreshold}
+            placeholder="0.99"
+            onChange={(value) => {
+              if (value !== null) lab.setCurveR2WarningThreshold(value);
+            }}
+          />
+          <label className="toggle-row">
+            <span>
+              <strong>设为当前默认</strong>
+              <em>只影响后续新实验，不改旧记录</em>
+            </span>
+            <input type="checkbox" checked={setAsDefault} onChange={(event) => setSetAsDefault(event.target.checked)} />
+          </label>
+        </div>
+        <p className="muted-copy">
+          {type === "oxime" ? "相对积分面积" : "吸光度"} = k × 浓度 + b；实验计算使用浓度 = (检测信号 - b) / k。
+        </p>
+      </section>
+      <section className="card">
+            <div className="section-heading">
+              <h2>标准点</h2>
+              <button className="text-button" onClick={() => setPoints((current) => [...current, ...makeEmptyCurvePoints(1)])}>
+                <Plus size={16} />
+                添加标准点
+              </button>
+            </div>
+            <div className="curve-point-list">
+              {points.map((point, index) => (
+                <div className="curve-point-row" key={point.id}>
+                  <div className="curve-point-title">
+                    <strong>标准点 {index + 1}</strong>
+                    <button className="icon-button tiny danger" onClick={() => removePoint(point.id)} aria-label="删除标准点">
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <div className="curve-point-inputs">
+                    <label>
+                      <span>浓度</span>
+                      <input
+                        value={point.concentration ?? ""}
+                        onChange={(event) => updatePoint(point.id, { concentration: parseOptionalNumber(event.target.value) })}
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        placeholder="0.20"
+                      />
+                    </label>
+                    <label>
+                      <span>{curveSignalLabel(type)}</span>
+                      <input
+                        value={point.signal ?? ""}
+                        onChange={(event) => updatePoint(point.id, { signal: parseOptionalNumber(event.target.value) })}
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        placeholder={type === "oxime" ? "0.031" : "0.108"}
+                      />
+                    </label>
+                  </div>
+                  <label className="mini-check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(point.isBlank)}
+                      onChange={(event) => updatePoint(point.id, { isBlank: event.target.checked })}
+                    />
+                    空白点
+                  </label>
+                </div>
+              ))}
+            </div>
+      </section>
+      <CurveFitCard fit={fit} type={type} unit={unit || help.unit} partialRows={partialRows.length} />
+      <section className="card">
+            <h2 className="card-title">拟合图</h2>
+            {chartPoints.length >= 2 && fitLine.length ? (
+              <div className="curve-chart">
+                <ResponsiveContainer>
+                  <ComposedChart data={chartPoints} margin={{ left: 0, right: 8, top: 8, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="concentration" type="number" name="浓度" unit={` ${unit || help.unit}`} />
+                    <YAxis dataKey="signal" type="number" name={curveSignalLabel(type)} />
+                    <Tooltip />
+                    <Scatter data={chartPoints} dataKey="signal" name="标准点" fill="var(--accent)" />
+                    <Line
+                      data={fitLine}
+                      dataKey="fittedSignal"
+                      name="拟合线"
+                      dot={false}
+                      stroke="var(--accent)"
+                      strokeWidth={2}
+                      isAnimationActive={false}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="empty-state">至少两个有效标准点后显示散点和拟合线。</p>
+            )}
+      </section>
+      <details className="card curve-residuals">
+            <summary>标准点详情</summary>
+            {fit.residuals.length ? (
+              <div className="residual-list">
+                {fit.residuals.map((point, index) => (
+                  <div key={point.id} className="residual-row">
+                    <strong>点 {index + 1}</strong>
+                    <span>x {formatOptional(point.concentration, 5)}</span>
+                    <span>y {formatOptional(point.signal, 5)}</span>
+                    <span>ŷ {formatOptional(point.predictedSignal, 5)}</span>
+                    <span>e {formatOptional(point.residual, 5)}</span>
+                    <span>相对残差 {point.relativeResidualPercent === null ? "—" : `${formatNumber(point.relativeResidualPercent, 2)}%`}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="empty-state">暂无残差数据。</p>
+            )}
+      </details>
+      <button className="primary-button" onClick={() => void save()} disabled={!canUseFit || partialRows.length > 0}>
+        保存标准曲线
+      </button>
+      {confirmCreateVersion ? (
+        <ConfirmSheet
+          title="创建标曲新版本"
+          message={`该标曲已被 ${referencedCount} 条实验记录使用。为保证历史数据可追溯，本次修改将创建一个新版本，原版本保持不变。`}
+          confirmText="创建新版本"
+          onCancel={() => setConfirmCreateVersion(false)}
+          onConfirm={() => {
+            setConfirmCreateVersion(false);
+            void save(true);
+          }}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function CurveFitCard({
+  fit,
+  type,
+  unit,
+  partialRows,
+}: {
+  fit: CurveFitResult;
+  type: StandardCurveType;
+  unit: string;
+  partialRows: number;
+}) {
+  const quality = qualityMeta(fit.qualityStatus);
+  const flags = [...fit.qualityFlags, ...(partialRows ? [`${partialRows} 行只填写了一半，不参与拟合`] : [])];
+  return (
+    <section className="card">
+      <div className="section-heading">
+        <h2>拟合结果</h2>
+        <span className={`status-chip ${quality.className}`}>{quality.text}</span>
+      </div>
+      {fit.slope !== null && fit.intercept !== null ? (
+        <>
+          <div className="result-card curve-result-card">
+            <span className="metric-label">拟合方程</span>
+            <strong>{formatCurveEquation({ type, slope: fit.slope, intercept: fit.intercept })}</strong>
+            <em>浓度 = (信号 - b) / k</em>
+          </div>
+          <div className="curve-meta-grid fit-grid">
+            <span>k <strong>{formatOptional(fit.slope, 6)}</strong></span>
+            <span>b <strong>{formatOptional(fit.intercept, 6)}</strong></span>
+            <span>R² <strong>{formatOptional(fit.rSquared, 5)}</strong></span>
+            <span>SSE <strong>{formatOptional(fit.residualSumOfSquares, 6)}</strong></span>
+            <span>s² <strong>{formatOptional(fit.residualVariance, 6)}</strong></span>
+            <span>s <strong>{formatOptional(fit.regressionStandardError, 6)}</strong></span>
+            <span>最大 |e| <strong>{formatOptional(fit.maxAbsoluteResidual, 6)}</strong></span>
+            <span>最大相对残差 <strong>{fit.maxRelativeResidualPercent === null ? "—" : `${formatNumber(fit.maxRelativeResidualPercent, 2)}%`}</strong></span>
+            <span>范围 <strong>{formatOptional(fit.validMin, 5)}–{formatOptional(fit.validMax, 5)} {unit}</strong></span>
+          </div>
+          <p className="muted-copy">R² 描述线性拟合优度；残差方差 s² 描述标准点围绕拟合线的离散程度。</p>
+        </>
+      ) : (
+        <p className="empty-state">至少需要两个有效标准点。所有浓度相同时不能拟合。</p>
+      )}
+      {flags.length ? (
+        <div className="warning-list">
+          {flags.map((flag) => (
+            <p className="warning" key={flag}>
+              <AlertTriangle size={16} />
+              <span>{flag}</span>
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function TemplateEditorSheet({
   lab,
   template,
@@ -1587,6 +3684,7 @@ function TemplateEditorSheet({
   const [validMin, setValidMin] = useState<number | null>(curve.validMin ?? null);
   const [validMax, setValidMax] = useState<number | null>(curve.validMax ?? null);
   const [rsdWarning, setRsdWarning] = useState<number | null>(template.replicateRsdWarningPercent ?? 5);
+  const [nitriteDilutionFactor, setNitriteDilutionFactor] = useState<number | null>(template.nitriteByproductDilutionFactor ?? 1);
 
   async function save() {
     if (
@@ -1607,6 +3705,8 @@ function TemplateEditorSheet({
           electrodeAreaCm2: areaCm2,
           voltageReference: voltageReference.trim() || template.voltageReference,
           replicateRsdWarningPercent: rsdWarning ?? template.replicateRsdWarningPercent ?? 5,
+          nitriteByproductDilutionFactor:
+            template.id === "no3-to-nh3" ? nitriteDilutionFactor ?? template.nitriteByproductDilutionFactor ?? 1 : undefined,
         },
       curvePatch: {
         slope,
@@ -1641,6 +3741,9 @@ function TemplateEditorSheet({
           <NumericRow label="有效下限" value={validMin} allowNegative placeholder="可空" onChange={setValidMin} />
           <NumericRow label="有效上限" value={validMax} allowNegative placeholder="可空" onChange={setValidMax} />
           <NumericRow label="稀释倍数" value={dilutionFactor} placeholder="500" onChange={setDilutionFactor} />
+          {template.id === "no3-to-nh3" ? (
+            <NumericRow label="NO₂⁻默认稀释倍数" value={nitriteDilutionFactor} placeholder="1" onChange={setNitriteDilutionFactor} />
+          ) : null}
           <NumericRow label="体积" value={volumeMl} unit="mL" placeholder="30" onChange={setVolumeMl} />
           <NumericRow label="面积" value={areaCm2} unit="cm²" placeholder="1" onChange={setAreaCm2} />
           <NumericRow label="平行 RSD 阈值" value={rsdWarning} unit="%" placeholder="5" onChange={setRsdWarning} />
@@ -1681,27 +3784,50 @@ function SettingsPage({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [editingTemplate, setEditingTemplate] = useState<ReactionTemplate | null>(null);
+  const [showCurveManager, setShowCurveManager] = useState(false);
+  const [showExportSheet, setShowExportSheet] = useState(false);
+  const [backupPreview, setBackupPreview] = useState<BackupPayload | null>(null);
+  const [backupValidationMessage, setBackupValidationMessage] = useState<string | null>(null);
   const activeRecords = lab.records.filter((record) => !record.deletedAt);
 
   async function importJson(file: File | undefined) {
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as BackupPayload;
-      await lab.importBackup(parsed);
-      onToast("备份已恢复");
-    } catch {
-      onToast("JSON 文件格式不正确");
+      const validation = validateBackup(JSON.parse(text));
+      if (!validation.ok || !validation.payload) {
+        setBackupValidationMessage(validation.errors.join("；") || "JSON 备份校验失败");
+        return;
+      }
+      setBackupValidationMessage(validation.warnings.length ? `校验通过，但有提示：${validation.warnings.join("；")}` : null);
+      setBackupPreview(validation.payload);
+    } catch (error) {
+      setBackupValidationMessage(error instanceof Error ? `无法读取备份：${error.message}` : "JSON 文件格式不正确");
     }
   }
 
   async function exportJson() {
     const backup = await lab.createBackup();
+    const date = backup.createdAt.slice(0, 10);
     downloadText(
-      "electrocatalysis-backup.json",
+      `electrocatalysis-backup-${date}-v${backup.appVersion}.json`,
       JSON.stringify(backup, null, 2),
       "application/json;charset=utf-8",
     );
+    const summary = summarizeBackup(backup);
+    onToast(`备份已导出：${summary.experiments} 条实验，${summary.standardCurves} 条标曲`);
+  }
+
+  async function restoreBackup(mode: "merge" | "replace") {
+    if (!backupPreview) return;
+    const report = await lab.importBackup(backupPreview, mode);
+    setBackupPreview(null);
+    setBackupValidationMessage(null);
+    onToast(`${mode === "replace" ? "替换" : "合并"}完成：新增 ${report.added}，跳过 ${report.skipped}，冲突 ${report.conflicts}`);
+  }
+
+  if (showCurveManager) {
+    return <StandardCurveManagerPage lab={lab} onBack={() => setShowCurveManager(false)} onToast={onToast} />;
   }
 
   return (
@@ -1727,26 +3853,26 @@ function SettingsPage({
       </section>
 
       <section className="settings-group">
-        <h2>数据管理</h2>
-        <button onClick={() => downloadText("electrocatalysis-records.csv", recordsToCsv(activeRecords), "text/csv;charset=utf-8")}>
-          <SettingsRow icon={<FileDown size={20} />} title="导出为 CSV" detail="用于 Excel 和 Origin" />
+        <h2>标准曲线</h2>
+        <button onClick={() => setShowCurveManager(true)}>
+          <SettingsRow
+            icon={<LineChartIcon size={20} />}
+            title="标准曲线管理"
+            detail="氨、亚硝酸根和肟标曲版本、拟合与默认值"
+          />
         </button>
-        <button
-          onClick={() =>
-            downloadText(
-              "electrocatalysis-records.xls",
-              recordsToExcelHtml(activeRecords),
-              "application/vnd.ms-excel;charset=utf-8",
-            )
-          }
-        >
-          <SettingsRow icon={<FileSpreadsheet size={20} />} title="导出为 Excel" detail="生成 .xls 表格文件" />
+      </section>
+
+      <section className="settings-group">
+        <h2>数据管理</h2>
+        <button onClick={() => setShowExportSheet(true)}>
+          <SettingsRow icon={<FileDown size={20} />} title="导出数据" detail={`当前 ${activeRecords.length} 条记录，可选宽表、长表或 Excel`} />
         </button>
         <button onClick={exportJson}>
           <SettingsRow icon={<DatabaseBackup size={20} />} title="备份为 JSON" detail="包含记录、模板、标曲和回收站" />
         </button>
         <button onClick={() => fileRef.current?.click()}>
-          <SettingsRow icon={<Download size={20} />} title="从 JSON 恢复" detail="合并导入本地 IndexedDB" />
+          <SettingsRow icon={<Download size={20} />} title="从 JSON 恢复" detail="先校验并预览，再合并或替换本地数据" />
         </button>
         <input
           ref={fileRef}
@@ -1807,6 +3933,70 @@ function SettingsPage({
           onToast={onToast}
         />
       ) : null}
+      {showExportSheet ? (
+        <BottomSheet title="导出数据" onClose={() => setShowExportSheet(false)}>
+          <div className="saved-record-summary">
+            <strong>{activeRecords.length} 条活动记录</strong>
+            <span>宽表适合 Excel 汇总；长表适合 Origin、透视表和多指标分析。</span>
+          </div>
+          <div className="select-list">
+            <button
+              className="select-row"
+              onClick={() => {
+                downloadText("electrocatalysis-records-wide.csv", recordsToCsv(activeRecords), "text/csv;charset=utf-8");
+                setShowExportSheet(false);
+              }}
+            >
+              <span className="select-check"><FileDown size={17} /></span>
+              <span><strong>导出宽表 CSV</strong><em>一条实验一行，平行检测值横向展开</em></span>
+            </button>
+            <button
+              className="select-row"
+              onClick={() => {
+                downloadText("electrocatalysis-records-long.csv", recordsToLongCsv(activeRecords), "text/csv;charset=utf-8");
+                setShowExportSheet(false);
+              }}
+            >
+              <span className="select-check"><FileDown size={17} /></span>
+              <span><strong>导出长表 CSV</strong><em>一项指标一行，包含 NH₃/肟与 NO₂⁻副产物</em></span>
+            </button>
+            <button
+              className="select-row"
+              onClick={() => {
+                downloadText(
+                  "electrocatalysis-records.xls",
+                  recordsToExcelHtml(activeRecords),
+                  "application/vnd.ms-excel;charset=utf-8",
+                );
+                setShowExportSheet(false);
+              }}
+            >
+              <span className="select-check"><FileSpreadsheet size={17} /></span>
+              <span><strong>导出 Excel</strong><em>生成可直接打开的 .xls 表格</em></span>
+            </button>
+          </div>
+        </BottomSheet>
+      ) : null}
+      {backupValidationMessage ? (
+        <BottomSheet title="备份校验提示" onClose={() => setBackupValidationMessage(null)}>
+          <p className="muted-copy">{backupValidationMessage}</p>
+          <button className="secondary-button" onClick={() => setBackupValidationMessage(null)}>关闭</button>
+        </BottomSheet>
+      ) : null}
+      {backupPreview ? (
+        <BottomSheet title="预览 JSON 备份" onClose={() => setBackupPreview(null)}>
+          <div className="saved-record-summary">
+            <strong>{backupPreview.createdAt.slice(0, 19).replace("T", " ")} · {backupPreview.appVersion}</strong>
+            <span>数据库 v{backupPreview.databaseVersion} · buildId {backupPreview.buildId}</span>
+            <span>实验记录 {backupPreview.data.experiments.length} 条 · 标准曲线 {backupPreview.data.standardCurves.length} 条 · 修订记录 {backupPreview.data.experimentRevisions.length} 条</span>
+          </div>
+          <div className="confirm-actions">
+            <button className="secondary-button" onClick={() => restoreBackup("merge")}>合并导入</button>
+            <button className="primary-button" onClick={() => restoreBackup("replace")}>替换现有数据</button>
+          </div>
+          <p className="muted-copy">合并时同 ID 且内容不同的数据会保留当前数据并计入冲突，不会静默覆盖。替换操作在事务中完成，失败会回滚。</p>
+        </BottomSheet>
+      ) : null}
     </main>
   );
 }
@@ -1817,7 +4007,67 @@ function nextTheme(theme: ThemeMode): ThemeMode {
   return "system";
 }
 
-export function ElectroCatalysisApp() {
+function StartupErrorPanel({
+  message,
+  onRetry,
+  onClearData,
+}: {
+  message: string;
+  onRetry?: () => void;
+  onClearData?: () => void | Promise<void>;
+}) {
+  const diagnostic = [
+    `error=${message}`,
+    `time=${new Date().toISOString()}`,
+    `userAgent=${typeof navigator === "undefined" ? "unknown" : navigator.userAgent}`,
+  ].join("\n");
+  async function copyDiagnostic() {
+    try {
+      await navigator.clipboard.writeText(diagnostic);
+    } catch {
+      return;
+    }
+  }
+  return (
+    <div className="app-shell">
+      <section className="card startup-error-card">
+        <div className="status-chip warn">
+          <AlertTriangle size={14} />
+          启动异常
+        </div>
+        <h1 className="page-title compact-title">应用未能正常启动</h1>
+        <p className="muted-copy">这通常来自本地数据库迁移、缓存或旧版本覆盖安装后的残留数据。可以先重试；仍失败时再清除本机本应用数据。</p>
+        <pre>{diagnostic}</pre>
+        <div className="confirm-actions">
+          {onRetry ? <button className="secondary-button" onClick={onRetry}>重试启动</button> : null}
+          <button className="secondary-button" onClick={copyDiagnostic}>复制诊断</button>
+          {onClearData ? <button className="primary-button" onClick={onClearData}>清除本地数据并重启</button> : null}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+class ElectroLabErrorBoundary extends Component<{ children: ReactNode }, { message: string | null }> {
+  state = { message: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { message: `${error.name}: ${error.message}\n${error.stack ?? ""}` };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("ElectroCatalysisApp render error", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.message) {
+      return <StartupErrorPanel message={this.state.message} />;
+    }
+    return this.props.children;
+  }
+}
+
+function ElectroCatalysisAppInner() {
   const lab = useElectroLab();
   const [tab, setTab] = useState<TabKey>("calculate");
   const [toast, setToast] = useState("");
@@ -1887,11 +4137,28 @@ export function ElectroCatalysisApp() {
     );
   }
 
+  if (lab.startupError) {
+    return (
+      <StartupErrorPanel
+        message={lab.startupError}
+        onRetry={lab.retryStartup}
+        onClearData={lab.clearLocalDataAndReload}
+      />
+    );
+  }
+
   const style = { "--accent": lab.template.accentColor } as CSSProperties;
 
   return (
     <div className="app-shell" style={style}>
-      {tab === "calculate" ? <CalculatePage lab={lab} onToast={showToast} /> : null}
+      {tab === "calculate" ? (
+        <CalculatePage
+          lab={lab}
+          onToast={showToast}
+          onOpenSettings={() => setTab("settings")}
+          onOpenRecords={() => setTab("records")}
+        />
+      ) : null}
       {tab === "records" ? (
         <RecordsPage lab={lab} onToast={showToast} onOpenCalculator={() => setTab("calculate")} />
       ) : null}
@@ -1914,5 +4181,13 @@ export function ElectroCatalysisApp() {
         </button>
       ) : null}
     </div>
+  );
+}
+
+export function ElectroCatalysisApp() {
+  return (
+    <ElectroLabErrorBoundary>
+      <ElectroCatalysisAppInner />
+    </ElectroLabErrorBoundary>
   );
 }
