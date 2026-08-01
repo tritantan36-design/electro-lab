@@ -2,6 +2,10 @@ export type SignalType = "absorbance" | "nmrRatio";
 export type ProductType = "ammonia" | "oxime";
 export type ThemeMode = "system" | "light" | "dark";
 export type RecordStatus = "normal" | "needsReview";
+export type StandardCurveType = "ammonia" | "nitrite" | "oxime";
+export type CurveQualityStatus = "good" | "warning" | "insufficient" | "invalid";
+export type StandardCurveSourceType = "manual" | "fitted";
+export type StandardCurveStatus = "draft" | "active" | "archived";
 
 export type AnomalyFlag =
   | "FE_OVER_100"
@@ -11,22 +15,69 @@ export type AnomalyFlag =
   | "RSD_OVER_THRESHOLD"
   | "PARALLEL_VARIATION"
   | "YIELD_HIGH"
-  | "INVALID_RESULT";
+  | "INVALID_RESULT"
+  | "NO2_CURVE_MISSING"
+  | "NO2_CURVE_INVALID"
+  | "NO2_SIGNAL_OUT_OF_RANGE"
+  | "NO2_NEGATIVE_CONCENTRATION"
+  | "NO2_HIGH_DETECTION_RSD"
+  | "NO2_FE_ABOVE_100"
+  | "TOTAL_FE_ABOVE_100"
+  | "NO2_UNIT_UNSUPPORTED";
 
 export interface StandardCurve {
   id: string;
+  type?: StandardCurveType;
+  sourceType?: StandardCurveSourceType;
+  status?: StandardCurveStatus;
   name: string;
   analyte: string;
   signalType: SignalType;
+  signalUnit?: string;
   slope: number;
   intercept: number;
+  rSquared?: number | null;
+  residualSumOfSquares?: number | null;
+  residualVariance?: number | null;
+  regressionStandardError?: number | null;
+  maxAbsoluteResidual?: number | null;
+  maxRelativeResidualPercent?: number | null;
+  residuals?: StandardCurveResidual[];
   concentrationUnit: string;
+  points?: StandardCurvePoint[];
+  includesBlank?: boolean;
+  pointCount?: number;
+  qualityStatus?: CurveQualityStatus;
+  qualityFlags?: string[];
   validMin?: number;
   validMax?: number;
+  parentCurveId?: string;
+  supersededByCurveId?: string;
+  isDefault?: boolean;
   version: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  archivedAt?: string | null;
+  establishedAt?: string;
+  usedByRecordCount?: number;
+  note?: string;
+}
+
+export interface StandardCurvePoint {
+  id: string;
+  concentration: number;
+  signal: number;
+  isBlank?: boolean;
+}
+
+export interface StandardCurveResidual {
+  pointId: string;
+  concentration: number;
+  measuredSignal: number;
+  fittedSignal: number;
+  residual: number;
+  relativeResidualPercent: number | null;
 }
 
 export interface ReactionTemplate {
@@ -41,6 +92,7 @@ export interface ReactionTemplate {
   electrolyteVolumeMl: number;
   electrodeAreaCm2: number;
   dilutionFactor: number;
+  nitriteByproductDilutionFactor?: number;
   molecularWeight?: number;
   voltageReference: string;
   yieldUnit: string;
@@ -56,17 +108,78 @@ export interface ReactionTemplate {
 
 export interface ExperimentInput {
   reactionTemplateId: string;
+  standardCurveId?: string;
+  nitriteByproduct?: NitriteByproductInput;
   catalystName: string;
   potentialV: number | null;
   durationSeconds: number | null;
   chargeC: number | null;
   signalValues?: Array<number | null>;
   signalValue?: number | null;
+  sourceExperimentId?: string;
 }
 
 export interface ParameterSnapshot {
   template: ReactionTemplate;
   standardCurve: StandardCurve;
+  standardCurveSnapshot?: StandardCurveSnapshot;
+  nitriteCurveSnapshot?: StandardCurveSnapshot;
+  nitriteByproductSnapshot?: NitriteByproductParameterSnapshot;
+  reactionTemplateId?: string;
+  reactionTemplateName?: string;
+  reactionTemplateShortName?: string;
+  reactionTemplateVersion?: number;
+  reactionTemplateProduct?: ProductType;
+  reactionTemplateSignalType?: SignalType;
+  standardCurveId?: string;
+  standardCurveName?: string;
+  standardCurveType?: StandardCurveType;
+  standardCurveVersion?: number;
+  standardCurveSlope?: number;
+  standardCurveIntercept?: number;
+  standardCurveR2?: number | null;
+  standardCurveValidMin?: number | null;
+  standardCurveValidMax?: number | null;
+  standardCurveConcentrationUnit?: string;
+  standardCurveSignalUnit?: string;
+  electronNumber?: number;
+  dilutionFactor?: number;
+  electrolyteVolumeMl?: number;
+  electrodeAreaCm2?: number;
+  molecularWeight?: number;
+  voltageReference?: string;
+  faradayConstant?: number;
+  formulaVersion?: string;
+  appVersion?: string;
+  concentrationUnit?: string;
+  yieldUnit?: string;
+  calculatedAt?: string;
+  nitriteCurveId?: string;
+  nitriteCurveName?: string;
+  nitriteCurveVersion?: number;
+  nitriteCurveSlope?: number;
+  nitriteCurveIntercept?: number;
+  nitriteCurveR2?: number | null;
+  nitriteCurveValidMin?: number | null;
+  nitriteCurveValidMax?: number | null;
+  nitriteDilutionFactor?: number;
+}
+
+export interface StandardCurveSnapshot {
+  standardCurveId: string;
+  standardCurveName: string;
+  standardCurveType: StandardCurveType;
+  standardCurveVersion: number;
+  standardCurveSlope: number;
+  standardCurveIntercept: number;
+  standardCurveR2: number | null;
+  standardCurveResidualVariance: number | null;
+  standardCurveValidMin: number | null;
+  standardCurveValidMax: number | null;
+  standardCurveConcentrationUnit: string;
+  standardCurveSignalUnit: string;
+  standardCurveEquationConvention: "signal = slope * concentration + intercept";
+  standardCurvePointCount: number;
 }
 
 export interface CalculationResult {
@@ -80,6 +193,77 @@ export interface CalculationResult {
   yieldRate: number;
   yieldUnit: string;
   anomalyFlags: AnomalyFlag[];
+}
+
+export type NitriteConcentrationUnit = "mg-N/L" | "mg-NO2/L" | "mg-NO₂⁻/L" | "mmol/L";
+
+export interface NitriteByproductInput {
+  enabled: boolean;
+  signalValues?: Array<number | null>;
+  signalValue?: number | null;
+  dilutionFactor?: number | null;
+  standardCurveId?: string;
+}
+
+export interface NitriteByproductReplicateResult {
+  index: number;
+  signalValue: number;
+  curveConcentration: number;
+  concentration: number;
+  concentrationUnit: string;
+  amountMol: number;
+  amountMicromol: number;
+  amountMassMg: number | null;
+  amountMassUnit: string | null;
+  theoreticalChargeC: number;
+  faradaicEfficiencyPercent: number;
+}
+
+export interface NitriteByproductSummary {
+  replicateCount: number;
+  concentrationMean: number;
+  concentrationSD: number | null;
+  amountMolMean: number;
+  amountMicromolMean: number;
+  amountMassMgMean: number | null;
+  amountMassUnit: string | null;
+  theoreticalChargeCMean: number;
+  faradaicEfficiencyMean: number;
+  faradaicEfficiencySD: number | null;
+  detectedProductsTotalFE: number | null;
+  concentrationUnit: string;
+}
+
+export interface NitriteByproductResult {
+  enabled: boolean;
+  signalValues: number[];
+  signalStatistics?: SignalStatistics;
+  dilutionFactor: number;
+  electronNumber: 2;
+  standardCurveId?: string;
+  standardCurveSnapshot?: StandardCurveSnapshot;
+  replicateResults?: NitriteByproductReplicateResult[];
+  resultSummary?: NitriteByproductSummary;
+  anomalies?: AnomalyFlag[];
+  errorMessage?: string;
+}
+
+export interface NitriteByproductParameterSnapshot {
+  enabled: boolean;
+  electronNumber: 2;
+  dilutionFactor: number;
+  standardCurveId?: string;
+  standardCurveName?: string;
+  standardCurveVersion?: number;
+  standardCurveSlope?: number;
+  standardCurveIntercept?: number;
+  standardCurveR2?: number | null;
+  standardCurveValidMin?: number | null;
+  standardCurveValidMax?: number | null;
+  concentrationUnit?: string;
+  signalUnit?: string;
+  faradayConstant: number;
+  formulaVersion: string;
 }
 
 export interface SignalStatistics {
@@ -126,6 +310,10 @@ export interface ExperimentRecord {
   signalStatistics?: SignalStatistics;
   replicateResults?: ReplicateResult[];
   resultSummary?: ResultSummary;
+  nitriteByproduct?: NitriteByproductResult;
+  parallelGroupId?: string | null;
+  parallelGroupLabel?: string | null;
+  parallelIndex?: number | null;
   signalType: SignalType;
   createdAt: string;
   updatedAt: string;
@@ -135,13 +323,16 @@ export interface ExperimentRecord {
   deletedAt?: string | null;
   inputSnapshot: ExperimentInput;
   parameterSnapshot: ParameterSnapshot;
-  resultSnapshot: CalculationResult;
+  resultSnapshot?: CalculationResult | null;
   revisionCount: number;
+  sourceExperimentId?: string;
 }
 
 export interface ExperimentDraft {
   id: string;
   reactionTemplateId: string;
+  standardCurveId?: string;
+  nitriteByproduct?: NitriteByproductInput;
   catalystName: string;
   potentialV: number | null;
   durationSeconds: number | null;
@@ -149,12 +340,21 @@ export interface ExperimentDraft {
   signalValues?: Array<number | null>;
   signalValue?: number | null;
   updatedAt: string;
+  sourceExperimentId?: string;
 }
 
 export interface ExperimentRevision {
   id: string;
   experimentId: string;
-  previousData: ExperimentRecord;
-  newData: ExperimentRecord;
+  revisionNumber?: number;
+  actionType?: "created" | "edited" | "restored" | "imported";
   changedAt: string;
+  changeReason?: string;
+  changedFields?: string[];
+  beforeSnapshot?: ExperimentRecord;
+  afterSnapshot?: ExperimentRecord;
+  appVersion?: string;
+  buildId?: string;
+  previousData?: ExperimentRecord;
+  newData?: ExperimentRecord;
 }

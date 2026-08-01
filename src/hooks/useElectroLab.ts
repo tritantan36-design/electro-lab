@@ -5,7 +5,7 @@ import { calculateNitriteByproduct, nitriteSnapshotFromCurve } from "@/src/calcu
 import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
 import { db, ensureSeedData, getActiveRecords, getCatalystSuggestions, getCurves, getTemplates } from "@/src/database/db";
 import { buildExperimentParallelGroup, clearExperimentParallelGroup } from "@/src/features/experiments/parallelGroups";
-import { buildUpdatedRecord, validateCompleteInput } from "@/src/features/experiments/records";
+import { buildRevision, buildUpdatedRecord, changedExperimentFields, cloneExperimentSnapshot, displayChangedFields, requiresRevisionReason, validateCompleteInput } from "@/src/features/experiments/records";
 import { buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import {
   applyDefaultCurveSelection,
@@ -36,6 +36,7 @@ import {
 } from "@/src/features/backup/backup";
 import { APP_VERSION, APP_VERSION_CODE } from "@/src/config/appMeta";
 import { BUILD_ID } from "@/src/config/buildInfo";
+import { Capacitor } from "@capacitor/core";
 
 const DRAFT_ID = "active";
 const DEFAULT_CURVE_R2_WARNING_THRESHOLD = 0.99;
@@ -107,6 +108,7 @@ export function useElectroLab() {
   const [templates, setTemplates] = useState<ReactionTemplate[]>([]);
   const [curves, setCurves] = useState<StandardCurve[]>([]);
   const [records, setRecords] = useState<ExperimentRecord[]>([]);
+  const [revisions, setRevisions] = useState<ExperimentRevision[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [input, setInput] = useState<ExperimentInput>(defaultInput);
   const [startupError, setStartupError] = useState<string | null>(null);
@@ -125,6 +127,7 @@ export function useElectroLab() {
   const refreshRecords = useCallback(async () => {
     setRecords(await getActiveRecords(true));
     setSuggestions(await getCatalystSuggestions());
+    setRevisions(await db.experimentRevisions.orderBy("changedAt").toArray());
   }, []);
 
   useEffect(() => {
@@ -148,6 +151,7 @@ export function useElectroLab() {
             chargeC: draft.chargeC,
             signalValues: draft.signalValues ?? (draft.signalValue === null || draft.signalValue === undefined ? [null] : [draft.signalValue]),
             signalValue: draft.signalValue ?? draft.signalValues?.[0] ?? null,
+            sourceExperimentId: draft.sourceExperimentId,
           });
         }
         await refreshRecords();
@@ -178,6 +182,7 @@ export function useElectroLab() {
       chargeC: input.chargeC,
       signalValues: input.signalValues ?? (input.signalValue === null || input.signalValue === undefined ? [] : [input.signalValue]),
       signalValue: getInputSignalValues(input)[0] ?? null,
+      sourceExperimentId: input.sourceExperimentId,
       updatedAt: new Date().toISOString(),
     };
     db.experimentDrafts.put(draft);
@@ -214,7 +219,7 @@ export function useElectroLab() {
   useEffect(() => {
     const canUseServiceWorker =
       window.location.protocol === "https:" || window.location.hostname === "localhost";
-    if ("serviceWorker" in navigator && canUseServiceWorker) {
+    if (!Capacitor.isNativePlatform() && "serviceWorker" in navigator && canUseServiceWorker) {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
   }, []);
@@ -351,16 +356,23 @@ export function useElectroLab() {
 
   const duplicateRecord = useCallback((record: ExperimentRecord) => {
     const normalized = normalizeLegacyRecord(record);
+    const selectedCurve = curves.map(normalizeStandardCurve).find((item) => item.id === normalized.parameterSnapshot.standardCurveId);
+    const usableCurve = selectedCurve?.isActive && selectedCurve.status !== "archived" ? selectedCurve : defaultCurveForType(curves, normalized.parameterSnapshot.standardCurveType ?? curveForTemplateType(normalized.parameterSnapshot.template.product));
     setInput({
       reactionTemplateId: normalized.reactionTemplateId,
+      standardCurveId: usableCurve?.id,
       catalystName: normalized.catalystName,
       potentialV: normalized.potentialV,
       durationSeconds: normalized.durationSeconds,
-      chargeC: normalized.chargeC,
-      signalValues: normalized.signalValues,
-      signalValue: normalized.signalValues[0] ?? null,
+      chargeC: null,
+      signalValues: [null],
+      signalValue: null,
+      nitriteByproduct: normalized.inputSnapshot.nitriteByproduct
+        ? { ...normalized.inputSnapshot.nitriteByproduct, signalValues: [null], signalValue: null }
+        : undefined,
+      sourceExperimentId: normalized.id,
     });
-  }, []);
+  }, [curves]);
 
   const saveRecord = useCallback(async (): Promise<SaveResult> => {
     const validationError = validateCompleteInput(input);
@@ -423,9 +435,24 @@ export function useElectroLab() {
       resultSnapshot: result ?? null,
       nitriteByproduct: nitriteEnabled ? nitriteByproductCalculation ?? undefined : undefined,
       revisionCount: 0,
+      sourceExperimentId: input.sourceExperimentId,
     };
 
-    await db.experimentRecords.add(record);
+    const initialRevision = buildRevision({
+      id: createId("rev"),
+      experimentId: record.id,
+      revisionNumber: 1,
+      actionType: "created",
+      changedAt: now,
+      changedFields: ["initial"],
+      afterSnapshot: record,
+      appVersion: APP_VERSION,
+      buildId: BUILD_ID,
+    });
+    await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+      await db.experimentRecords.add(record);
+      await db.experimentRevisions.add(initialRevision);
+    });
     await db.experimentDrafts.delete(DRAFT_ID);
     setInput((current) => ({
       ...defaultInput,
@@ -438,19 +465,27 @@ export function useElectroLab() {
   }, [calculationError, curve, input, isNitriteByproductApplicable, nitriteByproductCalculation, nitriteCurve, refreshRecords, replicateCalculation, result, template]);
 
   const updateRecord = useCallback(
-    async (id: string, nextInput: ExperimentInput): Promise<SaveResult> => {
+    async (id: string, nextInput: ExperimentInput, changeReason = ""): Promise<SaveResult> => {
       const previous = await db.experimentRecords.get(id);
       if (!previous) return { ok: false, message: "记录不存在" };
 
       let updated: ExperimentRecord;
       let revision: ExperimentRevision;
       try {
+        const existingRevisions = await db.experimentRevisions.where("experimentId").equals(id).toArray();
         const built = buildUpdatedRecord({
           previous,
           nextInput,
           now: new Date().toISOString(),
           revisionId: createId("rev"),
+          revisionNumber: Math.max(0, ...existingRevisions.map((item) => item.revisionNumber ?? 0)) + 1,
+          changeReason,
+          appVersion: APP_VERSION,
+          buildId: BUILD_ID,
         });
+        if (requiresRevisionReason(built.revision.changedFields) && !changeReason.trim()) {
+          return { ok: false, message: `本次修改涉及${displayChangedFields(built.revision.changedFields).join("、") || "计算参数"}，请填写修改原因` };
+        }
         updated = built.updated;
         revision = built.revision;
       } catch (error) {
@@ -466,6 +501,45 @@ export function useElectroLab() {
       });
       await refreshRecords();
       return { ok: true, message: "实验记录已更新", record: updated };
+    },
+    [refreshRecords],
+  );
+
+  const restoreRevision = useCallback(
+    async (experimentId: string, revisionId: string, changeReason: string): Promise<SaveResult> => {
+      if (!changeReason.trim()) return { ok: false, message: "恢复历史版本需要填写恢复原因" };
+      const current = await db.experimentRecords.get(experimentId);
+      const target = await db.experimentRevisions.get(revisionId);
+      const targetSnapshot = target?.afterSnapshot ?? target?.newData;
+      if (!current || !target || !targetSnapshot) return { ok: false, message: "历史版本不存在或无法恢复" };
+      const now = new Date().toISOString();
+      const restored: ExperimentRecord = {
+        ...cloneExperimentSnapshot(targetSnapshot),
+        id: current.id,
+        createdAt: current.createdAt,
+        updatedAt: now,
+        revisionCount: current.revisionCount + 1,
+      };
+      const existingRevisions = await db.experimentRevisions.where("experimentId").equals(experimentId).toArray();
+      const revision = buildRevision({
+        id: createId("rev"),
+        experimentId,
+        revisionNumber: Math.max(0, ...existingRevisions.map((item) => item.revisionNumber ?? 0)) + 1,
+        actionType: "restored",
+        changedAt: now,
+        changeReason,
+        beforeSnapshot: current,
+        afterSnapshot: restored,
+        changedFields: changedExperimentFields(current, restored),
+        appVersion: APP_VERSION,
+        buildId: BUILD_ID,
+      });
+      await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+        await db.experimentRecords.put(restored);
+        await db.experimentRevisions.add(revision);
+      });
+      await refreshRecords();
+      return { ok: true, message: `已恢复版本 ${target.revisionNumber ?? "历史"}，并创建当前版本 ${revision.revisionNumber}`, record: restored };
     },
     [refreshRecords],
   );
@@ -741,6 +815,7 @@ export function useElectroLab() {
     replicateCalculation,
     calculationError,
     records,
+    revisions,
     suggestions,
     theme,
     curveR2WarningThreshold,
@@ -752,6 +827,7 @@ export function useElectroLab() {
     resetInput,
     saveRecord,
     updateRecord,
+    restoreRevision,
     softDelete,
     restoreRecord,
     setExperimentParallelGroup,

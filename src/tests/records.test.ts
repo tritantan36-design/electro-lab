@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateExperiment } from "@/src/calculations";
-import { buildUpdatedRecord, validateCompleteInput } from "@/src/features/experiments/records";
+import { buildRevision, buildUpdatedRecord, changedExperimentFields, requiresRevisionReason, validateCompleteInput } from "@/src/features/experiments/records";
 import { buildParameterSnapshot, hasCompleteParameterSnapshot } from "@/src/features/experiments/snapshots";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
@@ -74,8 +74,13 @@ describe("experiment record editing", () => {
     expect(updated.resultSnapshot!.faradaicEfficiencyPercent).toBeLessThan(
       previous.resultSnapshot!.faradaicEfficiencyPercent,
     );
-    expect(revision.previousData).toBe(previous);
-    expect(revision.newData).toBe(updated);
+    expect(revision.actionType).toBe("edited");
+    expect(revision.revisionNumber).toBe(2);
+    expect(revision.beforeSnapshot).not.toBe(previous);
+    expect(revision.afterSnapshot).not.toBe(updated);
+    expect(revision.beforeSnapshot).toEqual(previous);
+    expect(revision.afterSnapshot).toEqual(updated);
+    expect(revision.changedFields).toContain("chargeC");
   });
 
   it("stores normalized replicate arrays when editing records", () => {
@@ -227,5 +232,44 @@ describe("experiment record editing", () => {
     );
     expect(snapshot.formulaVersion).toBeTruthy();
     expect(snapshot.appVersion).toBe("1.0.9");
+  });
+
+  it("computes revision fields and requires a reason for calculation changes", () => {
+    const previous = makeRecord({
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    });
+    const edited = { ...previous, chargeC: 360, updatedAt: "2026-07-30T14:00:00.000Z" };
+    const fields = changedExperimentFields(previous, edited);
+    expect(fields).toContain("chargeC");
+    expect(requiresRevisionReason(fields)).toBe(true);
+    expect(requiresRevisionReason(["catalystName"])).toBe(false);
+  });
+
+  it("creates an immutable initial revision snapshot", () => {
+    const record = makeRecord({
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    });
+    const revision = buildRevision({
+      id: "rev-created",
+      experimentId: record.id,
+      revisionNumber: 1,
+      actionType: "created",
+      changedAt: "2026-07-30T12:00:00.000Z",
+      changedFields: ["initial"],
+      afterSnapshot: record,
+    });
+    record.catalystName = "changed after save";
+    expect(revision.afterSnapshot?.catalystName).toBe("Bi-CeOx");
+    expect(revision.beforeSnapshot).toBeUndefined();
   });
 });

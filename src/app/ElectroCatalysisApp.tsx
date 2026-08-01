@@ -80,6 +80,7 @@ import {
   type RecordSortKey,
   type RecordTimeFilter,
 } from "@/src/features/experiments/filters";
+import { displayChangedFields } from "@/src/features/experiments/records";
 import {
   curveForTemplateType,
   curveTypeOrder,
@@ -107,6 +108,7 @@ import type {
   CurveQualityStatus,
   ExperimentInput,
   ExperimentRecord,
+  ExperimentRevision,
   NitriteByproductInput,
   ReactionTemplate,
   StandardCurve,
@@ -1395,6 +1397,7 @@ function DetailPage({
   onCopy,
   onDelete,
   onRestore,
+  onRestoreRevision,
   onExport,
   onToast,
 }: {
@@ -1405,6 +1408,7 @@ function DetailPage({
   onCopy: () => void;
   onDelete: () => void;
   onRestore: () => void;
+  onRestoreRevision: (revisionId: string, reason: string) => Promise<{ ok: boolean; message: string }>;
   onExport: () => void;
   onToast: (message: string) => void;
 }) {
@@ -1417,6 +1421,12 @@ function DetailPage({
   const nitrite = normalized.nitriteByproduct;
   const nitriteSummary = nitrite?.resultSummary;
   const productLabel = primaryProductLabel(template);
+  const recordRevisions = lab.revisions
+    .filter((revision) => revision.experimentId === normalized.id)
+    .sort((a, b) => (a.revisionNumber ?? 0) - (b.revisionNumber ?? 0));
+  const [selectedRevision, setSelectedRevision] = useState<ExperimentRevision | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<ExperimentRevision | null>(null);
+  const [restoreReason, setRestoreReason] = useState("");
   return (
     <main className="stack detail-page">
       <div className="topbar detail-topbar">
@@ -1632,6 +1642,26 @@ function DetailPage({
         </div>
       </section>
 
+      <section className="card">
+        <div className="section-heading">
+          <h2>修订历史</h2>
+          <span className="status-chip subtle">{recordRevisions.length} 个版本</span>
+        </div>
+        {recordRevisions.length ? (
+          <div className="revision-list">
+            {recordRevisions.map((revision) => (
+              <button className="revision-row" key={revision.id} onClick={() => setSelectedRevision(revision)}>
+                <span>
+                  <strong>版本 {revision.revisionNumber ?? "旧"}</strong>
+                  <em>{formatDateTime(revision.changedAt)} · {revision.actionType === "created" ? "创建" : revision.actionType === "restored" ? "恢复" : "编辑"}</em>
+                </span>
+                <span>{displayChangedFields(revision.changedFields).slice(0, 2).join("、") || "初始版本"} <ChevronRight size={15} /></span>
+              </button>
+            ))}
+          </div>
+        ) : <p className="empty-state">旧版本未记录修订历史。</p>}
+      </section>
+
       <div className="detail-actions">
         <button onClick={onEdit}>
           <Edit3 size={18} />
@@ -1639,7 +1669,7 @@ function DetailPage({
         </button>
         <button onClick={onCopy}>
           <Copy size={18} />
-          复制
+          复制为新实验
         </button>
         <button onClick={onExport}>
           <FileDown size={18} />
@@ -1657,7 +1687,85 @@ function DetailPage({
           </button>
         )}
       </div>
+      {selectedRevision ? (
+        <RevisionDetailSheet
+          revision={selectedRevision}
+          onClose={() => setSelectedRevision(null)}
+          onRestore={() => {
+            setRestoreTarget(selectedRevision);
+            setRestoreReason("");
+            setSelectedRevision(null);
+          }}
+        />
+      ) : null}
+      {restoreTarget ? (
+        <BottomSheet title="恢复历史版本" onClose={() => setRestoreTarget(null)}>
+          <p className="muted-copy">这会将版本 {restoreTarget.revisionNumber ?? "历史"} 复制为新的当前版本，不会删除后续修订。</p>
+          <label className="form-row">
+            <span className="form-label">恢复原因</span>
+            <span className="form-control"><textarea value={restoreReason} onChange={(event) => setRestoreReason(event.target.value)} placeholder="例如：恢复原始实验参数" rows={3} /></span>
+          </label>
+          <div className="confirm-actions">
+            <button className="secondary-button" onClick={() => setRestoreTarget(null)}>取消</button>
+            <button className="primary-button" onClick={async () => {
+              const response = await onRestoreRevision(restoreTarget.id, restoreReason);
+              onToast(response.message);
+              if (response.ok) setRestoreTarget(null);
+            }}>恢复为当前版本</button>
+          </div>
+        </BottomSheet>
+      ) : null}
     </main>
+  );
+}
+
+function RevisionDetailSheet({
+  revision,
+  onClose,
+  onRestore,
+}: {
+  revision: ExperimentRevision;
+  onClose: () => void;
+  onRestore: () => void;
+}) {
+  const before = revision.beforeSnapshot ?? revision.previousData;
+  const after = revision.afterSnapshot ?? revision.newData;
+  const fields = revision.changedFields ?? [];
+  const valueFor = (snapshot: ExperimentRecord | undefined, field: string) => {
+    if (!snapshot) return "—";
+    const values: Record<string, unknown> = {
+      catalystName: snapshot.catalystName,
+      reactionTemplateId: snapshot.reactionTemplateName,
+      potentialV: snapshot.potentialV,
+      durationSeconds: snapshot.durationSeconds,
+      chargeC: snapshot.chargeC,
+      signalValues: snapshot.signalValues,
+      nitriteSignalValues: snapshot.nitriteByproduct?.signalValues,
+      dilutionFactor: snapshot.parameterSnapshot.template.dilutionFactor,
+      electrolyteVolumeMl: snapshot.parameterSnapshot.template.electrolyteVolumeMl,
+      electrodeAreaCm2: snapshot.parameterSnapshot.template.electrodeAreaCm2,
+      standardCurve: snapshot.parameterSnapshot.standardCurveSnapshot?.standardCurveName ?? snapshot.parameterSnapshot.standardCurve.name,
+      result: snapshot.resultSummary ?? snapshot.resultSnapshot,
+    };
+    return typeof values[field] === "string" ? values[field] as string : JSON.stringify(values[field] ?? "—");
+  };
+  return (
+    <BottomSheet title={`版本 ${revision.revisionNumber ?? "历史"}`} onClose={onClose}>
+      <div className="saved-record-summary">
+        <strong>{revision.actionType === "created" ? "创建" : revision.actionType === "restored" ? "恢复" : "编辑"}</strong>
+        <span>{formatDateTime(revision.changedAt)} · {revision.appVersion ?? "旧版本"}</span>
+        {revision.changeReason ? <span>原因：{revision.changeReason}</span> : null}
+      </div>
+      <div className="revision-diff-list">
+        {fields.map((field, index) => (
+          <div className="revision-diff-row" key={`${field}-${index}`}>
+            <strong>{displayChangedFields([field])[0]}</strong>
+            <span>{valueFor(before, field)} → {valueFor(after, field)}</span>
+          </div>
+        ))}
+      </div>
+      {revision.actionType !== "created" ? <button className="secondary-button" onClick={onRestore}>恢复为当前版本</button> : null}
+    </BottomSheet>
   );
 }
 
@@ -1670,10 +1778,11 @@ function EditRecordPage({
   record: ExperimentRecord;
   lab: LabApi;
   onBack: () => void;
-  onSaved: (message: string, record?: ExperimentRecord) => void;
+  onSaved: (message: string, record?: ExperimentRecord, ok?: boolean) => void;
 }) {
   const normalized = recordWithReplicates(record);
   const [showReplicates, setShowReplicates] = useState(false);
+  const [changeReason, setChangeReason] = useState("");
   const [input, setInput] = useState<ExperimentInput>({
     reactionTemplateId: normalized.reactionTemplateId,
     catalystName: normalized.catalystName,
@@ -1700,7 +1809,7 @@ function EditRecordPage({
 
   async function saveEdit() {
     const response = await lab.updateRecord(record.id, input);
-    onSaved(response.message, response.record);
+    onSaved(response.message, response.record, response.ok);
   }
 
   return (
@@ -1797,6 +1906,12 @@ function EditRecordPage({
             )}
           </div>
         </div>
+      </section>
+      <section className="card">
+        <label className="form-row">
+          <span className="form-label">修改原因</span>
+          <span className="form-control"><textarea value={changeReason} onChange={(event) => setChangeReason(event.target.value)} placeholder="涉及计算参数时必填" rows={3} /></span>
+        </label>
       </section>
       {preview ? (
         <section className="card result-card">
@@ -2060,8 +2175,9 @@ function RecordsPage({
         record={editing}
         lab={lab}
         onBack={() => setEditing(null)}
-        onSaved={(message, updated) => {
+        onSaved={(message, updated, ok = true) => {
           onToast(message);
+          if (!ok) return;
           setEditing(null);
           if (updated) setSelected(updated);
         }}
@@ -2078,8 +2194,13 @@ function RecordsPage({
         onEdit={() => setEditing(selected)}
         onCopy={() => {
           lab.duplicateRecord(selected);
-          onToast("已复制到计算页");
+          onToast("已创建新实验草稿，检测数据已清空");
           onOpenCalculator();
+        }}
+        onRestoreRevision={async (revisionId, reason) => {
+          const response = await lab.restoreRevision(selected.id, revisionId, reason);
+          if (response.ok && response.record) setSelected(response.record);
+          return response;
         }}
         onDelete={() => {
           lab.softDelete(selected.id);
