@@ -1,0 +1,227 @@
+import "fake-indexeddb/auto";
+import Dexie from "dexie";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { calculateExperiment } from "@/src/calculations";
+import { db } from "@/src/database/db";
+import { createBackupPayload, validateBackup } from "@/src/features/backup/backup";
+import { buildCopiedExperimentInput, buildRevision, changedExperimentFields, revisionBelongsToExperiment } from "@/src/features/experiments/records";
+import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
+import type { ExperimentInput, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
+
+const template = defaultTemplates[0];
+const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
+
+function makeRecord(id: string, chargeC = 320, sourceExperimentId?: string): ExperimentRecord {
+  const input: ExperimentInput = {
+    reactionTemplateId: template.id,
+    standardCurveId: curve.id,
+    catalystName: "Bi-CeOx",
+    potentialV: -1.2,
+    durationSeconds: 5400,
+    chargeC,
+    signalValues: [0.426],
+    signalValue: 0.426,
+    sourceExperimentId,
+  };
+  const result = calculateExperiment({ input, template, standardCurve: curve });
+  if (!result) throw new Error("fixture calculation failed");
+  return {
+    id,
+    reactionTemplateId: template.id,
+    reactionTemplateName: template.name,
+    catalystName: input.catalystName,
+    potentialV: input.potentialV!,
+    durationSeconds: input.durationSeconds!,
+    chargeC: input.chargeC!,
+    signalValues: [0.426],
+    signalValue: 0.426,
+    signalType: template.signalType,
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-01T00:00:00.000Z",
+    status: "normal",
+    anomalyFlags: [],
+    deletedAt: null,
+    inputSnapshot: input,
+    parameterSnapshot: { template, standardCurve: curve },
+    resultSnapshot: result,
+    revisionCount: 0,
+    sourceExperimentId,
+  };
+}
+
+function revision(params: {
+  id: string;
+  number: number;
+  before?: ExperimentRecord;
+  after: ExperimentRecord;
+  action?: "created" | "edited" | "restored";
+  fields?: string[];
+}): ExperimentRevision {
+  return buildRevision({
+    id: params.id,
+    experimentId: params.after.id,
+    revisionNumber: params.number,
+    actionType: params.action ?? "edited",
+    changedAt: `2026-08-01T0${params.number}:00:00.000Z`,
+    changedFields: params.fields ?? changedExperimentFields(params.before ?? params.after, params.after),
+    beforeSnapshot: params.before,
+    afterSnapshot: params.after,
+  });
+}
+
+async function putRecordWithRevision(record: ExperimentRecord, initialRevision: ExperimentRevision) {
+  await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+    await db.experimentRecords.add(record);
+    await db.experimentRevisions.add(initialRevision);
+  });
+}
+
+describe("real Dexie revision transactions", () => {
+  beforeAll(async () => {
+    await db.delete();
+    await db.open();
+  });
+
+  afterAll(async () => {
+    db.close();
+    await db.delete();
+  });
+
+  it("stores a new experiment and revision 1 in one transaction", async () => {
+    const record = makeRecord("exp-new");
+    const initial = revision({ id: "rev-new-1", number: 1, after: record, action: "created", fields: ["initial"] });
+    await putRecordWithRevision(record, initial);
+
+    expect(await db.experimentRecords.count()).toBe(1);
+    expect(await db.experimentRevisions.count()).toBe(1);
+    expect((await db.experimentRevisions.get("rev-new-1"))?.experimentId).toBe(record.id);
+  });
+
+  it("backfills revision 1 before the first edit of a legacy experiment", async () => {
+    const legacy = makeRecord("exp-legacy");
+    await db.experimentRecords.add(legacy);
+    const edited = { ...legacy, chargeC: 360, updatedAt: "2026-08-01T02:00:00.000Z" };
+    const originalRevision = revision({ id: "rev-legacy-1", number: 1, after: legacy, action: "created", fields: ["initial"] });
+    const editRevision = revision({ id: "rev-legacy-2", number: 2, before: legacy, after: edited, fields: ["chargeC"] });
+
+    await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+      await db.experimentRecords.put(edited);
+      await db.experimentRevisions.add(originalRevision);
+      await db.experimentRevisions.add(editRevision);
+    });
+
+    const revisions = await db.experimentRevisions.where("experimentId").equals(legacy.id).sortBy("revisionNumber");
+    expect(revisions.map((item) => item.revisionNumber)).toEqual([1, 2]);
+    expect((await db.experimentRecords.get(legacy.id))?.chargeC).toBe(360);
+    expect(revisions[0].afterSnapshot?.chargeC).toBe(320);
+    expect(revisions[1].beforeSnapshot?.chargeC).toBe(320);
+    expect(revisions[1].afterSnapshot?.chargeC).toBe(360);
+  });
+
+  it("increments existing revisions without changing previous snapshots", async () => {
+    const current = (await db.experimentRecords.get("exp-legacy"))!;
+    const edited = { ...current, chargeC: 400, updatedAt: "2026-08-01T03:00:00.000Z" };
+    const next = revision({ id: "rev-legacy-3", number: 3, before: current, after: edited, fields: ["chargeC"] });
+    await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+      await db.experimentRecords.put(edited);
+      await db.experimentRevisions.add(next);
+    });
+
+    const revisions = await db.experimentRevisions.where("experimentId").equals(current.id).sortBy("revisionNumber");
+    expect(revisions.map((item) => item.revisionNumber)).toEqual([1, 2, 3]);
+    expect(revisions[0].afterSnapshot?.chargeC).toBe(320);
+    expect(revisions[1].afterSnapshot?.chargeC).toBe(360);
+  });
+
+  it("rolls back both experiment and revision writes when a transaction fails", async () => {
+    const beforeRecord = structuredClone((await db.experimentRecords.get("exp-legacy"))!);
+    const beforeRevisions = await db.experimentRevisions.where("experimentId").equals("exp-legacy").toArray();
+    await expect(
+      db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+        await db.experimentRecords.put({ ...beforeRecord, chargeC: 999 });
+        await db.experimentRevisions.add(revision({ id: "rev-rollback", number: 4, before: beforeRecord, after: { ...beforeRecord, chargeC: 999 } }));
+        throw new Error("人工制造事务失败");
+      }),
+    ).rejects.toThrow("人工制造事务失败");
+    expect(await db.experimentRecords.get("exp-legacy")).toEqual(beforeRecord);
+    expect(await db.experimentRevisions.where("experimentId").equals("exp-legacy").toArray()).toEqual(beforeRevisions);
+  });
+
+  it("restores revision 1 as a new revision and rejects cross-experiment restore", async () => {
+    const current = (await db.experimentRecords.get("exp-legacy"))!;
+    const first = (await db.experimentRevisions.where("experimentId").equals(current.id).sortBy("revisionNumber"))[0];
+    const restored = { ...first.afterSnapshot!, id: current.id, updatedAt: "2026-08-01T04:00:00.000Z", revisionCount: 3 };
+    const restoreRevision = revision({ id: "rev-legacy-4", number: 4, before: current, after: restored, action: "restored", fields: ["chargeC"] });
+    await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+      await db.experimentRecords.put(restored);
+      await db.experimentRevisions.add(restoreRevision);
+    });
+    expect((await db.experimentRecords.get(current.id))?.chargeC).toBe(320);
+    expect(await db.experimentRevisions.get("rev-legacy-2")).toBeTruthy();
+
+    const other = makeRecord("exp-other");
+    await db.experimentRecords.add(other);
+    const beforeA = structuredClone(await db.experimentRecords.get(current.id));
+    const beforeB = structuredClone(await db.experimentRecords.get(other.id));
+    const foreignTarget = await db.experimentRevisions.get("rev-legacy-1");
+    expect(foreignTarget && revisionBelongsToExperiment(foreignTarget, other.id)).toBe(false);
+    expect(await db.experimentRecords.get(current.id)).toEqual(beforeA);
+    expect(await db.experimentRecords.get(other.id)).toEqual(beforeB);
+  });
+
+  it("copies only a new saved experiment and never copies source revisions", async () => {
+    const source = (await db.experimentRecords.get("exp-legacy"))!;
+    const copiedInput = buildCopiedExperimentInput(source, curve.id);
+    expect(await db.experimentDrafts.get("active")).toBeUndefined();
+    const copied = makeRecord("exp-copy", 320, copiedInput.sourceExperimentId);
+    copied.inputSnapshot = copiedInput;
+    const copiedRevision = revision({ id: "rev-copy-1", number: 1, after: copied, action: "created", fields: ["initial"] });
+    await putRecordWithRevision(copied, copiedRevision);
+
+    expect(await db.experimentRecords.get("exp-copy")).toBeTruthy();
+    expect((await db.experimentRecords.get("exp-copy"))?.sourceExperimentId).toBe("exp-legacy");
+    expect((await db.experimentRevisions.where("experimentId").equals("exp-copy").toArray()).map((item) => item.id)).toEqual(["rev-copy-1"]);
+    expect((await db.experimentRevisions.where("experimentId").equals("exp-legacy").toArray()).length).toBe(4);
+  });
+
+  it("keeps insight source limited to current experiments and restores JSON into a fresh Dexie database", async () => {
+    const records = await db.experimentRecords.toArray();
+    const revisions = await db.experimentRevisions.toArray();
+    expect(records.filter((record) => !record.deletedAt)).toHaveLength(4);
+    expect(revisions.length).toBe(6);
+    const payload = createBackupPayload({
+      appVersion: "1.0.10",
+      versionCode: 11,
+      buildId: "test",
+      records,
+      curves: [curve],
+      revisions,
+      templates: [template],
+      settings: {},
+    });
+    const validation = validateBackup(JSON.parse(JSON.stringify(payload)));
+    expect(validation.ok).toBe(true);
+
+    const imported = new Dexie("electrocatalysis_revision_import_test");
+    imported.version(4).stores({
+      reactionTemplates: "id, product, signalType, updatedAt",
+      standardCurves: "id, type, analyte, signalType, isDefault, isActive, updatedAt",
+      experimentRecords: "id, reactionTemplateId, catalystName, potentialV, createdAt, updatedAt, status, deletedAt, parallelGroupId",
+      experimentDrafts: "id, reactionTemplateId, updatedAt",
+      experimentRevisions: "id, experimentId, changedAt",
+    });
+    await imported.open();
+    await imported.transaction("rw", imported.tables, async () => {
+      await imported.table("reactionTemplates").bulkPut([template]);
+      await imported.table("standardCurves").bulkPut([curve]);
+      await imported.table("experimentRecords").bulkPut(records);
+      await imported.table("experimentRevisions").bulkPut(revisions);
+    });
+    expect(await imported.table("experimentRecords").count()).toBe(records.length);
+    expect(await imported.table("experimentRevisions").count()).toBe(revisions.length);
+    expect((await imported.table("experimentRevisions").get("rev-legacy-2")).afterSnapshot.chargeC).toBe(360);
+    expect((await imported.table("experimentRecords").get("exp-copy")).sourceExperimentId).toBe("exp-legacy");
+    imported.close();
+    await Dexie.delete("electrocatalysis_revision_import_test");
+  });
+});

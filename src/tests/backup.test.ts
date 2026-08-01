@@ -5,6 +5,7 @@ import {
   summarizeBackup,
   validateBackup,
 } from "@/src/features/backup/backup";
+import type { ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
 
 const template = {
   id: "template-1",
@@ -93,5 +94,64 @@ describe("JSON backup validation", () => {
     expect(validation.errors).toEqual([]);
     expect(validation.ok).toBe(true);
     expect(validation.payload?.format).toBe(BACKUP_FORMAT);
+  });
+
+  it("round-trips complete revision snapshots and copied-experiment provenance", () => {
+    const record = {
+      id: "exp-1",
+      reactionTemplateId: template.id,
+      reactionTemplateName: template.name,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+      signalType: "absorbance",
+      createdAt: "2026-08-01T00:00:00.000Z",
+      updatedAt: "2026-08-01T00:00:00.000Z",
+      status: "normal",
+      anomalyFlags: [],
+      deletedAt: null,
+      inputSnapshot: { catalystName: "Bi-CeOx" },
+      parameterSnapshot: { template, standardCurve: curve },
+      resultSnapshot: { faradaicEfficiencyPercent: 74.3, yieldRate: 30.8 },
+      revisionCount: 2,
+      sourceExperimentId: "exp-original",
+    } as unknown as ExperimentRecord;
+    const revision = {
+      id: "rev-2",
+      experimentId: record.id,
+      revisionNumber: 2,
+      actionType: "edited",
+      changedAt: "2026-08-01T01:00:00.000Z",
+      changeReason: "复核电荷量",
+      changedFields: ["chargeC"],
+      beforeSnapshot: { ...record, chargeC: 320 },
+      afterSnapshot: { ...record, chargeC: 360 },
+    } as unknown as ExperimentRevision;
+    const payload = createBackupPayload({
+      appVersion: "1.0.9",
+      versionCode: 10,
+      buildId: "test-build-revisions",
+      records: [record],
+      curves: [structuredClone(curve)],
+      revisions: [revision],
+      templates: [structuredClone(template)],
+      settings: { theme: "dark" },
+    });
+    const json = JSON.parse(JSON.stringify(payload));
+    const restored = validateBackup(json);
+
+    expect(restored.ok).toBe(true);
+    expect(restored.payload?.data.experimentRevisions[0]).toMatchObject({
+      experimentId: "exp-1",
+      revisionNumber: 2,
+      actionType: "edited",
+      changeReason: "复核电荷量",
+      changedFields: ["chargeC"],
+    });
+    expect(restored.payload?.data.experimentRevisions[0].beforeSnapshot?.chargeC).toBe(320);
+    expect(restored.payload?.data.experimentRevisions[0].afterSnapshot?.chargeC).toBe(360);
+    expect(restored.payload?.data.experiments[0].sourceExperimentId).toBe("exp-original");
   });
 });

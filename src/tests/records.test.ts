@@ -291,5 +291,11 @@ describe("experiment record editing", () => {
     expect(copied.signalValue).toBeNull();
     expect(copied.signalValues).toEqual([null]);
     expect(copied.standardCurveId).toBe("curve-ammonia-v2");
+    expect(copied.parameterOverrides).toMatchObject({
+      dilutionFactor: template.dilutionFactor,
+      electrolyteVolumeMl: template.electrolyteVolumeMl,
+      electrodeAreaCm2: template.electrodeAreaCm2,
+      voltageReference: template.voltageReference,
+    });
   });
 });

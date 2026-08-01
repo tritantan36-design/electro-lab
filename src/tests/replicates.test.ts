@@ -131,5 +131,20 @@ describe("replicate experiment calculations", () => {
     expect(csv).toContain("signalMean");
     expect(csv).toContain("feSD");
     expect(csv).toContain('"3"');
+    expect(csv).toContain('"0.418"');
+    expect(csv).toContain('"0.426"');
+    expect(csv).toContain('"0.434"');
+    expect(csv).toContain('"1.877934');
+  });
+
+  it("keeps complete replicate arrays in JSON-compatible backups", () => {
+    const record = normalizeLegacyRecord(makeRecord(baseInput({ signalValues: [0.418, 0.426, 0.434] })));
+    const json = JSON.stringify({ dataVersion: 2, records: [record] });
+    const parsed = JSON.parse(json) as { records: ExperimentRecord[] };
+
+    expect(parsed.records[0].signalValues).toEqual([0.418, 0.426, 0.434]);
+    expect(parsed.records[0].replicateResults).toHaveLength(3);
+    expect(parsed.records[0].resultSummary?.replicateCount).toBe(3);
+    expect(parsed.records[0].signalStatistics?.rsdPercent).toBeCloseTo(1.87793427, 6);
   });
 });
