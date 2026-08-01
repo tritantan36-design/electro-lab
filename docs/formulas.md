@@ -13,6 +13,32 @@
 
 注意：旧网页中 NO2- 对应的 `n = 2` 是把 NO2- 作为检测产物时的参数。本 App 面向 NO2- 还原生成 NH3 时使用 `n = 6`。
 
+## NO3- -> NH3 中的可选 NO2- 副产物
+
+NO2- 副产物只在 `NO3- -> NH3` 模板中按需启用，默认关闭。
+
+```text
+Abs_NO2 = k_NO2 * C0_NO2 + b_NO2
+C0_NO2 = (Abs_NO2 - b_NO2) / k_NO2
+C_NO2 = C0_NO2 * dilutionFactor_NO2
+```
+
+支持的 NO2- 标曲浓度单位：
+
+- `mg-N/L`：`molNO2 = (C_NO2 * V_mL / 1000) / 1000 / 14`
+- `mg-NO2/L` 或 `mg-NO₂⁻/L`：`molNO2 = (C_NO2 * V_mL / 1000) / 1000 / 46.0055`
+- `mmol/L`：`molNO2 = C_NO2 * V_mL / 1,000,000`
+
+NO3- 还原为 NO2- 时，氮元素由 +5 价变为 +3 价，因此按 `n = 2` 计算：
+
+```text
+Q_NO2,theory = molNO2 * 2 * F
+FE_NO2 = Q_NO2,theory / Q_total * 100%
+FE_total_detected = FE_NH3 + FE_NO2
+```
+
+若 `FE_total_detected > 100%`，记录 `TOTAL_FE_ABOVE_100` 异常，但不自动归一化或修改任何 FE。
+
 ## 制氨
 
 标准曲线：

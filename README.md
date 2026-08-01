@@ -14,15 +14,17 @@
   - 输入完整后实时计算
   - 异常提示
   - 折叠式高级参数和计算公式示意
+  - 检测平行数据底部弹窗，支持 1-6 个检测信号、平均值、SD 和 RSD
+  - NO₃⁻ → NH₃ 可选 NO₂⁻副产物计算，默认隐藏，支持 NO₂⁻检测平行和临时标曲/稀释倍数
   - 草稿自动保存与恢复
   - 保存实验记录
-  - 复制最近实验条件
   - 保留催化剂和时间快速进入下一电位
   - 清空当前输入
 - 记录页：
   - 搜索、反应筛选、排序
   - 异常和已修改记录快捷筛选
   - 记录详情页，查看原始数据、计算结果和参数快照
+  - 记录详情页展示每个检测平行样及其独立 FE/产率
   - 编辑原记录并保存修订历史
   - 复制记录为新实验
   - 删除到回收站与恢复
@@ -34,7 +36,9 @@
   - 平行实验自动分组，显示平均 FE、标准差和重复次数
 - 设置页：
   - 模板参数概览与轻量编辑
-  - 标曲斜率、截距、有效范围、稀释倍数、体积、面积和电压参比设置
+  - 标准曲线管理：氨、亚硝酸根、肟三类标曲，多版本、默认值、标准点录入、线性拟合、残差详情和拟合图
+  - 标曲 CSV 导出
+  - 模板稀释倍数、NO₂⁻默认稀释倍数、体积、面积、电压参比和平行 RSD 阈值设置
   - 电子转移数锁定展示
   - PWA 安装状态与离线状态提示
   - CSV 导出
@@ -90,7 +94,13 @@ yield = massMg / ((t / 3600) × area)
 每条实验记录保存：
 
 - 原始输入
+- 原始检测信号数组 `signalValues`
+- 检测信号统计 `signalStatistics`
+- 每个平行样的独立计算结果 `replicateResults`
+- 平均计算结果 `resultSummary`
 - 参数快照
+- 实际使用的标准曲线快照
+- 可选 NO₂⁻副产物嵌套结果、平行数据、标曲快照和已检测产物总 FE
 - 计算结果快照
 - 异常标记
 - 创建和修改时间
@@ -100,7 +110,11 @@ yield = massMg / ((t / 3600) × area)
 ```bash
 npm run dev
 npm test
+npm run lint
 npm run build
+npm run build:mobile
+npm run android:sync
+npm run android:debug
 ```
 
 ## 交付文档
@@ -119,7 +133,11 @@ npm run android:sync
 npm run android:debug
 ```
 
-当前环境中 `android:debug` 受 Gradle 首次下载速度影响尚未产出 APK；`android:sync` 已验证通过。
+当前已生成 Android debug APK：
+
+```text
+C:\Users\minc\Documents\Codex\2026-07-21\yo\android\app\build\outputs\apk\debug\app-debug.apk
+```
 
 ## 旧网页差异说明
 
