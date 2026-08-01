@@ -1,7 +1,9 @@
 import type { ExperimentRecord } from "@/src/types/domain";
+import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 
 export interface ParallelGroup {
   key: string;
+  source: "manual" | "suggested";
   reactionTemplateId: string;
   reactionLabel: string;
   catalystName: string;
@@ -36,6 +38,7 @@ export function calculateParallelGroups(records: ExperimentRecord[], dayWindow =
   const groups = new Map<string, ExperimentRecord[]>();
 
   active.forEach((record) => {
+    if (record.parallelGroupId) return;
     const bucket = Math.floor(dayIndex(record.createdAt) / Math.max(dayWindow, 1));
     const potential = record.potentialV.toFixed(3);
     const catalyst = record.catalystName.trim().toLowerCase();
@@ -43,27 +46,40 @@ export function calculateParallelGroups(records: ExperimentRecord[], dayWindow =
     groups.set(key, [...(groups.get(key) ?? []), record]);
   });
 
+  active
+    .filter((record) => record.parallelGroupId)
+    .forEach((record) => {
+      const key = `manual|${record.parallelGroupId}`;
+      groups.set(key, [...(groups.get(key) ?? []), record]);
+    });
+
   return Array.from(groups.entries())
     .map(([key, group]) => {
-      const feValues = group.map((record) => record.resultSnapshot.faradaicEfficiencyPercent);
-      const yieldValues = group.map((record) => record.resultSnapshot.yieldRate);
+      const normalized = group.map(normalizeLegacyRecord);
+      const feValues = normalized
+        .map((record) => record.resultSummary?.faradaicEfficiencyMean)
+        .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+      const yieldValues = normalized
+        .map((record) => record.resultSummary?.yieldRateMean)
+        .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
       const first = group.sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
       return {
         key,
+        source: (key.startsWith("manual|") ? "manual" : "suggested") as ParallelGroup["source"],
         reactionTemplateId: first.reactionTemplateId,
         reactionLabel: first.parameterSnapshot.template.shortName,
         catalystName: first.catalystName,
         potentialV: first.potentialV,
         firstDate: first.createdAt,
         count: group.length,
-        avgFe: mean(feValues),
-        stdFe: sampleStd(feValues),
-        avgYield: mean(yieldValues),
-        stdYield: sampleStd(yieldValues),
+        avgFe: feValues.length ? mean(feValues) : Number.NaN,
+        stdFe: feValues.length ? sampleStd(feValues) : Number.NaN,
+        avgYield: yieldValues.length ? mean(yieldValues) : Number.NaN,
+        stdYield: yieldValues.length ? sampleStd(yieldValues) : Number.NaN,
         recordIds: group.map((record) => record.id),
         hasAnomaly: group.some((record) => record.status === "needsReview"),
       };
     })
-    .filter((group) => group.count >= 2)
+    .filter((group) => group.count >= 2 && Number.isFinite(group.avgFe))
     .sort((a, b) => b.count - a.count || b.avgFe - a.avgFe);
 }

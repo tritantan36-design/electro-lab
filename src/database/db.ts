@@ -1,5 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
+import { completeParameterSnapshot } from "@/src/features/experiments/snapshots";
+import { normalizeStandardCurve } from "@/src/features/standardCurves/curves";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import type {
   ExperimentDraft,
@@ -53,6 +55,50 @@ class ElectroLabDatabase extends Dexie {
             }
           });
       });
+    this.version(3)
+      .stores({
+        reactionTemplates: "id, product, signalType, updatedAt",
+        standardCurves: "id, type, analyte, signalType, isDefault, isActive, updatedAt",
+        experimentRecords:
+          "id, reactionTemplateId, catalystName, potentialV, createdAt, updatedAt, status, deletedAt",
+        experimentDrafts: "id, reactionTemplateId, updatedAt",
+        experimentRevisions: "id, experimentId, changedAt",
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table("standardCurves")
+          .toCollection()
+          .modify((curve) => {
+            const normalized = normalizeStandardCurve(curve as StandardCurve);
+            Object.assign(curve, normalized);
+          });
+      });
+    this.version(4)
+      .stores({
+        reactionTemplates: "id, product, signalType, updatedAt",
+        standardCurves: "id, type, analyte, signalType, isDefault, isActive, updatedAt",
+        experimentRecords:
+          "id, reactionTemplateId, catalystName, potentialV, createdAt, updatedAt, status, deletedAt, parallelGroupId",
+        experimentDrafts: "id, reactionTemplateId, updatedAt",
+        experimentRevisions: "id, experimentId, changedAt",
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table("experimentRecords")
+          .toCollection()
+          .modify((record) => {
+            const normalized = normalizeLegacyRecord(record as ExperimentRecord);
+            Object.assign(record, normalized, {
+              parallelGroupId: normalized.parallelGroupId ?? null,
+              parallelGroupLabel: normalized.parallelGroupLabel ?? null,
+              parallelIndex: normalized.parallelIndex ?? null,
+              parameterSnapshot: completeParameterSnapshot(
+                normalized.parameterSnapshot,
+                normalized.createdAt ?? normalized.updatedAt ?? new Date().toISOString(),
+              ),
+            });
+          });
+      });
   }
 }
 
@@ -67,6 +113,14 @@ export async function ensureSeedData(): Promise<void> {
   const curveCount = await db.standardCurves.count();
   if (curveCount === 0) {
     await db.standardCurves.bulkPut(defaultStandardCurves);
+  } else {
+    const existing = await db.standardCurves.toArray();
+    const existingIds = new Set(existing.map((curve) => curve.id));
+    const missingDefaults = defaultStandardCurves.filter((curve) => !existingIds.has(curve.id));
+    if (missingDefaults.length) await db.standardCurves.bulkPut(missingDefaults);
+
+    const normalizedCurves = (await db.standardCurves.toArray()).map(normalizeStandardCurve);
+    await db.standardCurves.bulkPut(normalizedCurves);
   }
 
   const templates = await db.reactionTemplates.toArray();
@@ -89,7 +143,7 @@ export async function getTemplates(): Promise<ReactionTemplate[]> {
 
 export async function getCurves(): Promise<StandardCurve[]> {
   await ensureSeedData();
-  return db.standardCurves.toArray();
+  return (await db.standardCurves.toArray()).map(normalizeStandardCurve);
 }
 
 export async function getActiveRecords(includeDeleted = false): Promise<ExperimentRecord[]> {

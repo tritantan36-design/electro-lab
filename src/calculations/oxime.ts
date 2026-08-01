@@ -1,4 +1,5 @@
 import { collectCommonAnomalies } from "@/src/calculations/anomalies";
+import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
 import { assertFiniteNumber, assertPositive, secondsToHours } from "@/src/calculations/units";
 import type { CalculationResult, ReactionTemplate, StandardCurve } from "@/src/types/domain";
 
@@ -11,11 +12,7 @@ export interface OximeInput {
 }
 
 export function calculateOximeConcentration(nmrRatio: number, slope: number, intercept: number): number {
-  assertFiniteNumber(nmrRatio, "相对积分面积必须是有效数值");
-  assertFiniteNumber(slope, "标曲斜率必须是有效数值");
-  assertFiniteNumber(intercept, "标曲截距必须是有效数值");
-  if (slope === 0) throw new Error("标曲斜率不能为0");
-  return (nmrRatio - intercept) / slope;
+  return convertSignalToConcentration(nmrRatio, { slope, intercept });
 }
 
 export function calculateOximeTheoreticalCharge(

@@ -103,7 +103,7 @@ import {
 } from "@/src/features/standardCurves/lifecycle";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { APP_VERSION, APP_VERSION_CODE } from "@/src/config/appMeta";
-import { BUILD_ID, BUILD_TIME } from "@/src/config/buildInfo";
+import { BUILD_DIRTY, BUILD_ID, BUILD_TIME, COMMIT_SHA } from "@/src/config/buildInfo";
 import type {
   CurveQualityStatus,
   ExperimentInput,
@@ -4050,6 +4050,7 @@ function SettingsPage({
         <SettingsRow icon={<Smartphone size={20} />} title="版本" detail={`${APP_VERSION}（${APP_VERSION_CODE}）`} />
         <SettingsRow icon={<CalendarDays size={20} />} title="构建时间" detail={BUILD_TIME} />
         <SettingsRow icon={<LineChartIcon size={20} />} title="前端 buildId" detail={BUILD_ID} />
+        <SettingsRow icon={<Smartphone size={20} />} title="提交" detail={`${COMMIT_SHA} · ${BUILD_DIRTY ? "dirty" : "clean"}`} />
         <SettingsRow icon={<DatabaseBackup size={20} />} title="数据库版本" detail={`Dexie v${DATABASE_VERSION}`} />
       </section>
 

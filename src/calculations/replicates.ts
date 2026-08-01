@@ -162,36 +162,40 @@ export function normalizeLegacyRecord(record: ExperimentRecord): ExperimentRecor
   signalValues: number[];
   signalStatistics: SignalStatistics;
   replicateResults: ReplicateResult[];
-  resultSummary: ResultSummary;
+  resultSummary?: ResultSummary;
 } {
   const signalValues = getRecordSignalValues(record);
   const signalStatisticsValue = record.signalStatistics ?? signalStatistics(signalValues);
+  const resultSnapshot = record.resultSnapshot ?? undefined;
   const replicateResults =
     record.replicateResults ??
     signalValues.map((signalValue, index) => ({
       index: index + 1,
       signalValue,
-      result: record.resultSnapshot,
-    }));
+      result: resultSnapshot,
+    })).filter((item): item is ReplicateResult => Boolean(item.result));
   const resultSummary =
     record.resultSummary ??
-    summarizeResults(replicateResults) ?? {
-      replicateCount: signalValues.length,
-      concentrationMean: record.resultSnapshot.concentration,
-      concentrationSD: null,
-      faradaicEfficiencyMean: record.resultSnapshot.faradaicEfficiencyPercent,
-      faradaicEfficiencySD: null,
-      yieldRateMean: record.resultSnapshot.yieldRate,
-      yieldRateSD: null,
-      amountMean: record.resultSnapshot.amount,
-      amountSD: null,
-      theoreticalChargeMean: record.resultSnapshot.theoreticalChargeC,
-      theoreticalChargeSD: null,
-      concentrationUnit: record.resultSnapshot.concentrationUnit,
-      yieldUnit: record.resultSnapshot.yieldUnit,
-      amountLabel: record.resultSnapshot.amountLabel,
-      amountUnit: record.resultSnapshot.amountUnit,
-    };
+    summarizeResults(replicateResults) ??
+    (resultSnapshot
+      ? {
+          replicateCount: signalValues.length,
+          concentrationMean: resultSnapshot.concentration,
+          concentrationSD: null,
+          faradaicEfficiencyMean: resultSnapshot.faradaicEfficiencyPercent,
+          faradaicEfficiencySD: null,
+          yieldRateMean: resultSnapshot.yieldRate,
+          yieldRateSD: null,
+          amountMean: resultSnapshot.amount,
+          amountSD: null,
+          theoreticalChargeMean: resultSnapshot.theoreticalChargeC,
+          theoreticalChargeSD: null,
+          concentrationUnit: resultSnapshot.concentrationUnit,
+          yieldUnit: resultSnapshot.yieldUnit,
+          amountLabel: resultSnapshot.amountLabel,
+          amountUnit: resultSnapshot.amountUnit,
+        }
+      : undefined);
 
   return {
     ...record,

@@ -66,6 +66,10 @@ export function requiresRevisionReason(fields: string[] | undefined): boolean {
   return (fields ?? []).some((field) => calculationRevisionFields.has(field));
 }
 
+export function revisionBelongsToExperiment(revision: ExperimentRevision, experimentId: string): boolean {
+  return revision.experimentId === experimentId;
+}
+
 export function buildCopiedExperimentInput(record: ExperimentRecord, standardCurveId?: string): ExperimentInput {
   const source = normalizeLegacyRecord(record);
   return {
@@ -81,6 +85,13 @@ export function buildCopiedExperimentInput(record: ExperimentRecord, standardCur
       ? { ...source.inputSnapshot.nitriteByproduct, signalValues: [null], signalValue: null }
       : undefined,
     sourceExperimentId: source.id,
+    parameterOverrides: {
+      dilutionFactor: source.parameterSnapshot.dilutionFactor ?? source.parameterSnapshot.template.dilutionFactor,
+      electrolyteVolumeMl: source.parameterSnapshot.electrolyteVolumeMl ?? source.parameterSnapshot.template.electrolyteVolumeMl,
+      electrodeAreaCm2: source.parameterSnapshot.electrodeAreaCm2 ?? source.parameterSnapshot.template.electrodeAreaCm2,
+      voltageReference: source.parameterSnapshot.voltageReference ?? source.parameterSnapshot.template.voltageReference,
+      nitriteByproductDilutionFactor: source.parameterSnapshot.template.nitriteByproductDilutionFactor,
+    },
   };
 }
 

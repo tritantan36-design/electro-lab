@@ -5,7 +5,7 @@ import { calculateNitriteByproduct, nitriteSnapshotFromCurve } from "@/src/calcu
 import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
 import { db, ensureSeedData, getActiveRecords, getCatalystSuggestions, getCurves, getTemplates } from "@/src/database/db";
 import { buildExperimentParallelGroup, clearExperimentParallelGroup } from "@/src/features/experiments/parallelGroups";
-import { buildCopiedExperimentInput, buildRevision, buildUpdatedRecord, changedExperimentFields, cloneExperimentSnapshot, displayChangedFields, requiresRevisionReason, validateCompleteInput } from "@/src/features/experiments/records";
+import { buildCopiedExperimentInput, buildRevision, buildUpdatedRecord, changedExperimentFields, cloneExperimentSnapshot, displayChangedFields, requiresRevisionReason, revisionBelongsToExperiment, validateCompleteInput } from "@/src/features/experiments/records";
 import { buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import {
   applyDefaultCurveSelection,
@@ -152,6 +152,7 @@ export function useElectroLab() {
             signalValues: draft.signalValues ?? (draft.signalValue === null || draft.signalValue === undefined ? [null] : [draft.signalValue]),
             signalValue: draft.signalValue ?? draft.signalValues?.[0] ?? null,
             sourceExperimentId: draft.sourceExperimentId,
+            parameterOverrides: draft.parameterOverrides,
           });
         }
         await refreshRecords();
@@ -183,6 +184,7 @@ export function useElectroLab() {
       signalValues: input.signalValues ?? (input.signalValue === null || input.signalValue === undefined ? [] : [input.signalValue]),
       signalValue: getInputSignalValues(input)[0] ?? null,
       sourceExperimentId: input.sourceExperimentId,
+      parameterOverrides: input.parameterOverrides,
       updatedAt: new Date().toISOString(),
     };
     db.experimentDrafts.put(draft);
@@ -224,9 +226,14 @@ export function useElectroLab() {
     }
   }, []);
 
-  const template = useMemo(
+  const baseTemplate = useMemo(
     () => templates.find((item) => item.id === input.reactionTemplateId) ?? findTemplate(input.reactionTemplateId),
     [input.reactionTemplateId, templates],
+  );
+
+  const template = useMemo(
+    () => (input.parameterOverrides ? { ...baseTemplate, ...input.parameterOverrides } : baseTemplate),
+    [baseTemplate, input.parameterOverrides],
   );
 
   const curve = useMemo(
@@ -329,6 +336,7 @@ export function useElectroLab() {
         ...current,
         reactionTemplateId: templateId,
         standardCurveId: keepSelectedCurve ? current.standardCurveId : undefined,
+        parameterOverrides: undefined,
         nitriteByproduct: templateId === "no3-to-nh3" ? current.nitriteByproduct : undefined,
         signalValues:
           nextTemplate.signalType === currentTemplate.signalType ? current.signalValues : [null],
@@ -458,14 +466,29 @@ export function useElectroLab() {
 
       let updated: ExperimentRecord;
       let revision: ExperimentRevision;
+      let legacyInitialRevision: ExperimentRevision | undefined;
       try {
         const existingRevisions = await db.experimentRevisions.where("experimentId").equals(id).toArray();
+        const revisionNumber = Math.max(0, ...existingRevisions.map((item) => item.revisionNumber ?? 0)) + 1;
+        if (existingRevisions.length === 0) {
+          legacyInitialRevision = buildRevision({
+            id: createId("rev"),
+            experimentId: id,
+            revisionNumber: 1,
+            actionType: "created",
+            changedAt: previous.createdAt ?? previous.updatedAt ?? new Date().toISOString(),
+            changedFields: ["initial"],
+            afterSnapshot: previous,
+            appVersion: APP_VERSION,
+            buildId: BUILD_ID,
+          });
+        }
         const built = buildUpdatedRecord({
           previous,
           nextInput,
           now: new Date().toISOString(),
           revisionId: createId("rev"),
-          revisionNumber: Math.max(0, ...existingRevisions.map((item) => item.revisionNumber ?? 0)) + 1,
+          revisionNumber: legacyInitialRevision ? 2 : revisionNumber,
           changeReason,
           appVersion: APP_VERSION,
           buildId: BUILD_ID,
@@ -484,6 +507,7 @@ export function useElectroLab() {
 
       await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
         await db.experimentRecords.put(updated);
+        if (legacyInitialRevision) await db.experimentRevisions.add(legacyInitialRevision);
         await db.experimentRevisions.add(revision);
       });
       await refreshRecords();
@@ -498,7 +522,7 @@ export function useElectroLab() {
       const current = await db.experimentRecords.get(experimentId);
       const target = await db.experimentRevisions.get(revisionId);
       const targetSnapshot = target?.afterSnapshot ?? target?.newData;
-      if (!current || !target || !targetSnapshot) return { ok: false, message: "历史版本不存在或无法恢复" };
+      if (!current || !target || !revisionBelongsToExperiment(target, experimentId) || !targetSnapshot) return { ok: false, message: "历史版本不存在或无法恢复" };
       const now = new Date().toISOString();
       const restored: ExperimentRecord = {
         ...cloneExperimentSnapshot(targetSnapshot),

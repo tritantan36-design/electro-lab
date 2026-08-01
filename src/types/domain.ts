@@ -117,6 +117,15 @@ export interface ExperimentInput {
   signalValues?: Array<number | null>;
   signalValue?: number | null;
   sourceExperimentId?: string;
+  parameterOverrides?: ExperimentParameterOverrides;
+}
+
+export interface ExperimentParameterOverrides {
+  dilutionFactor?: number;
+  electrolyteVolumeMl?: number;
+  electrodeAreaCm2?: number;
+  voltageReference?: string;
+  nitriteByproductDilutionFactor?: number;
 }
 
 export interface ParameterSnapshot {
@@ -341,6 +350,7 @@ export interface ExperimentDraft {
   signalValue?: number | null;
   updatedAt: string;
   sourceExperimentId?: string;
+  parameterOverrides?: ExperimentParameterOverrides;
 }
 
 export interface ExperimentRevision {

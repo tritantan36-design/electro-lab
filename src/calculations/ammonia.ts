@@ -1,4 +1,5 @@
 import { collectCommonAnomalies } from "@/src/calculations/anomalies";
+import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
 import {
   FARADAY_CONSTANT,
   NITROGEN_MOLAR_MASS,
@@ -19,11 +20,7 @@ export interface AmmoniaInput {
 }
 
 export function calculateStandardConcentration(absorbance: number, slope: number, intercept: number): number {
-  assertFiniteNumber(absorbance, "吸光度必须是有效数值");
-  assertFiniteNumber(slope, "标曲斜率必须是有效数值");
-  assertFiniteNumber(intercept, "标曲截距必须是有效数值");
-  if (slope === 0) throw new Error("标曲斜率不能为0");
-  return (absorbance - intercept) / slope;
+  return convertSignalToConcentration(absorbance, { slope, intercept });
 }
 
 export function applyDilution(concentration: number, dilutionFactor: number): number {
@@ -97,6 +94,7 @@ export function calculateAmmoniaResult(input: AmmoniaInput): CalculationResult {
       signalValue: absorbance,
       standardCurve,
       concentration,
+      curveConcentration: c0,
       faradaicEfficiencyPercent,
       yieldRate,
     }),
