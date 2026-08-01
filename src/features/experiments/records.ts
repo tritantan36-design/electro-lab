@@ -1,5 +1,5 @@
 import { calculateNitriteByproduct, nitriteCurveFromSnapshot, nitriteSnapshotFromCurve } from "@/src/calculations/nitriteByproduct";
-import { calculateExperimentReplicates, getInputSignalValues, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
+import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
 import { buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import type { ExperimentInput, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
 
@@ -64,6 +64,24 @@ export function displayChangedFields(fields: string[] | undefined): string[] {
 
 export function requiresRevisionReason(fields: string[] | undefined): boolean {
   return (fields ?? []).some((field) => calculationRevisionFields.has(field));
+}
+
+export function buildCopiedExperimentInput(record: ExperimentRecord, standardCurveId?: string): ExperimentInput {
+  const source = normalizeLegacyRecord(record);
+  return {
+    reactionTemplateId: source.reactionTemplateId,
+    standardCurveId,
+    catalystName: source.catalystName,
+    potentialV: source.potentialV,
+    durationSeconds: source.durationSeconds,
+    chargeC: null,
+    signalValues: [null],
+    signalValue: null,
+    nitriteByproduct: source.inputSnapshot.nitriteByproduct
+      ? { ...source.inputSnapshot.nitriteByproduct, signalValues: [null], signalValue: null }
+      : undefined,
+    sourceExperimentId: source.id,
+  };
 }
 
 export function buildRevision(params: {

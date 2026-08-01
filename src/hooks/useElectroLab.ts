@@ -5,7 +5,7 @@ import { calculateNitriteByproduct, nitriteSnapshotFromCurve } from "@/src/calcu
 import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
 import { db, ensureSeedData, getActiveRecords, getCatalystSuggestions, getCurves, getTemplates } from "@/src/database/db";
 import { buildExperimentParallelGroup, clearExperimentParallelGroup } from "@/src/features/experiments/parallelGroups";
-import { buildRevision, buildUpdatedRecord, changedExperimentFields, cloneExperimentSnapshot, displayChangedFields, requiresRevisionReason, validateCompleteInput } from "@/src/features/experiments/records";
+import { buildCopiedExperimentInput, buildRevision, buildUpdatedRecord, changedExperimentFields, cloneExperimentSnapshot, displayChangedFields, requiresRevisionReason, validateCompleteInput } from "@/src/features/experiments/records";
 import { buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import {
   applyDefaultCurveSelection,
@@ -358,20 +358,7 @@ export function useElectroLab() {
     const normalized = normalizeLegacyRecord(record);
     const selectedCurve = curves.map(normalizeStandardCurve).find((item) => item.id === normalized.parameterSnapshot.standardCurveId);
     const usableCurve = selectedCurve?.isActive && selectedCurve.status !== "archived" ? selectedCurve : defaultCurveForType(curves, normalized.parameterSnapshot.standardCurveType ?? curveForTemplateType(normalized.parameterSnapshot.template.product));
-    setInput({
-      reactionTemplateId: normalized.reactionTemplateId,
-      standardCurveId: usableCurve?.id,
-      catalystName: normalized.catalystName,
-      potentialV: normalized.potentialV,
-      durationSeconds: normalized.durationSeconds,
-      chargeC: null,
-      signalValues: [null],
-      signalValue: null,
-      nitriteByproduct: normalized.inputSnapshot.nitriteByproduct
-        ? { ...normalized.inputSnapshot.nitriteByproduct, signalValues: [null], signalValue: null }
-        : undefined,
-      sourceExperimentId: normalized.id,
-    });
+    setInput(buildCopiedExperimentInput(normalized, usableCurve?.id));
   }, [curves]);
 
   const saveRecord = useCallback(async (): Promise<SaveResult> => {

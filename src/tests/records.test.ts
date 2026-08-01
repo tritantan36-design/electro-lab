@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateExperiment } from "@/src/calculations";
-import { buildRevision, buildUpdatedRecord, changedExperimentFields, requiresRevisionReason, validateCompleteInput } from "@/src/features/experiments/records";
+import { buildCopiedExperimentInput, buildRevision, buildUpdatedRecord, changedExperimentFields, requiresRevisionReason, validateCompleteInput } from "@/src/features/experiments/records";
 import { buildParameterSnapshot, hasCompleteParameterSnapshot } from "@/src/features/experiments/snapshots";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
@@ -271,5 +271,25 @@ describe("experiment record editing", () => {
     record.catalystName = "changed after save";
     expect(revision.afterSnapshot?.catalystName).toBe("Bi-CeOx");
     expect(revision.beforeSnapshot).toBeUndefined();
+  });
+
+  it("copies experiment conditions while clearing measurements and preserving provenance", () => {
+    const record = makeRecord({
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    });
+    const copied = buildCopiedExperimentInput(record, "curve-ammonia-v2");
+    expect(copied.sourceExperimentId).toBe(record.id);
+    expect(copied.catalystName).toBe(record.catalystName);
+    expect(copied.potentialV).toBe(record.potentialV);
+    expect(copied.durationSeconds).toBe(record.durationSeconds);
+    expect(copied.chargeC).toBeNull();
+    expect(copied.signalValue).toBeNull();
+    expect(copied.signalValues).toEqual([null]);
+    expect(copied.standardCurveId).toBe("curve-ammonia-v2");
   });
 });
