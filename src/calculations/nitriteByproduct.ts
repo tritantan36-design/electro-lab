@@ -1,5 +1,5 @@
 import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
-import { FARADAY_CONSTANT, NITROGEN_MOLAR_MASS, assertFiniteNumber, assertPositive } from "@/src/calculations/units";
+import { FARADAY_CONSTANT, NITROGEN_MOLAR_MASS, assertFiniteNumber, assertPositive, secondsToHours } from "@/src/calculations/units";
 import { buildStandardCurveSnapshot } from "@/src/features/standardCurves/curves";
 import type {
   AnomalyFlag,
@@ -87,6 +87,13 @@ export function calculateNitriteFaradaicEfficiency(theoreticalChargeC: number, c
   return (theoreticalChargeC / chargeC) * 100;
 }
 
+/** Uses the same mass / time / geometric-area convention as ammonia yield. */
+export function calculateNitriteYieldRate(massMg: number, durationSeconds: number, areaCm2: number): number {
+  assertFiniteNumber(massMg, "亚硝酸根质量必须是有效数值");
+  assertPositive(areaCm2, "电极面积必须大于0");
+  return massMg / (secondsToHours(durationSeconds) * areaCm2);
+}
+
 export function calculateDetectedProductsTotalFE(nh3FaradaicEfficiencyPercent: number, nitriteFaradaicEfficiencyPercent: number): number {
   assertFiniteNumber(nh3FaradaicEfficiencyPercent, "氨法拉第效率必须是有效数值");
   assertFiniteNumber(nitriteFaradaicEfficiencyPercent, "亚硝酸根法拉第效率必须是有效数值");
@@ -115,6 +122,7 @@ function summarizeNitriteResults(
     .filter((value): value is number => value !== null && Number.isFinite(value));
   const charges = replicates.map((item) => item.theoreticalChargeC);
   const efficiencies = replicates.map((item) => item.faradaicEfficiencyPercent);
+  const yields = replicates.map((item) => item.yieldRate);
   const nitriteFeMean = mean(efficiencies);
 
   return {
@@ -128,6 +136,9 @@ function summarizeNitriteResults(
     theoreticalChargeCMean: mean(charges),
     faradaicEfficiencyMean: nitriteFeMean,
     faradaicEfficiencySD: sampleStandardDeviation(efficiencies),
+    yieldRateMean: mean(yields),
+    yieldRateSD: sampleStandardDeviation(yields),
+    yieldUnit: replicates[0]?.yieldUnit ?? "mg·h⁻¹·cm⁻²",
     detectedProductsTotalFE:
       typeof nh3FaradaicEfficiencyPercent === "number" && Number.isFinite(nh3FaradaicEfficiencyPercent)
         ? calculateDetectedProductsTotalFE(nh3FaradaicEfficiencyPercent, nitriteFeMean)
@@ -179,12 +190,14 @@ export function calculateNitriteByproduct(params: {
   signalValues: number[];
   signalStatistics: SignalStatistics;
   chargeC: number;
+  /** Required for new calculations; legacy callers default to one hour for compatibility. */
+  durationSeconds?: number;
   template: ReactionTemplate;
   curve: StandardCurve | null;
   dilutionFactor: number;
   nh3FaradaicEfficiencyPercent?: number | null;
 }): NitriteByproductResult {
-  const { signalValues, signalStatistics, chargeC, template, curve, dilutionFactor, nh3FaradaicEfficiencyPercent } = params;
+  const { signalValues, signalStatistics, chargeC, durationSeconds = 3600, template, curve, dilutionFactor, nh3FaradaicEfficiencyPercent } = params;
   if (!signalValues.length) {
     return {
       enabled: true,
@@ -234,6 +247,9 @@ export function calculateNitriteByproduct(params: {
         volumeMl: template.electrolyteVolumeMl,
       });
       const theoreticalChargeC = calculateNitriteTheoreticalCharge(amount.amountMol);
+      const amountMassMg = amount.amountMassMg ?? amount.amountMol * NITRITE_MOLAR_MASS * 1000;
+      const amountMassUnit = amount.amountMassUnit ?? "mg-NO₂⁻";
+      const yieldUnit = `${amountMassUnit}·h⁻¹·cm⁻²`;
       return {
         index: index + 1,
         signalValue,
@@ -242,10 +258,12 @@ export function calculateNitriteByproduct(params: {
         concentrationUnit: curve.concentrationUnit,
         amountMol: amount.amountMol,
         amountMicromol: amount.amountMicromol,
-        amountMassMg: amount.amountMassMg,
-        amountMassUnit: amount.amountMassUnit,
+        amountMassMg,
+        amountMassUnit,
         theoreticalChargeC,
         faradaicEfficiencyPercent: calculateNitriteFaradaicEfficiency(theoreticalChargeC, chargeC),
+        yieldRate: calculateNitriteYieldRate(amountMassMg, durationSeconds, template.electrodeAreaCm2),
+        yieldUnit,
       };
     });
     const resultSummary = summarizeNitriteResults(replicateResults, nh3FaradaicEfficiencyPercent);

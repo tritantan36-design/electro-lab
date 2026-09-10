@@ -1,7 +1,7 @@
 import { calculateNitriteByproduct, nitriteCurveFromSnapshot, nitriteSnapshotFromCurve } from "@/src/calculations/nitriteByproduct";
 import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
-import { buildParameterSnapshot } from "@/src/features/experiments/snapshots";
-import type { ExperimentInput, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
+import { buildCalculationSnapshot, buildParameterSnapshot } from "@/src/features/experiments/snapshots";
+import type { ExperimentInput, ExperimentRecord, ExperimentRevision, ExperimentTestMode, NitriteByproductInput } from "@/src/types/domain";
 
 export type RevisionActionType = NonNullable<ExperimentRevision["actionType"]>;
 
@@ -13,6 +13,7 @@ const FIELD_LABELS: Record<string, string> = {
   chargeC: "总电荷 Q",
   signalValues: "检测信号",
   nitriteSignalValues: "NO₂⁻检测信号",
+  additionalAnalytes: "附加分析物",
   dilutionFactor: "稀释倍数",
   electrolyteVolumeMl: "电解液体积",
   electrodeAreaCm2: "电极面积",
@@ -27,6 +28,7 @@ export const calculationRevisionFields = new Set([
   "chargeC",
   "signalValues",
   "nitriteSignalValues",
+  "additionalAnalytes",
   "dilutionFactor",
   "electrolyteVolumeMl",
   "electrodeAreaCm2",
@@ -50,6 +52,7 @@ export function changedExperimentFields(before: ExperimentRecord, after: Experim
   if (valueChanged(before.chargeC, after.chargeC)) fields.push("chargeC");
   if (valueChanged(before.signalValues, after.signalValues)) fields.push("signalValues");
   if (valueChanged(before.nitriteByproduct?.signalValues, after.nitriteByproduct?.signalValues)) fields.push("nitriteSignalValues");
+  if (valueChanged(before.additionalAnalytes, after.additionalAnalytes)) fields.push("additionalAnalytes");
   if (valueChanged(before.parameterSnapshot.template.dilutionFactor, after.parameterSnapshot.template.dilutionFactor)) fields.push("dilutionFactor");
   if (valueChanged(before.parameterSnapshot.template.electrolyteVolumeMl, after.parameterSnapshot.template.electrolyteVolumeMl)) fields.push("electrolyteVolumeMl");
   if (valueChanged(before.parameterSnapshot.template.electrodeAreaCm2, after.parameterSnapshot.template.electrodeAreaCm2)) fields.push("electrodeAreaCm2");
@@ -74,6 +77,7 @@ export function buildCopiedExperimentInput(record: ExperimentRecord, standardCur
   const source = normalizeLegacyRecord(record);
   return {
     reactionTemplateId: source.reactionTemplateId,
+    testMode: source.testMode ?? source.inputSnapshot.testMode,
     standardCurveId,
     catalystName: source.catalystName,
     potentialV: source.potentialV,
@@ -84,7 +88,15 @@ export function buildCopiedExperimentInput(record: ExperimentRecord, standardCur
     nitriteByproduct: source.inputSnapshot.nitriteByproduct
       ? { ...source.inputSnapshot.nitriteByproduct, signalValues: [null], signalValue: null }
       : undefined,
+    additionalAnalytes: source.inputSnapshot.additionalAnalytes?.map((item) => ({
+      ...item,
+      signalValues: [null],
+      signalValue: null,
+    })),
     sourceExperimentId: source.id,
+    experimentalConditions: source.parameterSnapshot.template.product === "oxime"
+      ? source.experimentalConditions ?? source.inputSnapshot.experimentalConditions
+      : {},
     parameterOverrides: {
       dilutionFactor: source.parameterSnapshot.dilutionFactor ?? source.parameterSnapshot.template.dilutionFactor,
       electrolyteVolumeMl: source.parameterSnapshot.electrolyteVolumeMl ?? source.parameterSnapshot.template.electrolyteVolumeMl,
@@ -93,6 +105,99 @@ export function buildCopiedExperimentInput(record: ExperimentRecord, standardCur
       nitriteByproductDilutionFactor: source.parameterSnapshot.template.nitriteByproductDilutionFactor,
     },
   };
+}
+
+/** Builds a clean next-experiment draft without carrying any measured or calculated values. */
+export function buildContinuationExperimentInput(
+  record: ExperimentRecord,
+  testMode: ExperimentTestMode,
+): ExperimentInput {
+  const source = normalizeLegacyRecord(record);
+  const snapshot = source.inputSnapshot;
+  return {
+    reactionTemplateId: source.reactionTemplateId,
+    testMode,
+    catalystName: source.catalystName,
+    potentialV: null,
+    durationSeconds: testMode === "constant_time" ? source.durationSeconds : null,
+    chargeC: testMode === "constant_charge" ? source.chargeC : null,
+    signalValues: [null],
+    signalValue: null,
+    nitriteByproduct: snapshot.nitriteByproduct
+      ? { ...snapshot.nitriteByproduct, signalValues: [null], signalValue: null }
+      : undefined,
+    additionalAnalytes: snapshot.additionalAnalytes?.map((item) => ({
+      ...item,
+      signalValues: [null],
+      signalValue: null,
+    })),
+    experimentalConditions: source.parameterSnapshot.template.product === "oxime"
+      ? source.experimentalConditions ?? snapshot.experimentalConditions
+      : {},
+  };
+}
+
+/** Builds a new draft from a record without changing the source record or its revisions. */
+export function buildDerivedExperimentInput(record: ExperimentRecord): ExperimentInput {
+  const source = normalizeLegacyRecord(record);
+  return {
+    ...source.inputSnapshot,
+    reactionTemplateId: source.reactionTemplateId,
+    testMode: source.testMode ?? source.inputSnapshot.testMode,
+    catalystName: source.catalystName,
+    potentialV: source.potentialV,
+    durationSeconds: source.durationSeconds,
+    chargeC: source.chargeC,
+    signalValues: [...source.signalValues],
+    signalValue: source.signalValues[0] ?? null,
+    sourceExperimentId: source.id,
+    experimentalConditions: source.parameterSnapshot.template.product === "oxime"
+      ? source.inputSnapshot.experimentalConditions ?? source.experimentalConditions
+      : {},
+  };
+}
+
+/** Enables NO₂⁻ input while retaining values carried by a legacy or derived draft. */
+export function enableNitriteByproductInput(
+  current: NitriteByproductInput | undefined,
+  standardCurveId?: string,
+): NitriteByproductInput {
+  return {
+    enabled: true,
+    signalValues: current?.signalValues ?? [null],
+    signalValue: current?.signalValue ?? null,
+    dilutionFactor: current?.dilutionFactor ?? 1000,
+    standardCurveId: current?.standardCurveId ?? standardCurveId,
+  };
+}
+
+export type SourceRecordResolution =
+  | { state: "none" }
+  | { state: "available"; record: ExperimentRecord }
+  | { state: "missing" };
+
+/** Resolves only the direct parent so derived records can be traced one level at a time. */
+export function resolveSourceRecord(record: ExperimentRecord, records: ExperimentRecord[]): SourceRecordResolution {
+  if (!record.derivedFromRecordId) return { state: "none" };
+  const source = records.find((item) => item.id === record.derivedFromRecordId);
+  return source && !source.deletedAt ? { state: "available", record: source } : { state: "missing" };
+}
+
+/** Opens only a resolved direct parent and preserves the current detail for Back navigation. */
+export function openSourceRecordDetail(params: {
+  current: ExperimentRecord;
+  stack: ExperimentRecord[];
+  sourceId: string;
+  records: ExperimentRecord[];
+}): { selected: ExperimentRecord; stack: ExperimentRecord[] } | null {
+  const source = params.records.find((item) => item.id === params.sourceId && !item.deletedAt);
+  return source ? { selected: source, stack: [...params.stack, params.current] } : null;
+}
+
+/** Pops one detail level; a null selection means return to the Records list. */
+export function backFromRecordDetail(stack: ExperimentRecord[]): { selected: ExperimentRecord | null; stack: ExperimentRecord[] } {
+  const selected = stack.at(-1) ?? null;
+  return { selected, stack: selected ? stack.slice(0, -1) : stack };
 }
 
 export function buildRevision(params: {
@@ -184,6 +289,7 @@ export function buildUpdatedRecord(params: {
           signalValues: nitriteValues,
           signalStatistics: signalStatistics(nitriteValues),
           chargeC: nextInput.chargeC ?? previous.chargeC,
+          durationSeconds: nextInput.durationSeconds ?? previous.durationSeconds,
           template: previous.parameterSnapshot.template,
           curve: nitriteCurve,
           dilutionFactor:
@@ -205,6 +311,29 @@ export function buildUpdatedRecord(params: {
         curve: nitriteCurve,
       })
     : undefined;
+  const inputSnapshot: ExperimentInput = {
+    ...nextInput,
+    catalystName,
+    signalValues: calculation?.signalValues ?? [],
+    signalValue: calculation?.signalValues[0] ?? null,
+  };
+  const parameterSnapshot = buildParameterSnapshot({
+    template: previous.parameterSnapshot.template,
+    standardCurve: previous.parameterSnapshot.standardCurve,
+    calculatedAt: now,
+    nitriteCurve,
+    nitriteByproductSnapshot,
+  });
+  const calculationSnapshot = buildCalculationSnapshot({
+    inputSnapshot,
+    parameterSnapshot,
+    resultSnapshot: calculation?.result ?? null,
+    resultSummary: calculation?.resultSummary,
+    nitriteByproduct,
+    additionalAnalytes: previous.additionalAnalytes,
+    sourceSnapshot: previous.sourceSnapshot,
+    calculatedAt: now,
+  });
   const updated: ExperimentRecord = {
     ...previous,
     catalystName,
@@ -219,20 +348,10 @@ export function buildUpdatedRecord(params: {
     updatedAt: now,
     status: anomalyFlags.length ? "needsReview" : "normal",
     anomalyFlags,
-    inputSnapshot: {
-      ...nextInput,
-      catalystName,
-      signalValues: calculation?.signalValues ?? [],
-      signalValue: calculation?.signalValues[0] ?? null,
-    },
-    parameterSnapshot: buildParameterSnapshot({
-      template: previous.parameterSnapshot.template,
-      standardCurve: previous.parameterSnapshot.standardCurve,
-      calculatedAt: now,
-      nitriteCurve,
-      nitriteByproductSnapshot,
-    }),
+    inputSnapshot,
+    parameterSnapshot,
     resultSnapshot: calculation?.result ?? null,
+    calculationSnapshot,
     nitriteByproduct,
     revisionCount: previous.revisionCount + 1,
   };

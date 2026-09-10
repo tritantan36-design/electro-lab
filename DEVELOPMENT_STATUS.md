@@ -150,9 +150,10 @@ android\app\build\outputs\apk\debug\app-debug.apk
 
 ## 稳定候选版本 1.0.10
 
-- 本地分支：`stabilize/1.0.10`
+- 本地分支：`main`（由 `stabilize/1.0.10` 整理而来）
 - versionName：`1.0.10`
 - versionCode：`11`
+- 已构建 APK：`outputs/app-debug-1.0.10.apk`（与 Android build 输出 SHA-256 一致）
 - 已加入 `fake-indexeddb`，用于真实 Dexie IndexedDB 事务测试
 - 已纳入所有生产运行时依赖模块，clean checkout 可构建
 - 真实 Dexie 测试：12 个测试文件、103 项测试通过

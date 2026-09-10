@@ -1,7 +1,7 @@
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 import type { ExperimentRecord, ReactionTemplate } from "@/src/types/domain";
 
-export type InsightTimeRangeKey = "last3" | "last6" | "last12" | "year" | "custom";
+export type InsightTimeRangeKey = "all" | "last3" | "last6" | "last12" | "year" | "custom";
 
 export interface DateRange {
   start: Date;
@@ -269,6 +269,9 @@ export function buildDateRange(
   custom?: { start?: string; end?: string },
 ): DateRange {
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  if (rangeKey === "all") {
+    return { start: new Date(0), end };
+  }
   if (rangeKey === "year") {
     return { start: new Date(now.getFullYear(), 0, 1), end };
   }

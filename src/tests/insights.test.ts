@@ -256,6 +256,24 @@ describe("material-first insights", () => {
     expect(feByPotential.every((point) => Number.isFinite(point.potential) && Number.isFinite(point.mean))).toBe(true);
   });
 
+  it("uses record-level means, null SD for n=1, and normalized potential keys", () => {
+    const single = makeRecord("single", { potentialV: -1.45, signalValue: 0.4, createdAt: "2026-07-14T08:00:00.000Z" });
+    const first = makeRecord("first", { potentialV: -1.4, signalValues: [0.2, 0.9], signalValue: 0.2, createdAt: "2026-07-15T08:00:00.000Z" });
+    const second = makeRecord("second", { potentialV: Number("-1.40"), signalValue: 0.46, createdAt: "2026-07-16T08:00:00.000Z" });
+    const third = makeRecord("third", { potentialV: -1.4, signalValue: 0.5, createdAt: "2026-07-17T08:00:00.000Z" });
+    const points = aggregateAmmoniaFeByPotential([single, first, second, third]);
+    const merged = points.find((point) => point.potential === -1.4)!;
+
+    expect(points.find((point) => point.potential === -1.45)).toMatchObject({ count: 1, sd: null });
+    expect(merged.count).toBe(3);
+    expect(merged.recordIds).toEqual(["first", "second", "third"]);
+    expect(merged.mean).toBeCloseTo(
+      (first.resultSnapshot!.faradaicEfficiencyPercent + second.resultSnapshot!.faradaicEfficiencyPercent + third.resultSnapshot!.faradaicEfficiencyPercent) / 3,
+      8,
+    );
+    expect(merged.sd).not.toBeNull();
+  });
+
   it("keeps experiment counts while excluding missing performance metrics with reasons", () => {
     const complete = makeRecord("complete", { createdAt: "2026-07-15T08:00:00.000Z" });
     const missing = {

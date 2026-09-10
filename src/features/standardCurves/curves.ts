@@ -1,7 +1,9 @@
 import { linearRegression } from "@/src/calculations/standardCurve";
+import { DEFAULT_OXIME_NMR_PEAK, OXIME_NMR_CALIBRATIONS } from "@/src/calculations/oxime";
 import { defaultStandardCurves } from "@/src/features/templates/templates";
 import type {
   CurveQualityStatus,
+  OximeNmrPeak,
   StandardCurve,
   StandardCurveSnapshot,
   StandardCurveSourceType,
@@ -10,6 +12,14 @@ import type {
 } from "@/src/types/domain";
 
 export const curveTypeOrder: StandardCurveType[] = ["ammonia", "nitrite", "oxime"];
+
+export function oximeNmrPeakForCurve(curve: Pick<StandardCurve, "type" | "id" | "oximeNmrPeak">): OximeNmrPeak | null {
+  if (curve.type !== "oxime") return null;
+  if (curve.oximeNmrPeak) return curve.oximeNmrPeak;
+  if (curve.id === OXIME_NMR_CALIBRATIONS["1.35"].curveId) return "1.35";
+  if (curve.id === OXIME_NMR_CALIBRATIONS["1.95"].curveId) return "1.95";
+  return null;
+}
 
 export function inferCurveType(curve: Pick<StandardCurve, "type" | "analyte" | "signalType" | "id">): StandardCurveType {
   if (curve.type) return curve.type;
@@ -34,6 +44,7 @@ export function normalizeStandardCurve(curve: StandardCurve): StandardCurve {
   return {
     ...curve,
     type,
+    oximeNmrPeak: curve.oximeNmrPeak ?? oximeNmrPeakForCurve({ ...curve, type }) ?? undefined,
     sourceType,
     status,
     signalUnit: curve.signalUnit ?? (curve.signalType === "nmrRatio" ? "relative integral" : "Abs"),
@@ -85,6 +96,22 @@ export function defaultCurveForType(curves: StandardCurve[], type: StandardCurve
   );
 }
 
+export function oximeCalibrationForPeak(curves: StandardCurve[], peak: OximeNmrPeak): StandardCurve {
+  const matching = curves
+    .map(normalizeStandardCurve)
+    .filter((curve) => curve.type === "oxime" && oximeNmrPeakForCurve(curve) === peak);
+  return (
+    matching.find((curve) => curve.isDefault && curve.isActive && curve.status !== "archived") ??
+    matching.find((curve) => curve.isActive && curve.status !== "archived") ??
+    defaultStandardCurves.find((curve) => oximeNmrPeakForCurve(curve) === peak)!
+  );
+}
+
+export function resolveSelectedOximeNmrPeak(curves: StandardCurve[], curveId?: string): OximeNmrPeak {
+  const selected = curveId ? curves.map(normalizeStandardCurve).find((curve) => curve.id === curveId) : undefined;
+  return (selected && oximeNmrPeakForCurve(selected)) || DEFAULT_OXIME_NMR_PEAK;
+}
+
 export function nextCurveVersion(curves: StandardCurve[], type: StandardCurveType): number {
   const versions = curves
     .map(normalizeStandardCurve)
@@ -99,6 +126,7 @@ export function buildStandardCurveSnapshot(curve: StandardCurve): StandardCurveS
     standardCurveId: normalized.id,
     standardCurveName: normalized.name,
     standardCurveType: normalized.type ?? inferCurveType(normalized),
+    oximeNmrPeak: oximeNmrPeakForCurve(normalized) ?? undefined,
     standardCurveVersion: normalized.version,
     standardCurveSlope: normalized.slope,
     standardCurveIntercept: normalized.intercept,

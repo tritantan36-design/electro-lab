@@ -99,10 +99,28 @@ class ElectroLabDatabase extends Dexie {
             });
           });
       });
+    this.version(5).stores({
+      reactionTemplates: "id, product, signalType, updatedAt",
+      standardCurves: "id, type, analyte, signalType, isDefault, isActive, updatedAt",
+      experimentRecords:
+        "id, reactionTemplateId, catalystName, potentialV, createdAt, updatedAt, status, deletedAt, parallelGroupId",
+      experimentDrafts: "id, reactionTemplateId, updatedAt",
+      experimentRevisions: "id, experimentId, changedAt",
+    });
+    this.version(6).stores({
+      reactionTemplates: "id, product, signalType, updatedAt",
+      standardCurves: "id, type, analyte, signalType, isDefault, isActive, updatedAt",
+      experimentRecords:
+        "id, &experimentId, reactionTemplateId, catalystName, potentialV, createdAt, updatedAt, status, deletedAt, parallelGroupId",
+      experimentDrafts: "id, reactionTemplateId, updatedAt",
+      experimentRevisions: "id, experimentId, changedAt",
+    });
   }
 }
 
 export const db = new ElectroLabDatabase();
+
+const LEGACY_OXIME_CURVE_ID = "curve-oxime-default";
 
 export async function ensureSeedData(): Promise<void> {
   const templateCount = await db.reactionTemplates.count();
@@ -119,7 +137,17 @@ export async function ensureSeedData(): Promise<void> {
     const missingDefaults = defaultStandardCurves.filter((curve) => !existingIds.has(curve.id));
     if (missingDefaults.length) await db.standardCurves.bulkPut(missingDefaults);
 
-    const normalizedCurves = (await db.standardCurves.toArray()).map(normalizeStandardCurve);
+    const normalizedCurves = (await db.standardCurves.toArray()).map((curve) => {
+      const normalized = normalizeStandardCurve(curve);
+      if (normalized.id !== LEGACY_OXIME_CURVE_ID) return normalized;
+      return {
+        ...normalized,
+        isDefault: false,
+        isActive: false,
+        status: "archived" as const,
+        archivedAt: normalized.archivedAt ?? new Date().toISOString(),
+      };
+    });
     await db.standardCurves.bulkPut(normalizedCurves);
   }
 

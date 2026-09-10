@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { calculateExperiment } from "@/src/calculations";
 import { calculateNitriteByproduct } from "@/src/calculations/nitriteByproduct";
 import { calculateExperimentReplicates } from "@/src/calculations/replicates";
-import { ElectroCatalysisApp, StandardCurveEditorPage } from "@/src/app/ElectroCatalysisApp";
+import { ElectroCatalysisApp } from "@/src/app/ElectroCatalysisApp";
+import { StandardCurveEditorPage } from "@/src/ui/pages/SettingsPage";
+import { RecordDetailPage } from "@/src/ui/pages/RecordDetailPage";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import { defaultCurveForType } from "@/src/features/standardCurves/curves";
 import type { ExperimentInput, ExperimentRecord, ReactionTemplate } from "@/src/types/domain";
+import { buildRecordDetailViewModel } from "@/src/viewmodels/recordDetailViewModel";
 
 let mockedLab: ReturnType<typeof makeLab>;
 
@@ -89,7 +92,6 @@ function makeLab(patch: Partial<Record<string, unknown>> = {}) {
     clearInput: vi.fn(),
     resetInput: vi.fn(),
     saveRecord: vi.fn(),
-    updateRecord: vi.fn(),
     softDelete: vi.fn(),
     restoreRecord: vi.fn(),
     setExperimentParallelGroup: vi.fn(),
@@ -98,7 +100,6 @@ function makeLab(patch: Partial<Record<string, unknown>> = {}) {
     saveStandardCurve: vi.fn(),
     setDefaultStandardCurve: vi.fn(),
     deactivateStandardCurve: vi.fn(),
-    duplicateRecord: vi.fn(),
     importBackup: vi.fn(),
     createBackup: vi.fn(),
     ...patch,
@@ -130,6 +131,12 @@ describe("mobile app startup rendering", () => {
     expect(html).toContain("实验数据");
     expect(html).toContain("保存实验记录");
     expect(html).toContain("记录");
+    expect(html).toContain(">清空</button>");
+    expect(html.indexOf("检测数据")).toBeLessThan(html.indexOf(">清空</button>"));
+    expect(html).not.toContain("下一电位");
+    expect(html).not.toContain("1 h 30 min");
+    expect(html).not.toContain("quick-chips");
+    expect(html).toContain('class="text-button advanced-edit-action"');
     expect(html).not.toContain("最近");
     expect(html).not.toContain("icon-button");
     expect(html).toContain('<div class="section-heading data-heading"><h2>实验数据</h2></div><div class="form-list">');
@@ -223,12 +230,15 @@ describe("mobile app startup rendering", () => {
       nitriteByproductCalculation: nitriteCalculation,
     });
 
-    expect(html).toContain("NO₂⁻ FE");
-    expect(html).not.toContain("NH₃ FE</span>");
+    expect(html).toContain('<h3>NO₂⁻</h3>');
+    expect(html).not.toContain('class="analyte-section-heading"><h3>NH₃</h3>');
+    expect(html.match(/class="analyte-result-section"/g)).toHaveLength(1);
+    expect(html).toContain("法拉第效率");
+    expect(html).toContain("产率");
     expect(html).not.toContain("已检测产物 FE 合计");
   });
 
-  it("renders product-specific FE labels and total detected FE when both products are detected", () => {
+  it("renders product-specific FE labels when both products are detected", () => {
     const template = defaultTemplates[0];
     const nitriteCurve = defaultStandardCurves.find((item) => item.type === "nitrite")!;
     const input: ExperimentInput = {
@@ -265,9 +275,10 @@ describe("mobile app startup rendering", () => {
       nitriteByproductCalculation: nitriteCalculation,
     });
 
-    expect(html).toContain("NH₃ FE");
-    expect(html).toContain("NO₂⁻ FE");
-    expect(html).toContain("已检测产物 FE 合计");
+    expect(html).toContain('<h3>NH₃</h3>');
+    expect(html).toContain('<h3>NO₂⁻</h3>');
+    expect(html.match(/class="analyte-result-section"/g)).toHaveLength(2);
+    expect(html).not.toContain("product-result-card");
   });
 
   it("keeps fitted curve creation separate from manual slope/intercept entry", () => {
@@ -305,6 +316,86 @@ describe("mobile app startup rendering", () => {
     expect(html).toContain("斜率 k");
     expect(html).toContain("截距 b");
     expect(html).toContain("无原始标准点");
+  });
+});
+
+describe("frozen record-detail analyte rendering", () => {
+  function renderDetail(record: ExperimentRecord) {
+    const lab = makeLab({ records: [record], revisions: [] });
+    return renderToString(
+      <RecordDetailPage
+        record={record}
+        lab={lab as never}
+        onBack={vi.fn()}
+        onOpenSource={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onRestore={vi.fn()}
+        onRestoreRevision={vi.fn(async () => ({ ok: true, message: "" }))}
+        onExport={vi.fn()}
+        onToast={vi.fn()}
+      />,
+    );
+  }
+
+  it("uses one visible analyte result section for every supported template, including NO3 with NO2", () => {
+    const baseInput = { catalystName: "Bi-CeOx", potentialV: -1.2, durationSeconds: 3600, chargeC: 100, signalValue: 0.426, signalValues: [0.426] };
+    const primaryRecords = defaultTemplates.map((template) => makeRecord({ ...baseInput, reactionTemplateId: template.id }, template));
+    const nitrateTemplate = defaultTemplates.find((template) => template.id === "no3-to-nh3")!;
+    const nitriteCurve = defaultStandardCurves.find((curve) => curve.type === "nitrite")!;
+    const nitrateWithNitriteInput: ExperimentInput = {
+      ...baseInput,
+      reactionTemplateId: nitrateTemplate.id,
+      nitriteByproduct: { enabled: true, signalValue: 0.1, signalValues: [0.1], dilutionFactor: 1, standardCurveId: nitriteCurve.id },
+    };
+    const nitrateWithNitrite = {
+      ...makeRecord(nitrateWithNitriteInput, nitrateTemplate),
+      nitriteByproduct: calculateNitriteByproduct({
+        signalValues: [0.1],
+        signalStatistics: { count: 1, mean: 0.1, sd: null, rsdPercent: null },
+        chargeC: 100,
+        durationSeconds: 3600,
+        template: nitrateTemplate,
+        curve: nitriteCurve,
+        dilutionFactor: 1,
+        nh3FaradaicEfficiencyPercent: 1,
+      }),
+    };
+
+    [...primaryRecords, nitrateWithNitrite].forEach((record) => {
+      const html = renderDetail(record);
+      expect(html.match(/检测数据与计算结果/g)).toHaveLength(1);
+      expect(html.match(/class="record-analyte-section"/g)).toHaveLength(buildRecordDetailViewModel(record).analyteSections.length);
+      expect(html).toContain("analyte-section-heading");
+    });
+    expect(renderDetail(nitrateWithNitrite)).toContain("NO₂⁻");
+
+    const combined = buildRecordDetailViewModel(nitrateWithNitrite, [nitrateWithNitrite]);
+    expect(combined.analyteSections.map((section) => section.key)).toEqual(["nh3", "no2"]);
+    expect(combined.analyteSections[0].resultRows.map((row) => row.label)).toEqual(expect.arrayContaining(["NH₃ FE", "NH₃产率"]));
+    expect(combined.analyteSections[1].resultRows.map((row) => row.label)).toEqual(expect.arrayContaining(["NO₂⁻ FE", "NO₂⁻产率"]));
+    expect(combined.parameterSnapshotSections.flatMap((section) => section.rows.map((row) => row.label))).toEqual(expect.arrayContaining(["NH₃ 采用电子数", "NH₃ 标曲 k", "NH₃ 稀释倍数", "NO₂⁻ 采用电子数", "NO₂⁻ 标曲", "NO₂⁻ 稀释倍数"]));
+
+    primaryRecords.slice(1).forEach((record) => {
+      const model = buildRecordDetailViewModel(record);
+      expect(model.analyteSections[0].key).toBe(record.parameterSnapshot.template.product === "ammonia" ? "nh3" : "oxime");
+      expect(model.analyteSections[0].resultRows.some((row) => row.label.endsWith("产率"))).toBe(true);
+    });
+  });
+
+  it("renders the experiment ID and derived filename only in Record Detail", () => {
+    const template = defaultTemplates.find((item) => item.id === "no3-to-oxime")!;
+    const record = {
+      ...makeRecord({ reactionTemplateId: template.id, catalystName: "Bi/Ce 1:1", potentialV: -0.8, durationSeconds: 3600, chargeC: 100, signalValue: 0.05, signalValues: [0.05] }, template),
+      experimentId: "20260823-03",
+    };
+    const html = renderDetail(record);
+    expect(html).toContain("实验编号");
+    expect(html).toContain("20260823-03");
+    expect(html).toContain("推荐文件名");
+    expect(html).toContain("Bi-Ce_1-1_-0.8V_Oxime_20260823-03");
+    expect(html).toContain('aria-label="复制实验编号"');
+    expect(html).toContain('aria-label="复制推荐文件名"');
   });
 });
 

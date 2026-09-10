@@ -1,6 +1,6 @@
 import { linearRegression, validCurvePoints } from "@/src/calculations/standardCurve";
 import { curveSignalLabel } from "@/src/calculations/standardCurve";
-import { nextCurveVersion, normalizeStandardCurve } from "@/src/features/standardCurves/curves";
+import { nextCurveVersion, normalizeStandardCurve, oximeNmrPeakForCurve } from "@/src/features/standardCurves/curves";
 import type {
   ExperimentRecord,
   SignalType,
@@ -23,11 +23,9 @@ export function curveSourceLabel(sourceType: StandardCurveSourceType | undefined
   return sourceType === "fitted" ? "标准点拟合" : "手动参数";
 }
 
-export function curveStatusLabel(status: StandardCurveStatus | undefined, isDefault?: boolean): string {
-  if (isDefault) return "当前默认";
-  if (status === "archived") return "历史标曲";
-  if (status === "draft") return "草稿";
-  return "可用";
+export function curveStatusLabel(_status: StandardCurveStatus | undefined, isDefault?: boolean): string {
+  if (isDefault) return "当前";
+  return "以往";
 }
 
 export function curveSlopeUnit(type: StandardCurveType, concentrationUnit: string): string {
@@ -81,13 +79,16 @@ export function applyDefaultCurveSelection(params: {
         updatedAt: params.now,
       });
     }
-    if (curve.type === target.type && curve.isDefault && curve.status !== "archived") {
+    const sameDefaultGroup =
+      curve.type === target.type &&
+      (target.type !== "oxime" || oximeNmrPeakForCurve(curve) === oximeNmrPeakForCurve(target));
+    if (sameDefaultGroup && curve.isDefault && curve.status !== "archived") {
       return normalizeStandardCurve({
         ...curve,
-        status: "archived",
-        isActive: false,
+        status: "active",
+        isActive: true,
         isDefault: false,
-        archivedAt: params.now,
+        archivedAt: null,
         updatedAt: params.now,
       });
     }
@@ -103,13 +104,17 @@ export function curveReferencedCount(curve: StandardCurve, records: ExperimentRe
     const nitriteSnapshotId = record.parameterSnapshot.nitriteCurveSnapshot?.standardCurveId;
     const flatNitriteId = record.parameterSnapshot.nitriteCurveId;
     const savedNitriteId = record.nitriteByproduct?.standardCurveId;
+    const additionalSnapshotIds = record.parameterSnapshot.additionalAnalyteSnapshots?.map((item) => item.standardCurveId) ?? [];
+    const savedAdditionalIds = record.additionalAnalytes?.map((item) => item.standardCurveId) ?? [];
     return (
       record.parameterSnapshot.standardCurve.id === normalized.id ||
       mainSnapshotId === normalized.id ||
       flatMainId === normalized.id ||
       nitriteSnapshotId === normalized.id ||
       flatNitriteId === normalized.id ||
-      savedNitriteId === normalized.id
+      savedNitriteId === normalized.id ||
+      additionalSnapshotIds.includes(normalized.id) ||
+      savedAdditionalIds.includes(normalized.id)
     );
   }).length;
 }
@@ -304,7 +309,7 @@ export function canDeleteCurve(curve: StandardCurve, referencedCount: number): {
   if (referencedCount > 0) {
     return { ok: false, message: "该标曲已被实验记录引用，为保证计算结果可追溯，不能永久删除" };
   }
-  if (normalized.isDefault) return { ok: false, message: "默认标曲不能删除，请先设置其他默认标曲" };
+  if (normalized.isDefault) return { ok: false, message: "当前标曲不能删除，请先设置其他当前标曲" };
   return { ok: true, message: "永久删除后无法恢复。该标曲尚未被任何实验使用。" };
 }
 

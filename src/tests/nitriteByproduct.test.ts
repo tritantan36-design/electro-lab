@@ -53,6 +53,11 @@ describe("nitrite byproduct calculations", () => {
 
     expect(single.resultSummary?.replicateCount).toBe(1);
     expect(single.resultSummary?.faradaicEfficiencySD).toBeNull();
+    expect(single.replicateResults?.[0]?.yieldRate).toBeCloseTo(
+      single.replicateResults![0].amountMassMg! / template.electrodeAreaCm2,
+    );
+    expect(single.resultSummary?.yieldRateMean).toBeCloseTo(single.replicateResults![0].yieldRate);
+    expect(single.resultSummary?.yieldUnit).toContain("h⁻¹·cm⁻²");
     expect(single.resultSummary?.detectedProductsTotalFE).toBeCloseTo(
       calculateDetectedProductsTotalFE(40, single.resultSummary!.faradaicEfficiencyMean),
     );

@@ -1,7 +1,29 @@
 import { collectCommonAnomalies } from "@/src/calculations/anomalies";
 import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
 import { assertFiniteNumber, assertPositive, secondsToHours } from "@/src/calculations/units";
-import type { CalculationResult, ReactionTemplate, StandardCurve } from "@/src/types/domain";
+import type { CalculationResult, OximeNmrPeak, ReactionTemplate, StandardCurve } from "@/src/types/domain";
+
+export type { OximeNmrPeak } from "@/src/types/domain";
+
+export const DEFAULT_OXIME_NMR_PEAK: OximeNmrPeak = "1.35";
+
+export const OXIME_NMR_CALIBRATIONS: Record<
+  OximeNmrPeak,
+  { curveId: string; slope: number; intercept: number; rSquared: number }
+> = {
+  "1.35": {
+    curveId: "curve-oxime-nmr-135",
+    slope: 0.09107,
+    intercept: -0.00359,
+    rSquared: 0.9996,
+  },
+  "1.95": {
+    curveId: "curve-oxime-nmr-195",
+    slope: 0.02979,
+    intercept: -0.00315,
+    rSquared: 0.9993,
+  },
+};
 
 export interface OximeInput {
   nmrRatio: number;

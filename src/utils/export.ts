@@ -2,11 +2,8 @@ import { linearRegression } from "@/src/calculations/standardCurve";
 import { normalizeStandardCurve } from "@/src/features/standardCurves/curves";
 import type { ExperimentRecord, StandardCurve } from "@/src/types/domain";
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
-
-function quoteCsv(value: unknown): string {
-  const text = value === null || value === undefined ? "" : String(value);
-  return `"${text.replaceAll('"', '""')}"`;
-}
+import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
+import { quoteCsvCell } from "@/src/features/export/spreadsheetSafety";
 
 function escapeHtml(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
@@ -38,6 +35,7 @@ function recordRows(records: ExperimentRecord[], maxReplicateCount: number, maxN
     );
     return [
       record.id,
+      record.experimentId ?? "",
       record.parallelGroupId ?? "",
       record.parallelGroupLabel ?? "",
       record.parallelIndex ?? "",
@@ -48,6 +46,7 @@ function recordRows(records: ExperimentRecord[], maxReplicateCount: number, maxN
       template.voltageReference,
       record.durationSeconds,
       record.chargeC,
+      template.product === "oxime" ? recordElectrolyte(record) ?? "" : "",
       record.signalType,
       primaryDetected ? "yes" : "",
       record.signalValues[0] ?? "",
@@ -101,6 +100,7 @@ function recordRows(records: ExperimentRecord[], maxReplicateCount: number, maxN
 function recordHeaders(maxReplicateCount: number, maxNitriteReplicateCount: number) {
   return [
   "实验ID",
+  "实验编号",
   "parallelGroupId",
   "parallelGroupLabel",
   "parallelIndex",
@@ -111,6 +111,7 @@ function recordHeaders(maxReplicateCount: number, maxNitriteReplicateCount: numb
   "电压参比",
   "测试时间(s)",
   "总电荷量(C)",
+  "电解液",
       "信号类型",
   "ammoniaDetected",
   "信号数值",
@@ -164,18 +165,20 @@ function recordHeaders(maxReplicateCount: number, maxNitriteReplicateCount: numb
 export function recordsToCsv(records: ExperimentRecord[]): string {
   const maxReplicateCount = Math.max(3, ...records.map((record) => normalizeLegacyRecord(record).signalValues.length));
   const maxNitriteReplicateCount = Math.max(3, ...records.map((record) => record.nitriteByproduct?.signalValues.length ?? 0));
-  return [recordHeaders(maxReplicateCount, maxNitriteReplicateCount), ...recordRows(records, maxReplicateCount, maxNitriteReplicateCount)].map((row) => row.map(quoteCsv).join(",")).join("\n");
+  return [recordHeaders(maxReplicateCount, maxNitriteReplicateCount), ...recordRows(records, maxReplicateCount, maxNitriteReplicateCount)].map((row) => row.map(quoteCsvCell).join(",")).join("\n");
 }
 
 export function recordsToLongCsv(records: ExperimentRecord[]): string {
   const rows: unknown[][] = [[
     "recordId",
+    "experimentId",
     "parallelGroupId",
     "parallelGroupLabel",
     "parallelIndex",
     "date",
     "reactionType",
     "catalystName",
+    "electrolyte",
     "product",
     "metric",
     "replicateIndex",
@@ -186,12 +189,14 @@ export function recordsToLongCsv(records: ExperimentRecord[]): string {
   records.map(normalizeLegacyRecord).forEach((record) => {
     const base = [
       record.id,
+      record.experimentId ?? "",
       record.parallelGroupId ?? "",
       record.parallelGroupLabel ?? "",
       record.parallelIndex ?? "",
       record.createdAt,
       record.reactionTemplateName,
       record.catalystName,
+      record.parameterSnapshot.template.product === "oxime" ? recordElectrolyte(record) ?? "" : "",
     ];
     if (record.signalStatistics) {
       const primaryProduct = record.parameterSnapshot.template.product === "ammonia" ? "ammonia" : "oxime";
@@ -224,7 +229,7 @@ export function recordsToLongCsv(records: ExperimentRecord[]): string {
     }
   });
 
-  return rows.map((row) => row.map(quoteCsv).join(",")).join("\n");
+  return rows.map((row) => row.map(quoteCsvCell).join(",")).join("\n");
 }
 
 export function recordsToExcelHtml(records: ExperimentRecord[]): string {
@@ -326,7 +331,7 @@ export function standardCurvesToCsv(curves: StandardCurve[]): string {
     });
   });
 
-  return rows.map((row) => row.map(quoteCsv).join(",")).join("\n");
+  return rows.map((row) => row.map(quoteCsvCell).join(",")).join("\n");
 }
 
 export function downloadText(filename: string, text: string, type: string): void {

@@ -23,6 +23,7 @@ export type RecordSortKey =
 
 export interface RecordFilterState {
   query: string;
+  materialName: string;
   reactionTemplateId: string;
   timeFilter: RecordTimeFilter;
   customStart: string;
@@ -96,6 +97,7 @@ export function applyRecordFilters(
   return records
     .filter((record) => (state.showTrash ? Boolean(record.deletedAt) : !record.deletedAt))
     .filter((record) => state.reactionTemplateId === "all" || record.reactionTemplateId === state.reactionTemplateId)
+    .filter((record) => !state.materialName || record.catalystName === state.materialName)
     .filter((record) =>
       state.quickFilter === "all"
         ? true
@@ -152,6 +154,7 @@ export function hasActiveRecordFilters(state: RecordFilterState): boolean {
     state.timeFilter !== "all" ||
     state.sort !== "createdDesc" ||
     state.quickFilter !== "all" ||
+    state.materialName !== "" ||
     state.query.trim() !== ""
   );
 }

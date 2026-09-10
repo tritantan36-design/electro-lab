@@ -1,7 +1,8 @@
 import { Capacitor } from "@capacitor/core";
 
 const MIGRATION_KEY = "nativeAssetCacheMigrationVersion";
-const MIGRATION_VERSION = "1";
+// Bump when a native APK update must invalidate previously installed web assets.
+const MIGRATION_VERSION = "3";
 
 export async function runNativeWebCacheMigration(): Promise<boolean> {
   if (!Capacitor.isNativePlatform() || typeof window === "undefined") return true;

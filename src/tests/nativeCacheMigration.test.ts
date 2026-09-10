@@ -36,7 +36,7 @@ describe("native web cache migration", () => {
 
     const { runNativeWebCacheMigration } = await import("@/src/mobile/nativeCacheMigration");
     await expect(runNativeWebCacheMigration()).resolves.toBe(true);
-    expect(storage.getItem("nativeAssetCacheMigrationVersion")).toBe("1");
+    expect(storage.getItem("nativeAssetCacheMigrationVersion")).toBe("3");
     expect(getRegistrations).toHaveBeenCalledOnce();
     expect(unregister).toHaveBeenCalledOnce();
     expect(cacheKeys).toHaveBeenCalledOnce();

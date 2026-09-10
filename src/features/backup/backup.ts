@@ -5,15 +5,21 @@ import type {
   ReactionTemplate,
   StandardCurve,
 } from "@/src/types/domain";
+import type { OximeElectrolyteTemplate, ReactionElectrolyteTemplateMap } from "@/src/features/experiments/electrolytes";
 
 export const BACKUP_FORMAT = "electrocatalysis-app-backup";
 export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_APP = "electro-lab";
+export const BACKUP_VERSION = 1;
 export const DATABASE_NAME = "electrocatalysis_lab_db";
-export const DATABASE_VERSION = 4;
+export const DATABASE_VERSION = 6;
 
 export interface BackupSettings {
   theme?: "system" | "light" | "dark";
   curveR2WarningThreshold?: number;
+  reactionElectrolyteTemplates?: ReactionElectrolyteTemplateMap;
+  /** Legacy shared Oxime mother templates, retained for imports from 1.0.39 and earlier. */
+  oximeElectrolyteTemplates?: OximeElectrolyteTemplate[];
 }
 
 export interface BackupData {
@@ -26,6 +32,8 @@ export interface BackupData {
 }
 
 export interface BackupPayload {
+  app: typeof BACKUP_APP;
+  backupVersion: number;
   format: typeof BACKUP_FORMAT;
   schemaVersion: number;
   appVersion: string;
@@ -75,9 +83,17 @@ function hasIds(items: unknown, label: string): string[] {
 
 function normalizeLegacyBackup(value: unknown): BackupPayload | null {
   if (!isRecord(value)) return null;
-  if (value.format === BACKUP_FORMAT && isRecord(value.data)) return value as unknown as BackupPayload;
+  if (value.format === BACKUP_FORMAT && isRecord(value.data)) {
+    return {
+      ...(value as unknown as BackupPayload),
+      app: typeof value.app === "string" ? value.app as typeof BACKUP_APP : BACKUP_APP,
+      backupVersion: typeof value.backupVersion === "number" ? value.backupVersion : BACKUP_VERSION,
+    };
+  }
   if (value.dataVersion !== undefined && Array.isArray(value.records)) {
     return {
+      app: BACKUP_APP,
+      backupVersion: BACKUP_VERSION,
       format: BACKUP_FORMAT,
       schemaVersion: 1,
       appVersion: "legacy",
@@ -105,6 +121,8 @@ export function validateBackup(value: unknown): BackupValidation {
   const warnings: string[] = [];
   const payload = normalizeLegacyBackup(value);
   if (!payload) return { ok: false, errors: ["不是可识别的电催化实验备份文件"], warnings };
+  if (payload.app !== BACKUP_APP) errors.push(`app 必须为 ${BACKUP_APP}`);
+  if (payload.backupVersion !== BACKUP_VERSION) errors.push(`不支持 backupVersion ${payload.backupVersion ?? "未知"}`);
   if (payload.format !== BACKUP_FORMAT) errors.push(`format 必须为 ${BACKUP_FORMAT}`);
   if (payload.schemaVersion > BACKUP_SCHEMA_VERSION) errors.push(`备份 schemaVersion ${payload.schemaVersion} 高于当前支持版本 ${BACKUP_SCHEMA_VERSION}`);
   if (!Number.isInteger(payload.schemaVersion) || payload.schemaVersion < 1) errors.push("schemaVersion 无效");
@@ -125,6 +143,11 @@ export function validateBackup(value: unknown): BackupValidation {
     payload.data.experiments.forEach((record, index) => {
       if (!templateIds.has(record.reactionTemplateId)) errors.push(`data.experiments[${index}] 引用了不存在的反应模板 ${record.reactionTemplateId}`);
     });
+    const recordExperimentIds = payload.data.experiments
+      .map((record) => record.experimentId?.trim())
+      .filter((id): id is string => Boolean(id));
+    const duplicateExperimentIds = recordExperimentIds.filter((id, index) => recordExperimentIds.indexOf(id) !== index);
+    if (duplicateExperimentIds.length) errors.push(`data.experiments 存在重复实验编号：${Array.from(new Set(duplicateExperimentIds)).join(", ")}`);
     const experimentIds = new Set(payload.data.experiments.map((record) => record.id));
     payload.data.experimentRevisions.forEach((revision, index) => {
       if (!experimentIds.has(revision.experimentId)) errors.push(`data.experimentRevisions[${index}] 引用了不存在的实验 ${revision.experimentId}`);
@@ -150,6 +173,8 @@ export function createBackupPayload(params: {
 }): BackupPayload {
   const includeDrafts = params.includeDrafts === true;
   return {
+    app: BACKUP_APP,
+    backupVersion: BACKUP_VERSION,
     format: BACKUP_FORMAT,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     appVersion: params.appVersion,

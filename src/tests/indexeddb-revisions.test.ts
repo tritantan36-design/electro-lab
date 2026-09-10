@@ -3,8 +3,11 @@ import Dexie from "dexie";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { calculateExperiment } from "@/src/calculations";
 import { db } from "@/src/database/db";
+import { persistNewExperimentRecord } from "@/src/database/experimentRecords";
 import { createBackupPayload, validateBackup } from "@/src/features/backup/backup";
+import { replaceDatabaseFromBackup } from "@/src/features/backup/restore";
 import { buildCopiedExperimentInput, buildRevision, changedExperimentFields, revisionBelongsToExperiment } from "@/src/features/experiments/records";
+import { buildCalculationSnapshot, buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import type { ExperimentInput, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
 
@@ -95,6 +98,39 @@ describe("real Dexie revision transactions", () => {
     expect(await db.experimentRecords.count()).toBe(1);
     expect(await db.experimentRevisions.count()).toBe(1);
     expect((await db.experimentRevisions.get("rev-new-1"))?.experimentId).toBe(record.id);
+  });
+
+  it("enforces unique non-empty experiment IDs while allowing legacy records without one", async () => {
+    const first = { ...makeRecord("exp-identity-a"), experimentId: "20260823-01" };
+    const duplicate = { ...makeRecord("exp-identity-b"), experimentId: "20260823-01" };
+    await db.experimentRecords.add(first);
+    await expect(db.experimentRecords.add(duplicate)).rejects.toThrow();
+    await db.experimentRecords.delete(first.id);
+    expect(await db.experimentRecords.get(duplicate.id)).toBeUndefined();
+  });
+
+  it("serializes same-day Experiment ID generation with the initial revision write", async () => {
+    const createdAt = "2026-08-23T02:00:00.000Z";
+    const records = [
+      { ...makeRecord("exp-generated-a"), createdAt, updatedAt: createdAt },
+      { ...makeRecord("exp-generated-b"), createdAt, updatedAt: createdAt },
+    ];
+    const saved = await Promise.all(records.map((record, index) => persistNewExperimentRecord({
+      record,
+      revisionId: `rev-generated-${index + 1}`,
+      appVersion: "test",
+      buildId: "test",
+    })));
+
+    expect(saved.map((record) => record.experimentId).sort()).toEqual(["20260823-01", "20260823-02"]);
+    expect(await db.experimentRevisions.bulkGet(["rev-generated-1", "rev-generated-2"])).toEqual([
+      expect.objectContaining({ afterSnapshot: expect.objectContaining({ experimentId: saved[0].experimentId }) }),
+      expect.objectContaining({ afterSnapshot: expect.objectContaining({ experimentId: saved[1].experimentId }) }),
+    ]);
+    await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+      await db.experimentRecords.bulkDelete(records.map((record) => record.id));
+      await db.experimentRevisions.bulkDelete(["rev-generated-1", "rev-generated-2"]);
+    });
   });
 
   it("backfills revision 1 before the first edit of a legacy experiment", async () => {
@@ -223,5 +259,43 @@ describe("real Dexie revision transactions", () => {
     expect((await imported.table("experimentRecords").get("exp-copy")).sourceExperimentId).toBe("exp-legacy");
     imported.close();
     await Dexie.delete("electrocatalysis_revision_import_test");
+  });
+
+  it("atomically replaces local data and preserves Phase 4A snapshots", async () => {
+    const beforeInvalid = await db.experimentRecords.toArray();
+    await expect(replaceDatabaseFromBackup({ invalid: true })).rejects.toThrow();
+    expect(await db.experimentRecords.toArray()).toEqual(beforeInvalid);
+
+    const record = makeRecord("backup-B", 222);
+    const parameterSnapshot = buildParameterSnapshot({ template, standardCurve: curve, calculatedAt: record.createdAt });
+    record.parameterSnapshot = parameterSnapshot;
+    record.calculationSnapshot = buildCalculationSnapshot({
+      inputSnapshot: record.inputSnapshot,
+      parameterSnapshot,
+      resultSnapshot: record.resultSnapshot,
+      calculatedAt: record.createdAt,
+    });
+    const payload = createBackupPayload({
+      appVersion: "1.0.24",
+      versionCode: 25,
+      buildId: "phase4b-test",
+      records: [record],
+      curves: [curve],
+      revisions: [],
+      templates: [template],
+      settings: {},
+      createdAt: "2026-08-22T00:00:00.000Z",
+    });
+
+    await expect(replaceDatabaseFromBackup({ ...payload, backupVersion: 99 })).rejects.toThrow();
+    expect(await db.experimentRecords.toArray()).toEqual(beforeInvalid);
+
+    const report = await replaceDatabaseFromBackup(payload);
+    const restored = await db.experimentRecords.toArray();
+    expect(report.records).toBe(1);
+    expect(restored.map((item) => item.id)).toEqual(["backup-B"]);
+    expect(restored[0].chargeC).toBe(222);
+    expect(restored[0].calculationSnapshot).toEqual(record.calculationSnapshot);
+    expect(restored[0].resultSnapshot).toEqual(record.resultSnapshot);
   });
 });

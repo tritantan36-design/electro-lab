@@ -14,6 +14,10 @@ import {
   calculateOximeTheoreticalCharge,
   calculateOximeYieldRate,
 } from "@/src/calculations/oxime";
+import {
+  oximeCalibrationForPeak,
+  resolveSelectedOximeNmrPeak,
+} from "@/src/features/standardCurves/curves";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 
 const no3Nh3 = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
@@ -21,7 +25,9 @@ const no2Nh3 = defaultTemplates.find((item) => item.id === "no2-to-nh3")!;
 const no3Oxime = defaultTemplates.find((item) => item.id === "no3-to-oxime")!;
 const no2Oxime = defaultTemplates.find((item) => item.id === "no2-to-oxime")!;
 const nh3Curve = defaultStandardCurves.find((item) => item.id === "curve-nh3-default")!;
-const oximeCurve = defaultStandardCurves.find((item) => item.id === "curve-oxime-default")!;
+const oximeCurve = oximeCalibrationForPeak(defaultStandardCurves, "1.35");
+const oximeCurve195 = oximeCalibrationForPeak(defaultStandardCurves, "1.95");
+const legacyOximeCurve = { ...oximeCurve, slope: 0.0325, intercept: -0.0167 };
 
 describe("reaction templates", () => {
   it("uses the required electron numbers for four templates", () => {
@@ -106,6 +112,35 @@ describe("ammonia calculations", () => {
 });
 
 describe("oxime calculations", () => {
+  it("supports the two NMR peak calibrations and defaults to 1.35 ppm", () => {
+    expect(calculateOximeConcentration(0.08748, oximeCurve.slope, oximeCurve.intercept)).toBeCloseTo(1, 10);
+    expect(calculateOximeConcentration(0.02664, oximeCurve195.slope, oximeCurve195.intercept)).toBeCloseTo(1, 10);
+    expect(resolveSelectedOximeNmrPeak(defaultStandardCurves)).toBe("1.35");
+    expect(resolveSelectedOximeNmrPeak(defaultStandardCurves, oximeCurve195.id)).toBe("1.95");
+    expect(no3Oxime.standardCurveId).toBe(oximeCurve.id);
+  });
+
+  it("stores two independent calibration objects with the required metadata", () => {
+    expect(oximeCurve).toMatchObject({ oximeNmrPeak: "1.35", slope: 0.09107, intercept: -0.00359, rSquared: 0.9996 });
+    expect(oximeCurve195).toMatchObject({ oximeNmrPeak: "1.95", slope: 0.02979, intercept: -0.00315, rSquared: 0.9993 });
+    expect(oximeCurve).not.toBe(oximeCurve195);
+  });
+
+  it("uses different calibrations for the same integral", () => {
+    expect(calculateOximeConcentration(0.05, oximeCurve.slope, oximeCurve.intercept)).toBeCloseTo(0.5884484463, 9);
+    expect(calculateOximeConcentration(0.05, oximeCurve195.slope, oximeCurve195.intercept)).toBeCloseTo(1.78415576, 7);
+  });
+
+  it("uses an edited calibration only for its own peak", () => {
+    const edited135 = { ...oximeCurve, id: "curve-oxime-135-edited", slope: 0.092, isDefault: true };
+    const curves = [edited135, oximeCurve195];
+    const selected135 = oximeCalibrationForPeak(curves, "1.35");
+    const selected195 = oximeCalibrationForPeak(curves, "1.95");
+
+    expect(calculateOximeConcentration(0.08748, selected135.slope, selected135.intercept)).not.toBeCloseTo(1, 6);
+    expect(calculateOximeConcentration(0.02664, selected195.slope, selected195.intercept)).toBeCloseTo(1, 10);
+  });
+
   it("calculates concentration, charge, FE, mass and yield", () => {
     const concentration = calculateOximeConcentration(1, 0.0325, -0.0167);
     const qTheory = calculateOximeTheoreticalCharge(concentration, 30, 6);
@@ -116,7 +151,7 @@ describe("oxime calculations", () => {
       chargeC: 800,
       durationSeconds: 9618,
       template: no3Oxime,
-      standardCurve: oximeCurve,
+      standardCurve: legacyOximeCurve,
     });
 
     expect(concentration).toBeCloseTo(31.28307692, 8);
@@ -132,9 +167,26 @@ describe("oxime calculations", () => {
       chargeC: 800,
       durationSeconds: 9618,
       template: no2Oxime,
-      standardCurve: oximeCurve,
+      standardCurve: legacyOximeCurve,
     });
     expect(result.theoreticalChargeC).toBeCloseTo(362.2017212, 6);
+  });
+
+  it("keeps downstream FE and yield identical for the same concentration", () => {
+    const concentration = 1;
+    const integral135 = 0.09107 * concentration - 0.00359;
+    const integral195 = 0.02979 * concentration - 0.00315;
+    const curve135 = { ...oximeCurve, slope: 0.09107, intercept: -0.00359 };
+    const curve195 = oximeCurve195;
+    const common = { chargeC: 200, durationSeconds: 3600, template: no2Oxime };
+    const from135 = calculateOximeResult({ ...common, nmrRatio: integral135, standardCurve: curve135 });
+    const from195 = calculateOximeResult({ ...common, nmrRatio: integral195, standardCurve: curve195 });
+
+    expect(from135.concentration).toBeCloseTo(concentration, 10);
+    expect(from195.concentration).toBeCloseTo(concentration, 10);
+    expect(from195.theoreticalChargeC).toBeCloseTo(from135.theoreticalChargeC, 10);
+    expect(from195.faradaicEfficiencyPercent).toBeCloseTo(from135.faradaicEfficiencyPercent, 10);
+    expect(from195.yieldRate).toBeCloseTo(from135.yieldRate, 10);
   });
 
   it("throws on invalid slope, charge, time and area", () => {

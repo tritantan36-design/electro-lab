@@ -10,6 +10,7 @@ const curve = defaultStandardCurves.find((item) => item.id === template.standard
 
 const defaultFilters: RecordFilterState = {
   query: "",
+  materialName: "",
   reactionTemplateId: "all",
   timeFilter: "all",
   customStart: "",
@@ -75,6 +76,14 @@ describe("record filters", () => {
     );
 
     expect(filtered.map((record) => record.id)).toEqual(["a"]);
+  });
+
+  it("filters by an exact shared material selection", () => {
+    const records = [
+      makeRecord("a", { catalystName: "Bi-CeOx", createdAt: "2026-07-30T08:00:00.000Z" }),
+      makeRecord("b", { catalystName: "Bi-CeOx-2", createdAt: "2026-07-30T09:00:00.000Z" }),
+    ];
+    expect(applyRecordFilters(records, { ...defaultFilters, materialName: "Bi-CeOx" }).map((record) => record.id)).toEqual(["a"]);
   });
 
   it("sorts records with the selected custom sort option", () => {

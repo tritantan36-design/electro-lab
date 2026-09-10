@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import { formatDuration } from "@/src/calculations/units";
+import { calculateNitriteYieldRate } from "@/src/calculations/nitriteByproduct";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+describe("frozen UI calculation contracts", () => {
+  it("keeps electrolyte master templates scoped to Settings and Oxime calculation selection", () => {
+    const settingsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/SettingsPage.tsx"), "utf8");
+    const calculatePage = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
+    const recordsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordsPage.tsx"), "utf8");
+    const detailPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordDetailPage.tsx"), "utf8");
+    const electrolyteFeature = readFileSync(resolve(process.cwd(), "src/features/experiments/electrolytes.ts"), "utf8");
+
+    expect(settingsPage).toContain('title="电解液母版"');
+    expect(settingsPage).toContain("ELECTROLYTE_TEMPLATE_GROUPS");
+    expect(settingsPage).toContain("electrolyte-reaction-template-card");
+    expect(settingsPage).toContain("selectedOwner");
+    expect(electrolyteFeature).toContain("亚硝酸根 → 肟 电解液模板");
+    expect(electrolyteFeature).toContain("硝酸根 → 肟 电解液模板");
+    expect(electrolyteFeature).toContain("亚硝酸根 → 氨 电解液模板");
+    expect(electrolyteFeature).toContain("硝酸根 → 氨 电解液模板");
+    expect(electrolyteFeature).toContain("暂未启用；不会显示在计算页面");
+    expect(settingsPage).toContain("updateElectrolyteTemplates");
+    expect(settingsPage).toContain("restoreDefaultElectrolyteTemplates");
+    expect(settingsPage).toContain("electrolyte-template-card");
+    expect(settingsPage).toContain("electrolyte-template-title-row");
+    expect(settingsPage).toContain("electrolyte-template-card-copy");
+    expect(settingsPage).toContain('isDefault ? "默认母版" : "已自定义"');
+    expect(settingsPage).toContain('title="编辑电解液母版"');
+    expect(settingsPage).toContain('aria-label={`编辑 ${item.name}`}');
+    expect(settingsPage).toContain("electrolyte-restore-button");
+    expect(settingsPage).toContain("icon-button small electrolyte-template-edit-button");
+    expect(settingsPage).not.toContain('<h2 className="card-title">母版 {index + 1}</h2>');
+    expect(settingsPage).not.toContain("electrolyte-template-card-actions");
+    expect(settingsPage).not.toContain("删除母版");
+    expect(calculatePage).toContain("<ElectrolyteSelectSheet");
+    expect(calculatePage).toContain("templates.map");
+    expect(calculatePage).toContain("常用母版");
+    expect(calculatePage).toContain("修改当前电解液");
+    expect(calculatePage).toContain("自定义输入");
+    expect(calculatePage).toContain('aria-label="本次实验电解液"');
+    expect(calculatePage).not.toContain("electrolyte-text-row");
+    expect(calculatePage).not.toContain('aria-label="电解液文本"');
+    expect(recordsPage).not.toContain("electrolyteTemplates");
+    expect(detailPage).not.toContain("electrolyteTemplates");
+    expect(calculatePage).toContain("electrolyteTemplatesForReaction");
+  });
+
+  it("uses background-only selection for electrolyte options without changing other selectors", () => {
+    const calculatePage = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
+    const insightsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/InsightsPage.tsx"), "utf8");
+    const styles = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+
+    expect(calculatePage).toContain("electrolyte-option-row");
+    expect(insightsPage).toContain("electrolyte-option-row");
+    expect(calculatePage).not.toContain('className="select-check">{selected ? <Check size={17} /> : null}');
+    expect(insightsPage).toContain("hideSelectionIndicator");
+    expect(insightsPage).toContain("const renderCheck = !hideSelectionIndicator;");
+    expect(calculatePage).toContain('className="select-row-copy"');
+    expect(insightsPage).toContain('className="select-row-copy"');
+    expect(styles).toMatch(/\.electrolyte-option-row\s*\{[\s\S]*?display:\s*flex;[\s\S]*?gap:\s*0;/);
+    expect(styles).toContain(".select-row.active");
+    expect(styles).toContain(".select-row-copy");
+    expect(styles).toContain("min-width: 0");
+    expect(styles).toContain("overflow-wrap: anywhere");
+  });
+
+  it("presents standard curves as calibration profiles with one creation entry", () => {
+    const page = readFileSync(resolve(process.cwd(), "src/ui/pages/SettingsPage.tsx"), "utf8");
+    const lifecycle = readFileSync(resolve(process.cwd(), "src/features/standardCurves/lifecycle.ts"), "utf8");
+
+    expect(page).toContain("坐标与计算规则");
+    expect(page).toContain("新建标准曲线");
+    expect(page).toMatch(/<section className="curve-type-list">[\s\S]*?<\/section>\s*<button className="primary-button curve-create-primary curve-manager-create-primary"/);
+    expect(page).toContain('title="选择标准曲线类型"');
+    expect(page).toContain('title="选择 NMR 峰位"');
+    expect(page).toContain('title="创建方式"');
+    expect(page).toContain("标准点拟合");
+    expect(page).toContain("手动输入");
+    expect(page).toContain("当前标曲");
+    expect(page).toContain("以往标曲");
+    expect(page).toContain("更换当前标曲");
+    expect(page).toContain("保存后自动成为当前标曲");
+    expect(page).toContain("原当前标曲转为以往标曲；历史实验不变");
+    expect(page).toContain("标曲详情");
+    expect(page).toContain("curve-detail-disclosure");
+    expect(page).toContain("curve-detail-children");
+    expect(page).toContain("curve-source-disclosure");
+    expect(page).toContain("数据来源");
+    expect(page).toContain("标准点数据");
+    expect(page).toContain("基础信息");
+    expect(page).toContain("该标曲未记录原始标准点");
+    expect(page).not.toContain('className="curve-fit-section"');
+    expect(page.indexOf('title="选择标准曲线类型"')).toBeLessThan(page.indexOf('title="选择 NMR 峰位"'));
+    expect(page.indexOf('title="选择 NMR 峰位"')).toBeLessThan(page.indexOf('title="创建方式"'));
+    expect(page).toContain('initialOximeNmrPeak={editor.oximeNmrPeak}');
+    expect(page).toContain('useState(mode !== "edit" || Boolean(normalizedSource?.isDefault))');
+    expect(lifecycle).toMatch(/sameDefaultGroup[\s\S]*?status: "active",[\s\S]*?isActive: true,[\s\S]*?isDefault: false/);
+    expect(page).not.toContain('<h2 className="card-title">可用标曲</h2>');
+    expect(page).not.toContain('<h2 className="card-title">历史标曲</h2>');
+    expect(page).not.toContain('className="curve-create-card"');
+  });
+
+  it("keeps the shared duration formatter available outside the Calculate input display", () => {
+    expect(formatDuration(5400)).toBe("1 h 30 min");
+    expect(formatDuration(45)).toBe("45 s");
+  });
+
+  it("keeps nitrite yield tied to duration and electrode area", () => {
+    expect(calculateNitriteYieldRate(2, 7200, 2)).toBeCloseTo(0.5, 12);
+  });
+
+  it("keeps page header spacing on shared tokens without changing the frozen safe area", () => {
+    const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+
+    expect(css).toContain("--app-top-safe-space: 32px;");
+    expect(css).toContain("--page-header-top-offset: 10px;");
+    expect(css).toContain("--page-header-content-gap: 22px;");
+    expect(css).toMatch(/\.page-header\s*\{[\s\S]*?margin-top:\s*var\(--page-header-top-offset\);[\s\S]*?margin-bottom:\s*calc\(var\(--page-header-content-gap\) - var\(--page-stack-gap\)\);/);
+    expect(css).not.toMatch(/\.page-header\s*\{[\s\S]*?(?:margin-top:\s*-|translateY\()/);
+  });
+
+  it("uses the shared page header contract on every primary page", () => {
+    const pages = ["CalculatePage.tsx", "RecordsPage.tsx", "InsightsPage.tsx", "SettingsPage.tsx", "RecordDetailPage.tsx"];
+
+    for (const page of pages) {
+      const source = readFileSync(resolve(process.cwd(), "src/ui/pages", page), "utf8");
+      expect(source, page).toContain("page-header");
+    }
+  });
+
+  it("keeps Phase 5A identity helpers out of the frozen collapsed Records card", () => {
+    const recordsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordsPage.tsx"), "utf8");
+    const detailPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordDetailPage.tsx"), "utf8");
+    expect(recordsPage).not.toContain("推荐文件名");
+    expect(recordsPage).not.toContain("复制实验编号");
+    expect(detailPage).toContain("推荐文件名");
+    expect(detailPage).toContain("复制实验编号");
+  });
+
+  it("offers both Phase 5D continuation modes without the legacy next-potential action", () => {
+    const calculatePage = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
+    const hook = readFileSync(resolve(process.cwd(), "src/hooks/useElectroLab.ts"), "utf8");
+    expect(calculatePage).toContain("恒时间测试");
+    expect(calculatePage).toContain("恒库伦测试");
+    expect(calculatePage).toContain("继续实验");
+    expect(calculatePage).not.toContain("下一个电位");
+    expect(calculatePage).toContain('lab.prepareContinuation(record, testMode)');
+    expect(hook).toContain('testMode: input.testMode ?? "constant_time"');
+  });
+
+  it("scopes Phase 5C template colors to collapsed reaction and result values", () => {
+    const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+    const recordsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordsPage.tsx"), "utf8");
+    const detailPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordDetailPage.tsx"), "utf8");
+
+    expect(recordsPage).toContain('"--record-template-color": item.reactionAccentColor');
+    expect(css).toMatch(/\.record-reaction\s*\{[\s\S]*?color:\s*var\(--record-template-color\);/);
+    expect(css).toMatch(/\.record-result-metric strong\s*\{[\s\S]*?color:\s*color-mix\(in srgb, var\(--record-template-color\) 80%, var\(--text\)\);/);
+    expect(detailPage).not.toContain("record-template-color");
+  });
+
+  it("keeps oxime dual-peak quantitation compact and changes only the selected curve", () => {
+    const page = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
+    const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+
+    expect(page).toContain('aria-label="环己酮肟 NMR 定量峰"');
+    expect(page).toContain('{peak} ppm');
+    expect(page).toContain('lab.updateInput({ standardCurveId: oximeCalibrationForPeak(lab.curves, peak).id })');
+    expect(page).toContain('"相对积分 / 单个范围积分"');
+    expect(css).toMatch(/\.oxime-peak-row\s*\{[\s\S]*?grid-template-columns:\s*minmax\([^;]+\)\s+minmax\(0,\s*1\.1fr\);/);
+    expect(css).toMatch(/@media \(max-width:\s*380px\)[\s\S]*?\.oxime-peak-selector button\s*\{[\s\S]*?font-size:\s*12px;/);
+  });
+});

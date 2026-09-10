@@ -8,7 +8,12 @@ import {
 } from "@/src/calculations/standardCurve";
 import { anomalyDetail } from "@/src/calculations/anomalies";
 import { calculateExperiment } from "@/src/calculations";
-import { defaultCurveForType, normalizeStandardCurve } from "@/src/features/standardCurves/curves";
+import {
+  buildStandardCurveSnapshot,
+  defaultCurveForType,
+  normalizeStandardCurve,
+  oximeCalibrationForPeak,
+} from "@/src/features/standardCurves/curves";
 import {
   buildFittedStandardCurve,
   buildManualStandardCurve,
@@ -398,15 +403,16 @@ describe("standard curve linear regression", () => {
     expect(defaultCurveForType([currentDefault, reactivated], "ammonia").id).toBe("nh3-default");
   });
 
-  it("setting an available curve as default archives the previous default in one normalized state", () => {
+  it("setting an earlier curve as current moves the previous current curve to earlier state", () => {
     const currentDefault = normalizeStandardCurve({ ...defaultStandardCurves[0], id: "nh3-current", isDefault: true });
     const available = normalizeStandardCurve({
       ...defaultStandardCurves[0],
       id: "nh3-available",
       name: "NH3 available",
       isDefault: false,
-      isActive: true,
-      status: "active",
+      isActive: false,
+      status: "archived",
+      archivedAt: "2026-07-01T00:00:00.000Z",
     });
     const next = applyDefaultCurveSelection({
       curves: [currentDefault, available],
@@ -422,12 +428,52 @@ describe("standard curve linear regression", () => {
       isDefault: true,
     });
     expect(next.find((curve) => curve.id === "nh3-current")).toMatchObject({
-      status: "archived",
-      isActive: false,
+      status: "active",
+      isActive: true,
       isDefault: false,
     });
-    expect(grouped.current.map((curve) => curve.id)).toEqual(["nh3-available"]);
-    expect(grouped.history.map((curve) => curve.id)).toEqual(["nh3-current"]);
+    expect(grouped.current.map((curve) => curve.id)).toEqual(["nh3-current", "nh3-available"]);
+    expect(grouped.history).toHaveLength(0);
+  });
+
+  it("sets defaults independently for the two oxime NMR peaks", () => {
+    const current135 = oximeCalibrationForPeak(defaultStandardCurves, "1.35");
+    const current195 = oximeCalibrationForPeak(defaultStandardCurves, "1.95");
+    const replacement135 = normalizeStandardCurve({
+      ...current135,
+      id: "oxime-135-replacement",
+      slope: 0.092,
+      isDefault: false,
+    });
+    const next = applyDefaultCurveSelection({
+      curves: [current135, current195, replacement135],
+      targetId: replacement135.id,
+      now: "2026-08-22T00:00:00.000Z",
+    });
+
+    expect(next.find((curve) => curve.id === current135.id)).toMatchObject({ isDefault: false, status: "active", isActive: true });
+    expect(next.find((curve) => curve.id === replacement135.id)).toMatchObject({ isDefault: true, status: "active" });
+    expect(next.find((curve) => curve.id === current195.id)).toMatchObject({ isDefault: true, status: "active" });
+  });
+
+  it("keeps an oxime historical snapshot unchanged after its current calibration is edited", () => {
+    const original = oximeCalibrationForPeak(defaultStandardCurves, "1.35");
+    const historicalSnapshot = buildStandardCurveSnapshot(original);
+    const edited = prepareEditedCurve({
+      source: original,
+      patch: { slope: 0.092 },
+      curves: defaultStandardCurves,
+      referencedCount: 1,
+      now: "2026-08-22T00:00:00.000Z",
+    });
+
+    expect(edited.createdNewVersion).toBe(true);
+    expect(edited.curve.slope).toBe(0.092);
+    expect(historicalSnapshot).toMatchObject({
+      oximeNmrPeak: "1.35",
+      standardCurveSlope: 0.09107,
+      standardCurveIntercept: -0.00359,
+    });
   });
 
   it("normalizes conflicting legacy curve status safely", () => {

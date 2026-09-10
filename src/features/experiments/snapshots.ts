@@ -2,12 +2,75 @@ import { FARADAY_CONSTANT } from "@/src/calculations/units";
 import { APP_VERSION, FORMULA_VERSION } from "@/src/config/appMeta";
 import { buildStandardCurveSnapshot, normalizeStandardCurve } from "@/src/features/standardCurves/curves";
 import type {
+  AdditionalAnalyteParameterSnapshot,
+  AdditionalAnalyteResult,
+  CalculationResult,
+  CalculationSnapshot,
+  ExperimentInput,
+  ExperimentRecord,
   NitriteByproductParameterSnapshot,
+  NitriteByproductResult,
   ParameterSnapshot,
   ReactionTemplate,
+  ResultSummary,
+  SourceSnapshot,
   StandardCurve,
   StandardCurveSnapshot,
 } from "@/src/types/domain";
+
+export const CALCULATION_SNAPSHOT_SCHEMA_VERSION = 1;
+
+function cloneSnapshotValue<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export function buildSourceSnapshot(source: ExperimentRecord, capturedAt: string): SourceSnapshot {
+  return {
+    sourceId: source.id,
+    title: `${source.catalystName} · ${source.reactionTemplateName}`,
+    type: "experiment-record",
+    citation: `Experiment ${source.id}`,
+    createdAt: source.createdAt,
+    capturedAt,
+  };
+}
+
+export function buildCalculationSnapshot(params: {
+  inputSnapshot: ExperimentInput;
+  parameterSnapshot: ParameterSnapshot;
+  resultSnapshot?: CalculationResult | null;
+  resultSummary?: ResultSummary;
+  nitriteByproduct?: NitriteByproductResult;
+  additionalAnalytes?: AdditionalAnalyteResult[];
+  sourceSnapshot?: SourceSnapshot;
+  calculatedAt: string;
+}): CalculationSnapshot {
+  const parameterSnapshot = cloneSnapshotValue(params.parameterSnapshot);
+  const template = parameterSnapshot.template;
+  return {
+    schemaVersion: CALCULATION_SNAPSHOT_SCHEMA_VERSION,
+    calculatedAt: params.calculatedAt,
+    reaction: {
+      templateId: template.id,
+      name: template.name,
+      shortName: template.shortName,
+      product: template.product,
+    },
+    formula: {
+      id: "electrocatalysis-core",
+      version: parameterSnapshot.formulaVersion ?? FORMULA_VERSION,
+    },
+    inputs: cloneSnapshotValue(params.inputSnapshot),
+    outputs: {
+      primaryResult: params.resultSnapshot === undefined ? undefined : cloneSnapshotValue(params.resultSnapshot),
+      primarySummary: params.resultSummary ? cloneSnapshotValue(params.resultSummary) : undefined,
+      nitriteByproduct: params.nitriteByproduct ? cloneSnapshotValue(params.nitriteByproduct) : undefined,
+      additionalAnalytes: params.additionalAnalytes ? cloneSnapshotValue(params.additionalAnalytes) : undefined,
+    },
+    parameters: parameterSnapshot,
+    sourceSnapshot: params.sourceSnapshot ? cloneSnapshotValue(params.sourceSnapshot) : undefined,
+  };
+}
 
 export function buildParameterSnapshot(params: {
   template: ReactionTemplate;
@@ -15,6 +78,7 @@ export function buildParameterSnapshot(params: {
   calculatedAt: string;
   nitriteCurve?: StandardCurve | null;
   nitriteByproductSnapshot?: NitriteByproductParameterSnapshot;
+  additionalAnalyteSnapshots?: AdditionalAnalyteParameterSnapshot[];
 }): ParameterSnapshot {
   const curve = normalizeStandardCurve(params.standardCurve);
   const curveSnapshot = buildStandardCurveSnapshot(curve);
@@ -27,6 +91,7 @@ export function buildParameterSnapshot(params: {
     standardCurveSnapshot: curveSnapshot,
     nitriteCurveSnapshot,
     nitriteByproductSnapshot: params.nitriteByproductSnapshot,
+    additionalAnalyteSnapshots: params.additionalAnalyteSnapshots,
     reactionTemplateId: params.template.id,
     reactionTemplateName: params.template.name,
     reactionTemplateShortName: params.template.shortName,
@@ -76,6 +141,7 @@ export function completeParameterSnapshot(snapshot: ParameterSnapshot, calculate
     calculatedAt: snapshot.calculatedAt ?? calculatedAt,
     nitriteCurve,
     nitriteByproductSnapshot: snapshot.nitriteByproductSnapshot,
+    additionalAnalyteSnapshots: snapshot.additionalAnalyteSnapshots,
   });
 }
 
@@ -98,6 +164,7 @@ function curveFromSnapshot(snapshot: StandardCurveSnapshot): StandardCurve {
   return {
     id: snapshot.standardCurveId,
     type: snapshot.standardCurveType,
+    oximeNmrPeak: snapshot.oximeNmrPeak,
     name: snapshot.standardCurveName,
     analyte: snapshot.standardCurveName,
     signalType: snapshot.standardCurveType === "oxime" ? "nmrRatio" : "absorbance",

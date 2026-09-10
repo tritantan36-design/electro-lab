@@ -3,9 +3,11 @@ export type ProductType = "ammonia" | "oxime";
 export type ThemeMode = "system" | "light" | "dark";
 export type RecordStatus = "normal" | "needsReview";
 export type StandardCurveType = "ammonia" | "nitrite" | "oxime";
+export type OximeNmrPeak = "1.35" | "1.95";
 export type CurveQualityStatus = "good" | "warning" | "insufficient" | "invalid";
 export type StandardCurveSourceType = "manual" | "fitted";
 export type StandardCurveStatus = "draft" | "active" | "archived";
+export type AdditionalAnalyteType = "ammonia";
 
 export type AnomalyFlag =
   | "FE_OVER_100"
@@ -33,6 +35,7 @@ export interface StandardCurve {
   name: string;
   analyte: string;
   signalType: SignalType;
+  oximeNmrPeak?: OximeNmrPeak;
   signalUnit?: string;
   slope: number;
   intercept: number;
@@ -108,8 +111,11 @@ export interface ReactionTemplate {
 
 export interface ExperimentInput {
   reactionTemplateId: string;
+  /** Optional for legacy compatibility; all newly saved records receive an explicit mode. */
+  testMode?: ExperimentTestMode;
   standardCurveId?: string;
   nitriteByproduct?: NitriteByproductInput;
+  additionalAnalytes?: AdditionalAnalyteInput[];
   catalystName: string;
   potentialV: number | null;
   durationSeconds: number | null;
@@ -118,7 +124,15 @@ export interface ExperimentInput {
   signalValue?: number | null;
   sourceExperimentId?: string;
   parameterOverrides?: ExperimentParameterOverrides;
+  experimentalConditions?: ExperimentalConditions;
 }
+
+export interface ExperimentalConditions {
+  /** Free-text experimental metadata. It is not parsed or used by calculations. */
+  electrolyte?: string;
+}
+
+export type ExperimentTestMode = "constant_time" | "constant_charge";
 
 export interface ExperimentParameterOverrides {
   dilutionFactor?: number;
@@ -126,6 +140,7 @@ export interface ExperimentParameterOverrides {
   electrodeAreaCm2?: number;
   voltageReference?: string;
   nitriteByproductDilutionFactor?: number;
+  replicateRsdWarningPercent?: number;
 }
 
 export interface ParameterSnapshot {
@@ -134,6 +149,7 @@ export interface ParameterSnapshot {
   standardCurveSnapshot?: StandardCurveSnapshot;
   nitriteCurveSnapshot?: StandardCurveSnapshot;
   nitriteByproductSnapshot?: NitriteByproductParameterSnapshot;
+  additionalAnalyteSnapshots?: AdditionalAnalyteParameterSnapshot[];
   reactionTemplateId?: string;
   reactionTemplateName?: string;
   reactionTemplateShortName?: string;
@@ -178,6 +194,7 @@ export interface StandardCurveSnapshot {
   standardCurveId: string;
   standardCurveName: string;
   standardCurveType: StandardCurveType;
+  oximeNmrPeak?: OximeNmrPeak;
   standardCurveVersion: number;
   standardCurveSlope: number;
   standardCurveIntercept: number;
@@ -226,6 +243,8 @@ export interface NitriteByproductReplicateResult {
   amountMassUnit: string | null;
   theoreticalChargeC: number;
   faradaicEfficiencyPercent: number;
+  yieldRate: number;
+  yieldUnit: string;
 }
 
 export interface NitriteByproductSummary {
@@ -239,6 +258,9 @@ export interface NitriteByproductSummary {
   theoreticalChargeCMean: number;
   faradaicEfficiencyMean: number;
   faradaicEfficiencySD: number | null;
+  yieldRateMean: number;
+  yieldRateSD: number | null;
+  yieldUnit: string;
   detectedProductsTotalFE: number | null;
   concentrationUnit: string;
 }
@@ -275,6 +297,43 @@ export interface NitriteByproductParameterSnapshot {
   formulaVersion: string;
 }
 
+export interface AdditionalAnalyteInput {
+  analyte: AdditionalAnalyteType;
+  enabled: boolean;
+  signalValues?: Array<number | null>;
+  signalValue?: number | null;
+  dilutionFactor?: number | null;
+  standardCurveId?: string;
+}
+
+export interface AdditionalAnalyteResult {
+  analyte: AdditionalAnalyteType;
+  enabled: boolean;
+  signalValues: number[];
+  signalStatistics: SignalStatistics;
+  dilutionFactor: number;
+  electronNumber: number;
+  standardCurveId?: string;
+  standardCurveSnapshot?: StandardCurveSnapshot;
+  replicateResults?: ReplicateResult[];
+  resultSummary?: ResultSummary;
+  result?: CalculationResult;
+  anomalies: AnomalyFlag[];
+  errorMessage?: string;
+}
+
+export interface AdditionalAnalyteParameterSnapshot {
+  analyte: AdditionalAnalyteType;
+  enabled: boolean;
+  electronNumber: number;
+  dilutionFactor: number;
+  standardCurveId?: string;
+  standardCurveName?: string;
+  standardCurveSnapshot?: StandardCurveSnapshot;
+  faradayConstant: number;
+  formulaVersion: string;
+}
+
 export interface SignalStatistics {
   count: number;
   mean: number | null;
@@ -306,8 +365,46 @@ export interface ResultSummary {
   amountUnit: string;
 }
 
+export interface SourceSnapshot {
+  sourceId?: string;
+  title?: string;
+  type?: "experiment-record";
+  citation?: string;
+  createdAt?: string;
+  capturedAt: string;
+}
+
+export interface CalculationSnapshot {
+  schemaVersion: number;
+  calculatedAt: string;
+  reaction: {
+    templateId: string;
+    name: string;
+    shortName: string;
+    product: ProductType;
+  };
+  formula: {
+    id: "electrocatalysis-core";
+    version: string;
+  };
+  inputs: ExperimentInput;
+  outputs: {
+    primaryResult?: CalculationResult | null;
+    primarySummary?: ResultSummary;
+    nitriteByproduct?: NitriteByproductResult;
+    additionalAnalytes?: AdditionalAnalyteResult[];
+  };
+  parameters: ParameterSnapshot;
+  sourceSnapshot?: SourceSnapshot;
+}
+
 export interface ExperimentRecord {
   id: string;
+  /** Stable, human-readable identifier assigned once when a new record is persisted. */
+  experimentId?: string;
+  experimentalConditions?: ExperimentalConditions;
+  /** Missing on legacy records; never backfilled during migration. */
+  testMode?: ExperimentTestMode;
   reactionTemplateId: string;
   reactionTemplateName: string;
   catalystName: string;
@@ -320,6 +417,7 @@ export interface ExperimentRecord {
   replicateResults?: ReplicateResult[];
   resultSummary?: ResultSummary;
   nitriteByproduct?: NitriteByproductResult;
+  additionalAnalytes?: AdditionalAnalyteResult[];
   parallelGroupId?: string | null;
   parallelGroupLabel?: string | null;
   parallelIndex?: number | null;
@@ -333,15 +431,23 @@ export interface ExperimentRecord {
   inputSnapshot: ExperimentInput;
   parameterSnapshot: ParameterSnapshot;
   resultSnapshot?: CalculationResult | null;
+  /** Complete immutable calculation contract for records created by snapshot-aware app versions. */
+  calculationSnapshot?: CalculationSnapshot;
   revisionCount: number;
   sourceExperimentId?: string;
+  /** Source record when this record was created by modifying an existing experiment. */
+  derivedFromRecordId?: string;
+  /** Historical identity of the source record, retained even if the live source changes or is deleted. */
+  sourceSnapshot?: SourceSnapshot;
 }
 
 export interface ExperimentDraft {
   id: string;
   reactionTemplateId: string;
+  testMode?: ExperimentTestMode;
   standardCurveId?: string;
   nitriteByproduct?: NitriteByproductInput;
+  additionalAnalytes?: AdditionalAnalyteInput[];
   catalystName: string;
   potentialV: number | null;
   durationSeconds: number | null;
@@ -351,6 +457,7 @@ export interface ExperimentDraft {
   updatedAt: string;
   sourceExperimentId?: string;
   parameterOverrides?: ExperimentParameterOverrides;
+  experimentalConditions?: ExperimentalConditions;
 }
 
 export interface ExperimentRevision {
