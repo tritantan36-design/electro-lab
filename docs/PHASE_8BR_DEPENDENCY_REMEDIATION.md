@@ -35,3 +35,7 @@ Raw local evidence: ignored `.release-work/PHASE8BR_AUDIT_BEFORE.json`, `PHASE8B
 Dependency-change verification: npm ls, 59 files / 617 tests, lint, typecheck, Web RSC/SSR/client build, mobile build, actual Worker image handler with PNG/JPEG/WebP/AVIF and invalid-width checks, and diff-check all exit 0. After R2, full Debug governance also passes test/lint/typecheck/Web/mobile/Android Debug/diff gates, records audit exit 1 honestly, and production audit exit 0. Debug governance success does NOT meet Stable readiness.
 
 Commit R2: `a82dd70e9c229937eeb18a66e5292eea23aa511d`.
+
+## Authorized follow-up (2026-10-02)
+
+The owner subsequently authorized targeted toolchain migration. The old dependency blocker was remediated using separately locked development tooling, with runtime ORM and actual data structures unchanged. Both lockfiles are fully audited; all four audit modes are now zero. The earlier findings above remain the original historical snapshot. See [follow-up implementation, compatibility limitations and remaining signing/lineage blockers](PHASE_8BR_TOOLCHAIN_MIGRATION_AND_APK_LINEAGE_FOLLOWUP.md).

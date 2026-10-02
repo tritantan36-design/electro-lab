@@ -15,3 +15,5 @@ Proposal, conditional on owner confirmation that no previous Stable exists:
 If an actual historical Stable exists instead, the owner must provide its authoritative manifest and artifact for validation; do not approve this proposal.
 
 Owner approval: NOT RECEIVED. Generic authorization to execute Phase 8B-R is not approval of this decision. Release/firstStable tooling changes (R3) remain deferred, and existing Stable preflight still requires a verified previous manifest. No bump, signing, archive, tag or publication is authorized by this draft.
+
+Follow-up inspection on 2026-10-02: all 58 APKs in the project and two additional APK copies in the scoped prior verification roots are Debug. All five APKs in outputs/releases additionally verify with an Android Debug certificate. No authoritative previous Stable was found. The owner's request to search those paths is not first Stable approval; this document remains DRAFT / PENDING OWNER APPROVAL. Details: [APK and toolchain follow-up](PHASE_8BR_TOOLCHAIN_MIGRATION_AND_APK_LINEAGE_FOLLOWUP.md).

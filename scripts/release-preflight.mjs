@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { RELEASE_AUDIT_COMMANDS, checkDrizzleToolchain } from './check-drizzle-toolchain.mjs';
 import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, QUALITY_GATES, inspectApk, findAapt } from './release-metadata.mjs';
 
 export function runPreflight(args = [], root = process.cwd()) {
@@ -12,6 +13,7 @@ export function runPreflight(args = [], root = process.cwd()) {
   const versions = readVersions(root), git = readGit(root);
   const initialDigest = git.gitAvailable ? sourceDigest(root) : null;
   errors.push(...checkVersions(versions, readFileSync(join(root, 'android/app/build.gradle'), 'utf8'), readJson('package.json'), readJson('package-lock.json')));
+  errors.push(...checkDrizzleToolchain(root).errors);
   const manifestPath = option('--manifest'), previousPath = option('--previous');
   if (stable) {
     errors.push(...checkStable({ versions, git, previous: previousPath ? readJson(previousPath) : undefined }));
@@ -52,7 +54,7 @@ export function runPreflight(args = [], root = process.cwd()) {
     for (const gate of QUALITY_GATES) run(gate, `npm run ${gate}`);
     run('diff-check', 'git -c core.safecrlf=false diff --check');
     // Debug audit is evidence, not a false assertion that all vulnerabilities are gone.
-    for (const command of ['npm audit', 'npm audit --omit=dev']) {
+    for (const command of RELEASE_AUDIT_COMMANDS) {
       const r = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit' });
       gates.push({ gate: command, exitCode: r.status ?? 1 });
       if (stable && r.status !== 0) errors.push(`${command}: Stable risk review required`);

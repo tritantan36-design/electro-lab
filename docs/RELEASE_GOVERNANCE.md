@@ -55,6 +55,8 @@ Use version/versionCode/build type in archive names; do not archive generic app-
 
 ## Dependency policy
 
+The optional D1 SQL-generation CLI is isolated in `tools/drizzle` with a separate committed lockfile and development-only RC CLI/ORM pair. App runtime ORM stays 0.45.2; actual experiment storage remains Dexie. Root npm install/ci invokes a locked, script-disabled tooling install; if lifecycle scripts are disabled, run `npm run db:tooling:install` explicitly. `db:generate` uses the guarded isolated CLI with the original root schema/config paths; nonempty legacy migration history fails closed rather than being converted. No production schema/migration has been applied. Full preflight now audits BOTH root and isolated tooling lockfiles (full and omit-dev) and fails Stable for any nonzero audit; missing/inconsistent tooling also fails closed. Isolation is not an audit exception or permission to upgrade the app ORM. See the follow-up remediation report for compatibility scope and prerelease caveats.
+
 Audit full and --omit=dev against the actual lockfile before/after. Preserve raw package-entry vs advisory distinctions. DevDependency does not automatically mean absent from Worker/SSR runtime. Classify compile/type/runtime exposures, inspect parent paths and emitted module graphs. workers-types is type-only, not runtime code. Never use npm audit fix/--force or unrelated broad upgrades. Scoped patch overrides require explicit rationale and regression evidence; retain owners’ review for unsafe 0.x minor/major transitions. High/Critical without accepted, verified risk means Stable blocked.
 
 ## Release checklist (owner actions)
