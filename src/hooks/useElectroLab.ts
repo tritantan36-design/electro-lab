@@ -744,7 +744,19 @@ export function useElectroLab() {
     });
   }, []);
 
+  const refreshCalculationSource = useCallback(async (source: "templates" | "curves" | "electrolytes") => {
+    if (restoreRef.current.busy) throw new Error("恢复期间暂不能刷新计算数据源");
+    if (source === "templates") setTemplates(await getTemplates());
+    else if (source === "curves") setCurves(await getCurves());
+    else setElectrolyteTemplates(normalizeReactionElectrolyteTemplates(
+      readJsonPreference(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, null),
+      readJsonPreference(OXIME_ELECTROLYTE_TEMPLATES_STORAGE_KEY, null),
+    ));
+    // Never setInput: collection edits must not overwrite the experiment snapshot.
+  }, []);
+
   return {
+    refreshCalculationSource,
     ready,
     isRestoreInProgress,
     startupError,

@@ -2940,6 +2940,24 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 
+.sheet-leading-action {
+  position: absolute;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.sheet-leading-action:active { background: var(--accent-soft); }
+.sheet-leading-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-template-list button[aria-current="true"] { background: var(--accent-soft); }
+
 .sheet-close {
   position: absolute;
   right: 0;

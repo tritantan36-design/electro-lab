@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight, GripVertical, Plus, RotateCcw } from "lucide-react";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
 import {
@@ -26,6 +26,7 @@ import { ElectrolyteTemplateEditor } from "@/src/ui/settings/ElectrolyteTemplate
 
 interface MutationResult { ok: boolean; message: string }
 export interface ElectrolyteTemplatesPageProps {
+  ownerId?: ElectrolyteTemplateOwnerId;
   electrolyteTemplates: ReactionElectrolyteTemplateMap;
   onUpdateTemplates: (ownerId: ElectrolyteTemplateOwnerId, templates: OximeElectrolyteTemplate[]) => MutationResult;
   onRestoreDefaults: (ownerId: ElectrolyteTemplateOwnerId) => MutationResult;
@@ -34,9 +35,9 @@ export interface ElectrolyteTemplatesPageProps {
 }
 
 /** Four independent reaction contexts; persistence remains owned by the application hook. */
-export function ElectrolyteTemplatesPage({ electrolyteTemplates, onUpdateTemplates, onRestoreDefaults, onBack, onToast }: ElectrolyteTemplatesPageProps) {
+export function ElectrolyteTemplatesPage({ electrolyteTemplates, onUpdateTemplates, onRestoreDefaults, onBack, onToast, ownerId }: ElectrolyteTemplatesPageProps) {
   const [templates, setTemplates] = useState(() => structuredClone(electrolyteTemplates));
-  const [selectedOwner, setSelectedOwner] = useState<ElectrolyteTemplateOwnerId | null>(null);
+  const [selectedOwner, setSelectedOwner] = useState<ElectrolyteTemplateOwnerId | null>(ownerId ?? null);
   const [confirmRestore, setConfirmRestore] = useState<ElectrolyteTemplateOwnerId | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -80,7 +81,8 @@ export function ElectrolyteTemplatesPage({ electrolyteTemplates, onUpdateTemplat
 
   return (
     <div className="stack settings-electrolyte-templates">
-      <SettingsSubpageHeader title="电解液母版" onBack={onBack} />
+      <SettingsSubpageHeader title={ownerId && selectedGroup ? selectedGroup.title : "电解液母版"} onBack={onBack} />
+      {!ownerId ? <>
       <p className="muted-copy electrolyte-template-page-copy">每个反应独立管理母版和顺序。选择对应反应后管理常用条件；已保存实验保留当时的条件文本。</p>
       <div className="electrolyte-reaction-template-list">
         {ELECTROLYTE_TEMPLATE_GROUPS.map((group) => (
@@ -96,8 +98,9 @@ export function ElectrolyteTemplatesPage({ electrolyteTemplates, onUpdateTemplat
           </button>
         ))}
       </div>
-      {selectedOwner && selectedGroup && !editingId ? (
-        <BottomSheet title={selectedGroup.title} onClose={() => { sort.cancel(); setSelectedOwner(null); }} variant="list" className="electrolyte-management-sheet">
+      </> : null}
+      {selectedOwner && selectedGroup && (!editingId || ownerId) ? (
+        <ElectrolyteListContainer scoped={Boolean(ownerId)} title={selectedGroup.title} onClose={() => { sort.cancel(); setSelectedOwner(null); }}>
           <div className="electrolyte-template-sheet">
             <p className="muted-copy">点击母版编辑，拖动手柄排序。历史实验不受影响。</p>
             <p id="electrolyte-sort-help" className="electrolyte-sort-help">键盘排序：在手柄上按空格或回车选中，使用上下方向键调整顺序，再按空格结束，Escape 退出。</p>
@@ -125,7 +128,7 @@ export function ElectrolyteTemplatesPage({ electrolyteTemplates, onUpdateTemplat
             <button className="secondary-button" disabled={sort.busy} onClick={() => openEditor("__new__")}><Plus size={18} />新建母版</button>
             <button className="secondary-button compact electrolyte-restore-button" disabled={sort.busy} onClick={() => setConfirmRestore(selectedOwner)}><RotateCcw size={16} />恢复默认母版</button>
           </div>
-        </BottomSheet>
+        </ElectrolyteListContainer>
       ) : null}
       {editingId && !confirmDelete ? (
         <BottomSheet title={editingId === "__new__" ? "新建电解液母版" : "编辑电解液母版"} onClose={() => setEditingId(null)}>
@@ -155,4 +158,9 @@ export function ElectrolyteTemplatesPage({ electrolyteTemplates, onUpdateTemplat
       ) : null}
     </div>
   );
+}
+
+/** The same list body serves normal Settings sheets and Calculate's direct secondary page. */
+function ElectrolyteListContainer({ scoped, title, onClose, children }: { scoped: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  return scoped ? <div>{children}</div> : <BottomSheet title={title} onClose={onClose} variant="list" className="electrolyte-management-sheet">{children}</BottomSheet>;
 }

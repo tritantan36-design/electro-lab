@@ -1,5 +1,12 @@
 # 冻结 UI 规格审计
 
+## 2026-10-02 Phase 8B-UI Calculate管理快捷入口
+
+- 版本：1.0.59/vc60，未变。PASS：共享44px/21px muted管理按钮、居中标题、原关闭/拖动条/滚动与安全区规则；375px浅/深色三类浮层截图已核对。
+- PASS：四反应对应管理上下文、返回Calculate及入口焦点、当前集合刷新不切反应、母版不写当前实验snapshot、NH₃/NO₂⁻与Oxime双峰、exact失效重新选择提示、高级未保存draft/Cancel语义、主动反应切换不复用旧编辑UI。
+- PASS：62文件/652测试，含18项真实Chromium专项；lint/typecheck/Web/mobile/Android Debug构建及diff检查。报告：`../PHASE_8B_UI_CALCULATE_MANAGEMENT_SHORTCUTS_REPORT.md`。
+- NOT VERIFIED：Android16真机返回键、IME与真实手势。本轮仅Debug编译门，不产出签名RC或副本，不改变release治理/依赖/版本/科学计算。
+
 ## 2026-09-30 数据概览上下文自适应（当前契约）
 
 - PASS：全部材料最高FE/材料数/有效实验、总数/条件数/异常；单材料最高FE/平均FE/平均产率、总数/有效实验/平行实验组；统一3列×2行，无内部分割线。

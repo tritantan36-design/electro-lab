@@ -73,6 +73,8 @@ Settings Home MUST 使用分组列表，不得将每个入口渲染为独立大 
 
 ## 深层导航
 
+- Phase 8B-UI：计算页快捷入口可直接挂载反应模板列表、反应所属电解液列表、分析物/峰位标曲详情，不经过Settings首页；电解液快捷路径以二级页面显示同一列表正文（普通Settings路径仍使用原Sheet）。Back直接回Calculate；内部编辑器先退出编辑再返回Calculate。
+
 - Phase 7E 后 Settings 与 Records 深层页面均 MUST NOT 显示计算器 FAB；只保留正常底部导航、Header 返回与既有 Android Back 层级，不清空计算草稿。
 
 ## State Ownership

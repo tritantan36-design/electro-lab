@@ -7,6 +7,13 @@
 
 ## 实现入口
 
+### Phase 8B-UI 管理快捷入口（2026-10-02）
+
+- 反应、电解液、标曲选择浮层左侧提供统一管理图标，aria-label分别为管理反应模板、管理电解液母版、管理标曲。
+- source/returnTo均为calculate；反应管理高亮当前有效反应，无有效反应进入总览；电解液直接进入对应反应列表；标曲直接进入对应分析物及肟峰位详情。
+- 返回只重新读取对应数据源，不改输入、反应、标曲ID或电解液文本快照。高级参数未保存编辑沿用原state，暂停显示，用户再次主动点修改才恢复；不建立第二份实验数据。
+- 显式标曲失效显示重新选择提示，继续使用原exact resolver，不回退当前标曲；当前反应无效须重新选择，不显示其他反应计算结果。
+
 - 页面与结果：`src/ui/pages/CalculatePage.tsx` 中 `CalculatePage`、`DetectionInputPanel`、`ResultCard`、`AdvancedCard`。
 - 高级参数临时状态：`src/hooks/useCalculatePageState.ts`；主产物与 NO₂⁻共享 `AdvancedParameterEditorSheet`。
 - 计算状态：`src/hooks/useElectroLab.ts`。

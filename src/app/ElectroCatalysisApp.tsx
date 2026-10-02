@@ -7,7 +7,8 @@ import {
   Calculator,
   Settings,
 } from "lucide-react";
-import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
+import { managementReturnTarget, type CalculateManagementContext } from "@/src/navigation/calculateManagement";
 import { registerWebServiceWorker } from "@/src/platform/runtime";
 import { startAndroidBackListener } from "@/src/platform/androidBack";
 import { appBackController } from "@/src/navigation/backController";
@@ -111,6 +112,17 @@ function ElectroCatalysisAppInner() {
   useEffect(() => startAndroidBackListener(appBackController.handle), []);
   const lab = useElectroLab();
   const [tab, setTab] = useState<TabKey>("calculate");
+  const [management, setManagement] = useState<CalculateManagementContext | null>(null);
+  const calculateRoot = useRef<HTMLDivElement>(null);
+  const managementRoot = useRef<HTMLDivElement>(null);
+  const previousManagement = useRef<CalculateManagementContext | null>(null);
+  useLayoutEffect(() => {
+    if (management) managementRoot.current?.querySelector<HTMLButtonElement>('button[aria-label="返回"]')?.focus();
+    else if (previousManagement.current) {
+      calculateRoot.current?.querySelector<HTMLButtonElement>(`[data-management-return="${managementReturnTarget(previousManagement.current)}"]`)?.focus();
+    }
+    previousManagement.current = management;
+  }, [management]);
 
   const [toast, setToast] = useState("");
   useEffect(() => subscribePersistenceNotice(setToast), []);
@@ -170,6 +182,16 @@ function ElectroCatalysisAppInner() {
     setInstallPrompt(null);
   }
 
+  async function returnFromManagement() {
+    if (!management) return;
+    try {
+      await lab.refreshCalculationSource(management.kind);
+      setManagement(null);
+    } catch {
+      showToast("数据源刷新失败，请重试返回；实验草稿仍保留");
+    }
+  }
+
   if (!lab.ready) {
     return (
       <div className="app-shell">
@@ -194,11 +216,20 @@ function ElectroCatalysisAppInner() {
   return (
     <div className="app-shell">
       {tab === "calculate" ? (
-        <CalculatePage
-          lab={lab}
-          onToast={showToast}
-          onOpenRecords={() => setTab("records")}
-        />
+        <div ref={calculateRoot} hidden={Boolean(management)} inert={Boolean(management)}>
+          <CalculatePage
+            lab={lab}
+            onToast={showToast}
+            onOpenRecords={() => setTab("records")}
+            onManage={setManagement}
+          />
+        </div>
+      ) : null}
+      {management ? (
+        <div ref={managementRoot}>
+          <SettingsPage lab={lab} onToast={showToast} installAvailable={Boolean(installPrompt)} installed={installed} online={online} onInstall={installApp}
+            managementContext={management} onReturnCalculate={() => void returnFromManagement()} />
+        </div>
       ) : null}
       {tab === "records" ? (
         <RecordsPage lab={lab} onToast={showToast} onOpenCalculator={() => setTab("calculate")} />
@@ -217,7 +248,11 @@ function ElectroCatalysisAppInner() {
         />
       ) : null}
       {toast ? <div className="toast">{toast}</div> : null}
-      <BottomNav active={tab} onChange={setTab} />
+      <BottomNav active={tab} onChange={(next) => {
+        if (management && next === "calculate") { void returnFromManagement(); return; }
+        setManagement(null);
+        setTab(next);
+      }} />
 
     </div>
   );

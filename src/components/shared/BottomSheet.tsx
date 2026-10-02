@@ -1,11 +1,13 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Settings2, X } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useBackLayer } from "@/src/navigation/useBackLayer";
 import { registerModalFocus } from "@/src/components/shared/modalFocus";
 
-export function BottomSheet({ title, children, onClose, variant = "compact", className = "", bodyClassName = "", closeLabel, initialFocusRef, closeDisabled = false }: {
+export interface SheetLeadingAction { ariaLabel: string; onClick: () => void; disabled?: boolean }
+
+export function BottomSheet({ title, children, onClose, variant = "compact", className = "", bodyClassName = "", closeLabel, initialFocusRef, closeDisabled = false, leadingAction }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
@@ -15,6 +17,7 @@ export function BottomSheet({ title, children, onClose, variant = "compact", cla
   closeLabel?: string;
   initialFocusRef?: RefObject<HTMLElement | null>;
   closeDisabled?: boolean;
+  leadingAction?: SheetLeadingAction;
 }) {
   const backLayerRef = useBackLayer("overlay", onClose);
   const latestClose = useRef(onClose);
@@ -29,6 +32,7 @@ export function BottomSheet({ title, children, onClose, variant = "compact", cla
       <div tabIndex={-1} className={`bottom-sheet sheet-${variant} ${className}`}>
         <div className="sheet-handle" />
         <div className="sheet-header">
+          {leadingAction ? <button type="button" className="sheet-leading-action" aria-label={leadingAction.ariaLabel} disabled={leadingAction.disabled || closeDisabled} onClick={leadingAction.onClick}><Settings2 size={21} aria-hidden="true" /></button> : null}
           <h2>{title}</h2>
           <button type="button" disabled={closeDisabled} className="sheet-close" onClick={onClose} aria-label="关闭"><X size={18} /></button>
         </div>

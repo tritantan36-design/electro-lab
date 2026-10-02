@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useBackLayer } from "@/src/navigation/useBackLayer";
+import type { CalculateManagementContext } from "@/src/navigation/calculateManagement";
 import { getRuntimePlatform, isNativeRuntime } from "@/src/platform/runtime";
 import { AMMONIA_CALCULATION_VERSION, OXIME_CALCULATION_VERSION, EXPERIMENT_RECORD_SCHEMA_VERSION } from "@/src/versioning/provenance";
 import {
@@ -272,12 +273,16 @@ function StandardCurveManagerPage({
   lab,
   onBack,
   onToast,
+  initialType,
+  initialPeak,
 }: {
   lab: LabApi;
   onBack: () => void;
   onToast: (message: string) => void;
+  initialType?: StandardCurveType;
+  initialPeak?: OximeNmrPeak;
 }) {
-  const [selectedType, setSelectedType] = useState<StandardCurveType | null>(null);
+  const [selectedType, setSelectedType] = useState<StandardCurveType | null>(initialType ?? null);
   const [editor, setEditor] = useState<{ type: StandardCurveType; curve?: StandardCurve; mode: CurveEditorMode; sourceMode: CurveEditorSourceMode; oximeNmrPeak?: OximeNmrPeak } | null>(null);
   const [showCreationFlow, setShowCreationFlow] = useState(false);
   useBackLayer("secondary", onBack, !editor && !selectedType);
@@ -302,7 +307,8 @@ function StandardCurveManagerPage({
       <StandardCurveTypePage
         lab={lab}
         type={selectedType}
-        onBack={() => setSelectedType(null)}
+        onBack={initialType ? onBack : () => setSelectedType(null)}
+        peak={initialPeak}
         onToast={onToast}
       />
     );
@@ -382,13 +388,15 @@ function StandardCurveTypePage({
   type,
   onBack,
   onToast,
+  peak,
 }: {
   lab: LabApi;
   type: StandardCurveType;
   onBack: () => void;
   onToast: (message: string) => void;
+  peak?: OximeNmrPeak;
 }) {
-  const curves = lab.curves.map(normalizeStandardCurve).filter((curve) => curve.type === type);
+  const curves = lab.curves.map(normalizeStandardCurve).filter((curve) => curve.type === type && (!peak || oximeNmrPeakForCurve(curve) === peak));
   useBackLayer("secondary", onBack);
   const currentCurves = curves.filter((curve) => curve.isDefault);
   const pastCurves = curves
@@ -494,7 +502,7 @@ function StandardCurveTypePage({
         <button className="icon-button small" onClick={onBack} aria-label="返回">
           <ChevronLeft size={22} />
         </button>
-        <h1 className="page-title compact-title">{curveTypeLabel(type)}</h1>
+        <h1 className="page-title compact-title">{curveTypeLabel(type)}{peak ? ` · ${peak} ppm` : ""}</h1>
         <span className="topbar-spacer" />
       </div>
       <details className="card curve-rule-disclosure">
@@ -1294,6 +1302,8 @@ export function SettingsPageContent({
   installed,
   online,
   onInstall,
+  managementContext,
+  onReturnCalculate,
 }: {
   lab: LabApi;
   onToast: (message: string) => void;
@@ -1301,12 +1311,14 @@ export function SettingsPageContent({
   installed: boolean;
   online: boolean;
   onInstall: () => void;
+  managementContext?: CalculateManagementContext;
+  onReturnCalculate?: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmAction, setConfirmAction] = useState<{ kind: "restore-template"; template: ReactionTemplate } | { kind: "reset-ui" } | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const {
-    section,
+    section: settingsSection,
     editingTemplate,
     showCurveManager,
     backupPreview,
@@ -1319,8 +1331,10 @@ export function SettingsPageContent({
     setBackupValidationMessage,
     clearBackupUi,
     openSection,
-    backHome,
+    backHome: settingsBackHome,
   } = useSettingsPageState();
+  const section = managementContext?.kind ?? settingsSection;
+  const backHome = managementContext ? onReturnCalculate ?? settingsBackHome : settingsBackHome;
   const activeRecords = lab.records.filter((record) => !record.deletedAt);
 
 
@@ -1373,8 +1387,8 @@ export function SettingsPageContent({
     }
   }
 
-  if (showCurveManager) {
-    return <StandardCurveManagerPage lab={lab} onBack={closeCurveManager} onToast={onToast} />;
+  if (showCurveManager || managementContext?.kind === "curves") {
+    return <StandardCurveManagerPage lab={lab} onBack={managementContext ? backHome : closeCurveManager} onToast={onToast} initialType={managementContext?.kind === "curves" ? managementContext.analyte : undefined} initialPeak={managementContext?.kind === "curves" ? managementContext.peak : undefined} />;
   }
 
   if (editingTemplate) {
@@ -1399,10 +1413,11 @@ export function SettingsPageContent({
         </>
       ) : null}
 
-      {section === "templates" ? <><SettingsSubpageHeader title="反应模板" onBack={backHome} /><section className="settings-list-surface settings-template-list">{lab.templates.map((template) => <button key={template.id} onClick={() => openTemplateEditor(template)}><SettingsRow icon={<FlaskConical size={20} />} title={template.shortName} detail={`主产物 ${productLabel(template)}${template.id === "no3-to-nh3" ? " · 可选 NO₂⁻检测" : template.product === "oxime" ? " · 可选 NH₃ 检测" : ""}`} /></button>)}</section></> : null}
+      {section === "templates" ? <><SettingsSubpageHeader title="反应模板" onBack={backHome} /><section className="settings-list-surface settings-template-list">{lab.templates.map((template) => <button key={template.id} aria-current={managementContext?.kind === "templates" && managementContext.reactionId === template.id ? "true" : undefined} onClick={() => openTemplateEditor(template)}><SettingsRow icon={<FlaskConical size={20} />} title={template.shortName} detail={`主产物 ${productLabel(template)}${template.id === "no3-to-nh3" ? " · 可选 NO₂⁻检测" : template.product === "oxime" ? " · 可选 NH₃ 检测" : ""}`} /></button>)}</section></> : null}
 
       {section === "electrolytes" ? (
         <ElectrolyteTemplatesPage
+          ownerId={managementContext?.kind === "electrolytes" ? managementContext.reactionId : undefined}
           electrolyteTemplates={lab.electrolyteTemplates}
           onUpdateTemplates={lab.updateElectrolyteTemplates}
           onRestoreDefaults={lab.restoreDefaultElectrolyteTemplates}

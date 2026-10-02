@@ -1,0 +1,258 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createServer, type ViteDevServer } from "vite";
+import react from "@vitejs/plugin-react";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+
+const require = createRequire(import.meta.url);
+function playwright() {
+  if (process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE) return require(process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE);
+  try { return require("playwright"); }
+  catch { return require(resolve(homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright")); }
+}
+type Browser = Awaited<ReturnType<ReturnType<typeof playwright>["chromium"]["launch"]>>;
+let browser: Browser;
+let page: Awaited<ReturnType<Browser["newPage"]>>;
+let server: ViteDevServer;
+let url: string;
+let errors: string[];
+async function load(template = "no3-to-nh3", extra = "") {
+  await page.goto(`${url}?template=${template}${extra}`);
+  await page.waitForSelector(".calculate-page");
+}
+async function draft() { return page.evaluate(() => window.managementTest.draft()); }
+async function back() {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await page.evaluate(() => window.managementTest.back());
+  await page.waitForTimeout(180); // Back controller's existing 150ms repeat suppression.
+}
+async function returned(target: string) {
+  await page.waitForSelector(".calculate-page", { state: "visible" });
+  expect(await page.getByRole("dialog").count()).toBe(0);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("data-management-return"))).toBe(target);
+}
+async function openCurve(module = "primary", peak?: string) {
+  if ((await page.locator(".advanced").first().getAttribute("open")) === null) await page.getByText("本次高级参数", { exact: true }).click();
+  await page.locator(`[data-management-return="curves-${module}"]`).click();
+  const editor = page.getByRole("dialog").last();
+  if (peak) await editor.locator(".current-curve-row").filter({ hasText: `${peak} ppm` }).click();
+  else await editor.locator(".current-curve-row").click();
+}
+
+describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
+  beforeAll(async () => {
+    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-management", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: { ignored: ["**/dist/**", "**/dist-mobile/**", "**/android/**", "**/outputs/**"] } } });
+    await server.listen(); url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/management.html`;
+    browser = await playwright().chromium.launch({ headless: true });
+    mkdirSync(resolve("outputs/phase8b-ui"), { recursive: true });
+  }, 30000);
+  beforeEach(async () => {
+    errors = []; page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    page.on("pageerror", (error: Error) => errors.push(error.message));
+    await load();
+  }, 90000);
+  afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
+  afterAll(async () => { await browser?.close(); await server?.close(); });
+
+  it.each(["no2-to-nh3", "no3-to-nh3", "no2-to-oxime", "no3-to-oxime"])("%s scopes all three managers and returns unchanged draft", async (id) => {
+    await load(id);
+    const before = await draft();
+    const reactionTitle = await page.locator(".reaction-pill").textContent();
+    await page.locator(".reaction-pill").click();
+    await page.getByRole("button", { name: "管理反应模板", exact: true }).click();
+    expect(await page.getByRole("dialog").count()).toBe(0);
+    expect(await page.locator('.settings-template-list [aria-current="true"]').textContent()).toContain(reactionTitle!.trim());
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("返回");
+    await back(); await returned("templates");
+    await page.getByRole("button", { name: "选择电解液", exact: true }).click();
+    await page.getByRole("button", { name: "管理电解液母版", exact: true }).click();
+    expect(await page.getByRole("dialog").count()).toBe(0);
+    expect(await page.locator(".settings-electrolyte-templates h1").textContent()).toBe(`${id.startsWith("no2") ? "亚硝酸根" : "硝酸根"} → ${id.includes("oxime") ? "肟" : "氨"} 电解液模板`);
+    expect(await page.locator(".electrolyte-reaction-template-card").count()).toBe(0);
+    await back(); await returned("electrolytes");
+    await openCurve("primary", id.includes("oxime") ? "1.35" : undefined);
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    expect(await page.getByRole("dialog").count()).toBe(0);
+    expect(await page.getByRole("heading", { level: 1 }).textContent()).toContain(id.includes("oxime") ? "1.35 ppm" : "氨标曲");
+    await back(); await returned("curves-primary");
+    expect(await draft()).toEqual(before);
+  }, 30000);
+
+  it("no reaction opens overview without fabricated highlight; missing reaction never displays fallback results", async () => {
+    await load("");
+    await page.locator(".reaction-pill").click();
+    await page.getByRole("button", { name: "管理反应模板", exact: true }).click();
+    expect(await page.locator('.settings-template-list [aria-current="true"]').count()).toBe(0);
+    await back(); await returned("templates");
+    expect(await page.getByRole("alert").textContent()).toContain("当前反应不可用");
+    expect(await page.locator(".result-card").count()).toBe(0);
+    expect(await page.getByRole("button", { name: "保存实验记录", exact: true }).isDisabled()).toBe(true);
+    expect((await draft())!.reactionTemplateId).toBe("");
+  });
+
+  it("template edit keeps current experiment defaults; refresh reads latest selector collection without switching", async () => {
+    await page.locator(".reaction-pill").click();
+    await page.getByRole("button", { name: "管理反应模板", exact: true }).click();
+    await page.locator('.settings-template-list [aria-current="true"]').click();
+    await back();
+    expect(await page.locator(".settings-template-list").isVisible()).toBe(true);
+    await page.locator('.settings-template-list [aria-current="true"]').click();
+    await page.getByLabel("稀释倍数", { exact: true }).fill("777");
+    await page.getByRole("button", { name: "保存模板参数", exact: true }).click();
+    await page.waitForSelector(".settings-template-list");
+    await page.evaluate(() => window.managementTest.renameReaction("no3-to-nh3"));
+    await back(); await returned("templates");
+    expect(await page.locator(".reaction-pill").textContent()).toBe("已刷新模板");
+    expect((await draft())!.reactionTemplateId).toBe("no3-to-nh3");
+    expect((await draft())!.parameterOverrides?.dilutionFactor).not.toBe(777);
+    await page.locator(".reaction-pill").click();
+    expect(await page.getByRole("dialog").textContent()).toContain("已刷新模板");
+  });
+
+  it("removed current collection item requests reselection, never switches or clears input", async () => {
+    const before = await draft();
+    await page.locator(".reaction-pill").click();
+    await page.getByRole("button", { name: "管理反应模板", exact: true }).click();
+    await page.evaluate(() => window.managementTest.removeReaction("no3-to-nh3"));
+    await back(); await returned("templates");
+    expect(await page.getByRole("alert").textContent()).toContain("当前反应不可用");
+    expect(await page.locator(".result-card").count()).toBe(0);
+    expect(await draft()).toEqual(before);
+  });
+
+  it("electrolyte edit refreshes selector without rewriting snapshot; editor Back1 then Calculate Back2", async () => {
+    const before = await draft();
+    await page.getByRole("button", { name: "选择电解液", exact: true }).click();
+    await page.getByRole("button", { name: "管理电解液母版", exact: true }).click();
+    await page.locator(".electrolyte-template-card-copy").first().click();
+    await page.getByLabel("电解液配方", { exact: true }).fill("新配方不覆盖快照");
+    await page.getByRole("button", { name: "保存母版", exact: true }).click();
+    await page.waitForSelector(".sheet-backdrop", { state: "detached" });
+    await page.locator(".electrolyte-template-card-copy").first().click();
+    await back(); expect(await page.getByRole("dialog").count()).toBe(0);
+    expect(await page.locator(".settings-electrolyte-templates").isVisible()).toBe(true);
+    await back(); await returned("electrolytes");
+    expect(await draft()).toEqual(before);
+    await page.getByRole("button", { name: "选择电解液", exact: true }).click();
+    expect(await page.getByRole("dialog").textContent()).toContain("新配方不覆盖快照");
+    expect(await page.getByRole("dialog").textContent()).toContain("已填写实验条件，不能被母版覆盖");
+  });
+
+  it.each(["1.35", "1.95"])("Oxime %s context filters manager peak and retains advanced draft", async (peak) => {
+    await load("no2-to-oxime");
+    await openCurve("primary", peak);
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    expect(await page.getByRole("heading", { level: 1 }).textContent()).toContain(`${peak} ppm`);
+    const cards = await page.locator(".curve-card-head").allTextContents();
+    expect(cards.every((text: string) => text.includes(`${peak} ppm`))).toBe(true);
+    await back(); await returned("curves-primary");
+    await page.locator('[data-management-return="curves-primary"]').click();
+    await page.getByRole("dialog").locator(".current-curve-row").filter({ hasText: `${peak} ppm` }).click();
+    expect(await page.getByRole("dialog").last().textContent()).not.toContain(`${peak === "1.35" ? "1.95" : "1.35"} ppm`);
+  });
+
+  it("unsaved dilution survives shortcut, while Cancel still does not submit it", async () => {
+    const before = await draft();
+    await page.getByText("本次高级参数", { exact: true }).click();
+    await page.locator('[data-management-return="curves-primary"]').click();
+    await page.getByRole("dialog").getByLabel("稀释倍数", { exact: true }).fill("987");
+    await page.getByRole("dialog").locator(".current-curve-row").click();
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    await back(); await returned("curves-primary");
+    await page.locator('[data-management-return="curves-primary"]').click();
+    expect(await page.getByRole("dialog").getByLabel("稀释倍数", { exact: true }).inputValue()).toBe("987");
+    await page.getByRole("dialog").getByRole("button", { name: "取消", exact: true }).click();
+    expect(await draft()).toEqual(before);
+  });
+
+  it.each(["nitrite", "ammonia"])("%s secondary selector carries analyte context and unchanged detection draft", async (module) => {
+    await load(module === "nitrite" ? "no3-to-nh3" : "no3-to-oxime");
+    await page.getByRole("button", { name: module === "nitrite" ? "＋NO₂⁻ 检测" : "＋NH₃ 检测", exact: true }).click();
+    await page.locator(".product-detection-card").last().locator("input").fill("0.42");
+    await page.waitForTimeout(250);
+    const before = await draft();
+    await openCurve(module);
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    expect(await page.getByRole("heading", { level: 1 }).textContent()).toBe(module === "nitrite" ? "亚硝酸根标曲" : "氨标曲");
+    await back(); await returned(`curves-${module}`);
+    expect(await draft()).toEqual(before);
+  });
+
+  it("an intentional reaction switch discards suspended editor UI, not the existing switch contract", async () => {
+    await page.getByText("本次高级参数", { exact: true }).click();
+    await page.locator('[data-management-return="curves-primary"]').click();
+    await page.getByRole("dialog").getByLabel("稀释倍数", { exact: true }).fill("987");
+    await page.getByRole("dialog").locator(".current-curve-row").click();
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    await page.getByRole("button", { name: "计算", exact: true }).click();
+    await returned("curves-primary");
+    await page.locator(".reaction-pill").click();
+    await page.getByRole("dialog").locator(".template-option").filter({ hasText: "NO₂⁻ → NH₃" }).click();
+    await page.getByText("本次高级参数", { exact: true }).click();
+    await page.locator('[data-management-return="curves-primary"]').click();
+    expect(await page.getByRole("dialog").getByLabel("稀释倍数", { exact: true }).inputValue()).not.toBe("987");
+  });
+
+  it("exact historical curve invalidation does not fall back; editor draft keeps explicit ID and asks reselection", async () => {
+    await load("no3-to-oxime", "&historical=1");
+    const before = await draft();
+    await openCurve("primary", "1.95");
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    await page.evaluate(() => window.managementTest.invalidateCurve());
+    await back(); await returned("curves-primary");
+    expect(await page.getByRole("alert").textContent()).toContain("原选择标曲已不可用");
+    expect(await page.getByRole("button", { name: "保存实验记录", exact: true }).isDisabled()).toBe(true);
+    expect(await draft()).toEqual(before);
+    await page.locator('[data-management-return="curves-primary"]').click();
+    expect(await page.getByRole("dialog").getByRole("alert").textContent()).toContain("原选择标曲已不可用");
+  });
+
+  it("375px light/dark header hit areas, centered title, keyboard trap, Escape and focus return", async () => {
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
+      await page.locator(".reaction-pill").click();
+      const leading = page.getByRole("button", { name: "管理反应模板", exact: true });
+      const box = await leading.boundingBox();
+      expect(box!.width).toBe(44); expect(box!.height).toBe(44);
+      const center = await page.locator(".sheet-header h2").boundingBox();
+      expect(Math.abs(center!.x + center!.width / 2 - 187.5)).toBeLessThan(1);
+      await page.screenshot({ path: resolve(`outputs/phase8b-ui/reaction-${theme}.png`) });
+      await leading.focus(); await page.keyboard.press("Enter");
+      await back(); await returned("templates");
+      await page.locator(".reaction-pill").click();
+      for (let index = 0; index < 12; index++) {
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await returned("templates");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    }
+  });
+
+  it.each(["electrolytes", "curves"])("%s leading action remains keyboard reachable with nested Escape/trap and original focus return", async (kind) => {
+    if (kind === "electrolytes") await page.getByRole("button", { name: "选择电解液", exact: true }).click();
+    else await openCurve();
+    const dialog = page.getByRole("dialog").last();
+    const leading = dialog.getByRole("button", { name: kind === "electrolytes" ? "管理电解液母版" : "管理标曲", exact: true });
+    const box = await leading.boundingBox();
+    expect(box!.width).toBe(44); expect(box!.height).toBe(44);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
+      await page.screenshot({ path: resolve(`outputs/phase8b-ui/${kind}-${theme}.png`) });
+    }
+    await leading.focus();
+    for (let index = 0; index < 12; index++) {
+      await page.keyboard.press("Tab");
+      expect(await dialog.evaluate((root: Element) => root.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    if (kind === "curves") {
+      expect(await page.getByRole("dialog").count()).toBe(1);
+      await page.keyboard.press("Escape");
+    }
+    await returned(kind === "curves" ? "curves-primary" : "electrolytes");
+  });
+});

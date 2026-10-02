@@ -8,6 +8,11 @@
 
 ## 实现入口
 
+### Phase 8B-UI 管理入口（2026-10-02）
+
+- 计算页反应、电解液、主/副分析物标曲选择 Sheet 共用 BottomSheet 的可选 leadingAction；标题继续居中，左侧 Settings2 为21px、44px透明命中区、muted色、8px轻圆角，按压为accent-soft，focus-visible可见。右侧关闭样式及拖动条不变。
+- 管理跳转关闭所有选择/高级参数浮层；深层页复用现有设置页面和 Back 控制器，返回计算页恢复入口焦点，不自动重开浮层。不改变安全区、IME、浮层高度/滚动或底部导航。
+
 - 页面外壳与全局变量：`app/globals.css` 的 `:root`、`.app-shell`、`.bottom-nav`。
 - 页面切换与顶栏：`src/app/ElectroCatalysisApp.tsx`。
 - Android 由应用 `AndroidImeViewport` 唯一提供 `--safe-area-inset-*`（持久 systemBars/navigationBars + cutout 的 CSS px）；`SystemBars.insetsHandling: disable` 防止第二次 parent padding。MainActivity 启用 edge-to-edge / adjustNothing，全窗口 WebView 保持原尺寸。`src/mobile/main.tsx` 首次渲染前设置 runtime 并安装全局 Android 输入 reveal。IME 独立提供 `--app-ime-bottom`，不能写入安全区。

@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { BottomSheet } from "@/src/components/shared/BottomSheet";
+import { BottomSheet, type SheetLeadingAction } from "@/src/components/shared/BottomSheet";
 import { parseOptionalNumber } from "@/src/utils/format";
 
 export function NumericRow({ label, value, unit, placeholder, allowNegative = false, onChange }: {
@@ -22,6 +22,7 @@ export function SingleSelectSheet<T extends string>({
   rowClassName = "",
   hideSelectionIndicator = false,
   copyClassName = "",
+  leadingAction,
 }: {
   title: string;
   options: Array<{ value: T; label: string; description?: string }>;
@@ -31,9 +32,10 @@ export function SingleSelectSheet<T extends string>({
   rowClassName?: string;
   hideSelectionIndicator?: boolean;
   copyClassName?: string;
+  leadingAction?: SheetLeadingAction;
 }) {
   return (
-    <BottomSheet title={title} onClose={onClose} variant="list">
+    <BottomSheet title={title} onClose={onClose} variant="list" leadingAction={leadingAction}>
       <div className="select-list">
         {options.map((option) => {
           const selected = option.value === value;

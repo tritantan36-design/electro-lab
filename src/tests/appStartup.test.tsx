@@ -215,6 +215,7 @@ describe("mobile app startup rendering", () => {
     const html = renderApp({
       template,
       input: {
+        reactionTemplateId: template.id,
         catalystName: "Bi-CeOx",
         potentialV: -1.2,
         durationSeconds: 3600,

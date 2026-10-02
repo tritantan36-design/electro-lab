@@ -136,4 +136,6 @@
 
 ## 记录方式
 
+- [ ] Phase 8B-UI：四反应快捷管理上下文、返回草稿/焦点、集合刷新、母版不写快照、NH₃/NO₂⁻/Oxime双峰与exact失效提示；375px浅/深色header、键盘Tab/Escape/Android Back控制器专项回归。
+
 回归结果应写入 `UI_SPEC_AUDIT.md`：日期、构建版本、执行环境、PASS/FAIL/PARTIAL/NOT VERIFIED、证据与后续动作。

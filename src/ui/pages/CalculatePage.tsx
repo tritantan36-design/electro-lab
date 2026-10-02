@@ -25,6 +25,7 @@ import {
 } from "@/src/calculations/additionalAnalytes";
 import { enableNitriteByproductInput } from "@/src/features/experiments/records";
 import {
+  ELECTROLYTE_TEMPLATE_GROUPS,
   electrolyteTemplatesForReaction,
   type OximeElectrolyteTemplate,
 } from "@/src/features/experiments/electrolytes";
@@ -59,6 +60,7 @@ import type {
   StandardCurve,
 } from "@/src/types/domain";
 import { formatCompact, formatDateTime, formatNumber, parseOptionalNumber } from "@/src/utils/format";
+import type { CalculateManagementContext } from "@/src/navigation/calculateManagement";
 
 type LabApi = ReturnType<typeof useElectroLab>;
 
@@ -155,14 +157,16 @@ function TemplateSheet({
   currentId,
   onSelect,
   onClose,
+  onManage,
 }: {
   templates: ReactionTemplate[];
   currentId: string;
   onSelect: (id: string) => void;
   onClose: () => void;
+  onManage?: () => void;
 }) {
   return (
-    <BottomSheet title="选择反应类型" onClose={onClose} variant="list" closeLabel="关闭反应选择">
+    <BottomSheet title="选择反应类型" onClose={onClose} variant="list" closeLabel="关闭反应选择" leadingAction={onManage ? { ariaLabel: "管理反应模板", onClick: onManage } : undefined}>
         <div className="template-grid">
           {templates.map((template) => (
             <button
@@ -193,6 +197,7 @@ function ElectrolyteSelectSheet({
   onModify,
   onCustom,
   onClose,
+  onManage,
 }: {
   templates: readonly OximeElectrolyteTemplate[];
   current: string;
@@ -200,9 +205,10 @@ function ElectrolyteSelectSheet({
   onModify: () => void;
   onCustom: () => void;
   onClose: () => void;
+  onManage?: () => void;
 }) {
   return (
-    <BottomSheet title="选择电解液" onClose={onClose} variant={templates.length ? "list" : "compact"}>
+    <BottomSheet title="选择电解液" onClose={onClose} variant={templates.length ? "list" : "compact"} leadingAction={onManage ? { ariaLabel: "管理电解液母版", onClick: onManage } : undefined}>
       <p className="sheet-section-label">常用母版</p>
       <div className="select-list electrolyte-template-select-list">
         {templates.map((template) => {
@@ -477,6 +483,7 @@ export function AdvancedParameterEditorSheet({
 }) {
   return (
     <BottomSheet title={title} onClose={onCancel}>
+      {curveSummary === "原选择标曲已不可用，请重新选择" ? <p role="alert" className="muted-copy">{curveSummary}</p> : null}
       {peakCurves ? peakCurves.map((curve) => <button key={curve.peak} className={`current-curve-row ${curve.selected ? "selected" : ""}`} onClick={curve.onSelect}><span><em>{curve.peak} ppm{curve.selected ? " · 当前" : ""}</em><CurveSummary description={curve.description} /></span><ChevronRight size={18} /></button>) : <button className="current-curve-row" onClick={onOpenCurveSelector}>
         <span>
           <em>当前标曲</em>
@@ -498,8 +505,9 @@ export function AdvancedParameterEditorSheet({
   );
 }
 
-function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateViewModel }) {
+function AdvancedCard({ lab, viewModel, onManage }: { lab: LabApi; viewModel: CalculateViewModel; onManage?: (context: CalculateManagementContext) => void }) {
   const pageState = useCalculatePageState();
+  const [managementSuspended, setManagementSuspended] = useState(false);
   const [selectorPeak, setSelectorPeak] = useState<OximeNmrPeak>("1.35");
   const curveType = curveForTemplateType(lab.template.product);
   const curveOptions = lab.curves
@@ -527,7 +535,7 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
 
   function openPrimaryEditor() {
     pageState.openAdvancedEditor("primary", {
-      curveId: lab.curve?.id ?? "",
+      curveId: lab.input.standardCurveId ?? lab.curve?.id ?? "",
       dilutionFactor: lab.template.dilutionFactor,
     });
   }
@@ -547,6 +555,11 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
   }
 
   function openEditor(module: CalculateAdvancedModuleKey) {
+    if (managementSuspended && editingModule === module) {
+      setManagementSuspended(false);
+      return;
+    }
+    setManagementSuspended(false);
     if (module === "nitrite") openNitriteEditor();
     else if (module === "ammonia") openAmmoniaEditor();
     else openPrimaryEditor();
@@ -558,10 +571,11 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
     pageState.closeAdvancedEditor();
   }
 
-  const editingCurve = editingDraft ? lab.curves.find((curve) => curve.id === editingDraft.curveId) : undefined;
+  const editingType = editingModule === "nitrite" ? "nitrite" : editingModule === "ammonia" ? "ammonia" : curveType;
+  const editingCurve = editingDraft ? resolveCalculationCurve(lab.curves, editingType, editingDraft.curveId || undefined) : null;
   const editingCurveSummary = editingCurve
     ? `${formatCurveEquation(editingCurve)} · R² ${formatOptional(editingCurve.rSquared, 5)}`
-    : "请选择标曲";
+    : editingDraft?.curveId ? "原选择标曲已不可用，请重新选择" : "请选择标曲";
   const selectorOptions = selectingModule === "nitrite" ? nitriteOptions : selectingModule === "ammonia" ? ammoniaOptions :
     lab.template.product === "oxime" ? curveOptions.filter((option) => oximeNmrPeakForCurve(lab.curves.find((curve) => curve.id === option.value)!) === selectorPeak) : curveOptions;
   const peakCurves = lab.template.product === "oxime" && editingModule === "primary" ? (["1.35", "1.95"] as OximeNmrPeak[]).map((peak) => {
@@ -577,11 +591,13 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
         <span>本次高级参数</span>
         <ChevronDown size={18} />
       </summary>
+      {nitriteInput?.enabled && nitriteInput.standardCurveId && !lab.nitriteCurve ? <p role="alert" className="muted-copy">NO₂⁻ 原选择标曲已不可用，请重新选择</p> : null}
+      {ammoniaInput?.enabled && ammoniaInput.standardCurveId && !lab.ammoniaCurve ? <p role="alert" className="muted-copy">NH₃ 原选择标曲已不可用，请重新选择</p> : null}
       {[...viewModel.advancedModules.filter((module) => module.key !== "common"), ...viewModel.advancedModules.filter((module) => module.key === "common")].map((module) => (
         <section className="advanced-parameter-section" key={module.key}>
           {module.editable ? (
             <>
-              <div className="analyte-parameter-heading"><h3>{module.label}</h3><button className="text-button advanced-edit-action" onClick={() => openEditor(module.key as CalculateAdvancedModuleKey)}>修改</button></div>
+              <div className="analyte-parameter-heading"><h3>{module.label}</h3><button data-management-return={`curves-${module.key}`} className="text-button advanced-edit-action" onClick={() => openEditor(module.key as CalculateAdvancedModuleKey)}>修改</button></div>
               {!module.curveSummaries?.length ? <button className="current-curve-row compact" onClick={() => openEditor(module.key as CalculateAdvancedModuleKey)}>
                 <span><em>当前标曲</em><CurveSummary description={module.curveDescription ?? "请选择标曲"} /></span>
                 <ChevronRight size={18} />
@@ -603,7 +619,7 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
           </div>
         </section>
       ))}
-      {editingModule && editingDraft ? (
+      {editingModule && editingDraft && !managementSuspended ? (
         <AdvancedParameterEditorSheet
           module={editingModule}
           title={editingModule === "nitrite" ? "NO₂⁻ 高级参数" : editingModule === "ammonia" ? "NH₃ 高级参数" : `${viewModel.productLabel} 高级参数`}
@@ -617,11 +633,18 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
           onSave={saveAdvancedDraft}
         />
       ) : null}
-      {selectingModule && selectorDraft ? (
+      {selectingModule && selectorDraft && !managementSuspended ? (
         <SingleSelectSheet
           title={selectingModule === "nitrite" ? "选择亚硝酸根标曲" : selectingModule === "ammonia" ? "选择 NH₃ 标曲" : "选择本次标曲"}
           options={selectorOptions}
           value={selectorDraft.curveId}
+          leadingAction={onManage ? { ariaLabel: "管理标曲", onClick: () => {
+            const analyte = selectingModule === "nitrite" ? "nitrite" : selectingModule === "ammonia" ? "ammonia" : curveType;
+            // Keep the existing editor draft/peak; suspend both overlays without reopening on return.
+            setManagementSuspended(true);
+            pageState.closeCurveSelector();
+            onManage({ source: "calculate", returnTo: "calculate", kind: "curves", analyte, module: selectingModule, ...(analyte === "oxime" ? { peak: selectorPeak } : {}) });
+          } } : undefined}
           onSelect={(curveId) => pageState.setCurve(selectingModule, curveId)}
           onClose={pageState.closeCurveSelector}
         />
@@ -854,12 +877,15 @@ export function CalculatePage({
   lab,
   onToast,
   onOpenRecords,
+  onManage,
 }: {
   lab: LabApi;
   onToast: (message: string) => void;
   onOpenRecords: () => void;
+  onManage?: (context: CalculateManagementContext) => void;
 }) {
   const [showTemplates, setShowTemplates] = useState(false);
+  const [advancedDraftEpoch, setAdvancedDraftEpoch] = useState(0);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [pendingTemplateMessage, setPendingTemplateMessage] = useState("");
   const [savedRecord, setSavedRecord] = useState<ExperimentRecord | null>(null);
@@ -911,6 +937,11 @@ export function CalculatePage({
       setPendingTemplateId(templateId);
       return;
     }
+    switchReaction(templateId);
+  }
+
+  function switchReaction(templateId: string) {
+    setAdvancedDraftEpoch((value) => value + 1);
     lab.switchTemplate(templateId);
   }
 
@@ -920,16 +951,19 @@ export function CalculatePage({
       : { "--accent": lab.template.accentColor, "--accent-soft": "color-mix(in srgb, var(--accent) 12%, transparent)" };
   const electrolyte = lab.input.experimentalConditions?.electrolyte ?? "";
   const electrolyteTemplates = electrolyteTemplatesForReaction(lab.electrolyteTemplates, lab.template.id);
+  const reactionAvailable = lab.templates.some((item) => item.id === lab.input.reactionTemplateId);
 
   return (
     <main className="stack calculate-page" style={calculateTheme as CSSProperties}>
       <div className="topbar page-header app-topbar">
         <h1 className="page-title">实验计算</h1>
-        <button className="pill-button reaction-pill" onClick={() => setShowTemplates(true)}>
-          {lab.template.shortName}
+        <button data-management-return="templates" className="pill-button reaction-pill" onClick={() => setShowTemplates(true)}>
+          {reactionAvailable ? lab.template.shortName : "请选择反应"}
           <ChevronDown size={17} />
         </button>
       </div>
+      {!reactionAvailable ? <p role="alert" className="muted-copy">当前反应不可用，请重新选择；原实验输入仍保留。</p> : null}
+      {lab.input.standardCurveId && !lab.curve ? <p role="alert" className="muted-copy">原选择标曲已不可用，请重新选择</p> : null}
 
       <section className="card input-card compact-input-card">
         <div className="form-list">
@@ -970,6 +1004,7 @@ export function CalculatePage({
                 className="form-select-button"
                 onClick={() => setShowElectrolytes(true)}
                 aria-label="选择电解液"
+                data-management-return="electrolytes"
               >
                 <span>{electrolyte || "选择电解液"}</span>
                 <ChevronDown size={17} />
@@ -991,6 +1026,7 @@ export function CalculatePage({
           <button
             onClick={() => {
               lab.resetInput();
+              setAdvancedDraftEpoch((value) => value + 1);
               onToast("已清空输入");
             }}
           >
@@ -999,23 +1035,24 @@ export function CalculatePage({
         </div>
       </section>
 
-      <ResultCard viewModel={viewModel.result} />
+      {reactionAvailable ? <ResultCard viewModel={viewModel.result} /> : null}
 
       <div className="save-dock">
-        <button className="primary-button" onClick={save} disabled={!lab.curve}>
+        <button className="primary-button" onClick={save} disabled={!lab.curve || !reactionAvailable}>
           保存实验记录
         </button>
       </div>
 
-      <AdvancedCard lab={lab} viewModel={viewModel} />
-      <FormulaCard template={lab.template} />
+      <AdvancedCard key={`${lab.input.reactionTemplateId}:${advancedDraftEpoch}`} lab={lab} viewModel={viewModel} onManage={onManage} />
+      {reactionAvailable ? <FormulaCard template={lab.template} /> : null}
 
       {showTemplates ? (
         <TemplateSheet
           templates={lab.templates}
-          currentId={lab.template.id}
+          currentId={reactionAvailable ? lab.input.reactionTemplateId : ""}
           onSelect={selectTemplate}
           onClose={() => setShowTemplates(false)}
+          onManage={onManage ? () => { setShowTemplates(false); onManage({ source: "calculate", returnTo: "calculate", kind: "templates", reactionId: reactionAvailable ? lab.input.reactionTemplateId : undefined }); } : undefined}
         />
       ) : null}
       {showElectrolytes && electrolyteTemplates ? (
@@ -1037,6 +1074,12 @@ export function CalculatePage({
             setElectrolyteEditorMode("custom");
           }}
           onClose={() => setShowElectrolytes(false)}
+          onManage={onManage && reactionAvailable ? () => {
+            const group = ELECTROLYTE_TEMPLATE_GROUPS.find((item) => item.reactionTemplateId === lab.input.reactionTemplateId);
+            if (!group) return;
+            setShowElectrolytes(false);
+            onManage({ source: "calculate", returnTo: "calculate", kind: "electrolytes", reactionId: group.reactionTemplateId });
+          } : undefined}
         />
       ) : null}
       {electrolyteEditorMode && electrolyteTemplates ? (
@@ -1064,7 +1107,7 @@ export function CalculatePage({
           confirmText="继续切换"
           onCancel={() => setPendingTemplateId(null)}
           onConfirm={() => {
-            lab.switchTemplate(pendingTemplateId);
+            switchReaction(pendingTemplateId);
             setPendingTemplateId(null);
             setPendingTemplateMessage("");
             setShowTemplates(false);

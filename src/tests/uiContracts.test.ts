@@ -32,7 +32,8 @@ describe("frozen UI calculation contracts", () => {
     expect(page).not.toContain('<strong>{module.curveName}</strong>');
     expect(page).not.toContain('<strong>{curve.curveName}</strong>');
     expect(page).toContain('<CurveSummary description={curveSummary}');
-    expect(page).toContain('curve.id === editingDraft.curveId');
+    expect(page).toContain('resolveCalculationCurve(lab.curves, editingType, editingDraft.curveId || undefined)');
+    expect(page).toContain('原选择标曲已不可用，请重新选择');
     expect(page).toContain('curveSummary={editingCurveSummary}');
     expect(page).not.toContain('fallbackCurveName');
     expect(css).toMatch(/\.advanced-edit-action\s*\{[^}]*font-size: 15px;/);
@@ -47,7 +48,8 @@ describe("frozen UI calculation contracts", () => {
     const electrolyteFeature = readFileSync(resolve(process.cwd(), "src/features/experiments/electrolytes.ts"), "utf8");
 
     expect(settingsPage).toContain("<ElectrolyteTemplatesPage");
-    expect(electrolytePage).toContain('title="电解液母版"');
+    expect(electrolytePage).toContain('selectedGroup.title : "电解液母版"');
+    expect(electrolytePage).toContain('ElectrolyteListContainer');
     expect(electrolytePage).toContain("ELECTROLYTE_TEMPLATE_GROUPS");
     expect(electrolytePage).toContain("electrolyte-reaction-template-card");
     expect(electrolytePage).toContain("selectedOwner");
