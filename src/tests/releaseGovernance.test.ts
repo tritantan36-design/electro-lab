@@ -13,8 +13,8 @@ const aligned = `versionName "${versions.appVersion}"\nversionCode ${versions.ve
 const apk = { appVersion: versions.appVersion, versionCode: versions.versionCode, path: '/test.apk', size: 100, debuggable: true, sha256: 'c'.repeat(64), applicationId: 'cn.minc.electrocatalysislab' };
 
 describe('Phase 7F release governance', () => {
-  it('canonical appMeta, real Android source reference and package/lock metadata align without bump', () => {
-    expect(versions).toMatchObject({ appVersion: '1.0.58', versionCode: 59 });
+  it('canonical appMeta, real Android source reference and package/lock metadata align', () => {
+    expect(versions).toMatchObject({ appVersion: '1.0.59', versionCode: 60 });
     expect(checkVersions(versions, readFileSync('android/app/build.gradle', 'utf8'), pkg, lock)).toEqual([]);
     expect(pkg.version).toBe('0.1.0');
     expect(pkg.electrocatalysisRelease.versionSource).toBe('src/config/appMeta.ts');
@@ -23,7 +23,7 @@ describe('Phase 7F release governance', () => {
     const value = makeBuildIdentity(versions, { ...git, gitDirty: dirty }, 'b'.repeat(64), identity.buildTime, 'mobile');
     expect(value.buildId).toContain(dirty ? '-dirty-' : '-clean-');
     expect(value.buildId).toContain('bbbbbbbbbbbbbbbb');
-    expect(value.buildId).toContain('vc59');
+    expect(value.buildId).toContain(`vc${versions.versionCode}`);
   });
   it('missing Git is unknown-dirty and cannot certify Stable', () => {
     const unknown = readGit(root, () => { throw new Error('no git'); });
@@ -47,7 +47,7 @@ describe('Phase 7F release governance', () => {
     expect(validateManifest(m)).not.toEqual([]);
   });
   it('manifest rejects APK version mismatch, forged identity and dirty release', () => {
-    expect(() => makeManifest(identity, { ...apk, versionCode: 60 }, readSchemas(root))).toThrow('mismatch');
+    expect(() => makeManifest(identity, { ...apk, versionCode: versions.versionCode + 1 }, readSchemas(root))).toThrow('mismatch');
     expect(validateManifest({ ...makeManifest(identity, apk, readSchemas(root)), buildId: 'forged' })).toContain('Build ID mismatch');
     const dirty = makeBuildIdentity(versions, { ...git, gitDirty: true }, 'b'.repeat(64), identity.buildTime, 'mobile');
     expect(validateManifest(makeManifest(dirty, apk, readSchemas(root), 'release'))).toContain('Dirty/unknown release forbidden');
@@ -59,7 +59,7 @@ describe('Phase 7F release governance', () => {
   });
   it('same versionCode or same SemVer cannot become a second Stable', () => {
     expect(checkStable({ versions, git, previous: versions })).not.toEqual([]);
-    expect(checkStable({ versions, git, previous: { appVersion: '1.0.57', versionCode: 59 } })).not.toEqual([]);
+    expect(checkStable({ versions, git, previous: { appVersion: '1.0.57', versionCode: versions.versionCode } })).not.toEqual([]);
   });
   it('Android SemVer and versionCode mismatch each fail', () => {
     expect(checkVersions(versions, 'versionName "1.0.57"\nversionCode 59', pkg, lock)).toContain('Android version mismatch');

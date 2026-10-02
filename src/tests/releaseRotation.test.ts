@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseLineage, signingPolicy, validateRotationCertificates, validateFirstStableDecision, firstStableDecision, validateReleaseLineage } from '../../scripts/release-rotation.mjs';
-import { makeBuildIdentity, makeManifest, readSchemas, validateManifest, checkStable } from '../../scripts/release-metadata.mjs';
+import { makeBuildIdentity, makeManifest, readSchemas, readVersions, validateManifest, checkStable } from '../../scripts/release-metadata.mjs';
 import { runPreflight } from '../../scripts/release-preflight.mjs';
 
 const root = process.cwd(), policy = signingPolicy(root), approved = firstStableDecision(root);
@@ -56,11 +56,13 @@ describe('Owner-approved first Stable and data-preserving signing rotation', () 
     expect(validateManifest({ ...release, apkDebuggable: true }).length).toBeGreaterThan(0);
     expect(validateManifest({ ...release, signatureVerified: false }).length).toBeGreaterThan(0);
   });
-  it('keeps pre-bump Stable blocked even after approval, without expensive builds', () => {
+  it('keeps Stable blocked without an artifact, and pre-bump versions blocked even after approval', () => {
     const result = runPreflight(['--stable', '--full', '--first-stable'], root);
     expect(result.ok).toBe(false);
     expect(result.gates).toEqual([]);
-    expect(result.errors).toContain('Stable blocked: version and versionCode must both increase');
+    const current = readVersions(root);
+    expect(result.errors.includes('Stable blocked: version and versionCode must both increase')).toBe(current.versionCode <= approved.decision.baseline.versionCode);
+    expect(checkStable({ versions: approved.decision.baseline, git: identity, previous: approved.decision.baseline })).toContain('Stable blocked: version and versionCode must both increase');
     expect(result.errors).toContain('Stable requires --manifest');
   });
   it('guarded signing rejects Debug and overwrite; credentials never appear inline', () => {

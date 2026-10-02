@@ -294,7 +294,7 @@ describe("experiment record editing", () => {
       "signal = slope * concentration + intercept",
     );
     expect(snapshot.formulaVersion).toBeTruthy();
-    expect(snapshot.appVersion).toBe("1.0.58");
+    expect(snapshot.appVersion).toBe("1.0.59");
   });
 
   it("computes revision fields and requires a reason for calculation changes", () => {
