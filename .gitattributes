@@ -1,0 +1,4 @@
+# Reproducible text checkouts; binary assets remain byte-for-byte unchanged.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -6,6 +6,16 @@ import { resolve, join } from 'node:path';
 export const VERSION_SOURCE = 'src/config/appMeta.ts';
 export const QUALITY_GATES = ['test', 'lint', 'typecheck', 'build', 'build:mobile', 'android:debug'];
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+export const SOURCE_DIGEST_FORMAT = 'electrocatalysis-source-v2-lf';
+
+// Normalize only valid UTF-8 text. Preserve NUL-containing/invalid UTF-8 binary
+// inputs exactly; never trim whitespace or hash HEAD instead of working bytes.
+function canonicalSourceBytes(bytes) {
+  if (bytes.includes(0)) return bytes;
+  const text = bytes.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(bytes)) return bytes;
+  return Buffer.from(text.replace(/\r\n/g, '\n'), 'utf8');
+}
 
 export function readVersions(root = process.cwd()) {
   const text = readFileSync(join(root, VERSION_SOURCE), 'utf8');
@@ -27,15 +37,17 @@ export function readGit(root = process.cwd(), run = execFileSync) {
 
 /** Documentation and generated artifacts do not change the executable source digest.
  * Git dirty still covers documentation. Includes tracked and nonignored untracked source.
+ * v2 canonicalizes UTF-8 CRLF to LF without ignoring real edits or binary changes.
  */
 export function sourceDigest(root = process.cwd()) {
   const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\0');
   const source = [...new Set(files)].filter((p) => p && !p.startsWith('docs/') && !p.startsWith('outputs/') && !p.endsWith('.apk')).sort();
   const hash = createHash('sha256');
+  hash.update(SOURCE_DIGEST_FORMAT).update('\0');
   for (const path of source) {
     const full = resolve(root, path);
     hash.update(path).update('\0');
-    if (existsSync(full) && statSync(full).isFile()) hash.update(readFileSync(full));
+    if (existsSync(full) && statSync(full).isFile()) hash.update(canonicalSourceBytes(readFileSync(full)));
     else hash.update('<deleted>');
     hash.update('\0');
   }

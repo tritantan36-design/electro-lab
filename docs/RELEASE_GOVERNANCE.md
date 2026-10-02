@@ -12,6 +12,8 @@ Build ID format:
 
 Full commit and SHA256 executable source digest are retained in provenance. Timestamp is fixed once per build config, not computed separately for each field. Different source/timestamps get different IDs; missing Git is conservatively unknown-dirty, never clean. Source digest includes tracked and nonignored untracked inputs; excludes docs and APK archives. Git dirty still includes documentation. Ignored generated outputs/cache/signing material are not executable source inputs.
 
+Source digest format `electrocatalysis-source-v2-lf` is domain-separated SHA256 of sorted paths and current working bytes: valid UTF-8 text converts CRLF to LF only; NUL-containing or invalid UTF-8 bytes remain exact. It does not trim whitespace, ignore real edits, or substitute committed blobs for working content. `.gitattributes` fixes text checkouts to LF (Windows batch files retain CRLF); Android `.kotlin/` is ignored build-session output. This explicitly changes the old raw-byte digest semantics; historical hashes/manifests remain unmodified and cannot certify a new v2 build. APK SHA256 remains an exact binary hash. Dirty/unknown Git checks and all quality/audit gates remain unchanged.
+
 ## Build outputs and manifest
 
 Mobile build emits `build-provenance.json` into dist-mobile; Capacitor packages it at assets/public/build-provenance.json. It includes versions, formula/calculation identifiers, database/backup/record schemas, Git/source identity and build time. Never reconstruct provenance from the current checkout after building an older APK.
