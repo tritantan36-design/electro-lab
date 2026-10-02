@@ -1,6 +1,10 @@
 # First Stable Release Baseline Decision
 
-Status: DRAFT / PENDING OWNER APPROVAL. No first-release exception is active.
+Current status (2026-10-02): FIRST STABLE RELEASE BASELINE APPROVED. Owner explicitly confirmed the request to create a new Release key, configure signing rotation and approve the first Stable baseline. Machine-readable decision: FIRST_STABLE_RELEASE_BASELINE_DECISION.json. No version bump or Release build is performed by approval alone.
+
+## Historical draft before owner approval
+
+The following records the earlier pending state, preserved as history.
 
 Scoped inspection found only Debug evidence in `docs/PHASE_7F_DEBUG_BUILD_MANIFEST.json`, `docs/releases/1.0.56-vc57-2026-09-30-MANIFEST.md` and the matching ignored output manifest. A file named Release Manifest is not proof of a Stable release: the 1.0.56 document explicitly identifies a dirty Debug artifact and Debug certificate. No authoritative owner-reviewed previous Stable manifest has been identified. This does not establish that none exists elsewhere.
 

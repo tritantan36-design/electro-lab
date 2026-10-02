@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RELEASE_AUDIT_COMMANDS, checkDrizzleToolchain } from './check-drizzle-toolchain.mjs';
 import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, QUALITY_GATES, inspectApk, findAapt } from './release-metadata.mjs';
+import { firstStableDecision, inspectReleaseSignature, validateReleaseLineage, verifyPreviousStableArtifact } from './release-rotation.mjs';
 
 export function runPreflight(args = [], root = process.cwd()) {
   const stable = args.includes('--stable'), full = args.includes('--full');
@@ -15,11 +16,21 @@ export function runPreflight(args = [], root = process.cwd()) {
   errors.push(...checkVersions(versions, readFileSync(join(root, 'android/app/build.gradle'), 'utf8'), readJson('package.json'), readJson('package-lock.json')));
   errors.push(...checkDrizzleToolchain(root).errors);
   const manifestPath = option('--manifest'), previousPath = option('--previous');
+  const firstStable = args.includes('--first-stable');
   if (stable) {
-    errors.push(...checkStable({ versions, git, previous: previousPath ? readJson(previousPath) : undefined }));
+    if (firstStable && previousPath) errors.push('First Stable cannot also specify previous Stable');
+    let baseline = previousPath ? readJson(previousPath) : undefined;
+    if (firstStable) {
+      try { baseline = firstStableDecision(root).decision.baseline; }
+      catch { errors.push('Explicit owner-approved first Stable decision required'); }
+    } else if (baseline) {
+      try { verifyPreviousStableArtifact(root, baseline); }
+      catch { errors.push('Debug/unverified previous manifest cannot be Stable lineage'); }
+    }
+    errors.push(...checkStable({ versions, git, previous: baseline }));
     if (!full) errors.push('Stable requires --full quality gates');
     if (!manifestPath) errors.push('Stable requires --manifest');
-    if (!previousPath) errors.push('Stable requires verified --previous release manifest (no automatic first-release bypass)');
+    if (!previousPath && !firstStable) errors.push('Stable requires verified --previous release manifest or explicit approved --first-stable');
   }
   if (manifestPath) {
     const manifest = readJson(manifestPath);
@@ -36,10 +47,13 @@ export function runPreflight(args = [], root = process.cwd()) {
     else {
       const apk = inspectApk(manifest.apkFile, findAapt(root));
       if (apk.sha256 !== manifest.apkSha256 || apk.size !== manifest.apkSize || apk.appVersion !== manifest.appVersion || apk.versionCode !== manifest.versionCode || apk.debuggable !== manifest.apkDebuggable) errors.push('Manifest/APK mismatch');
-      if (stable) {
-        const signer = join(findAapt(root), '..', process.platform === 'win32' ? 'apksigner.bat' : 'apksigner');
-        const verification = spawnSync(signer, ['verify', '--verbose', manifest.apkFile], { shell: process.platform === 'win32', encoding: 'utf8' });
-        if (verification.status !== 0) errors.push('Stable APK signature verification failed');
+      if (manifest.buildType === 'release') {
+        try {
+          const signature = inspectReleaseSignature(root, manifest.apkFile);
+          if (previousPath) verifyPreviousStableArtifact(root, readJson(previousPath));
+          for (const key of ['signatureVerified', 'certificateSha256', 'signingSdkVersion', 'rotationMinSdkVersion', 'signingLineage']) if (JSON.stringify(manifest[key]) !== JSON.stringify(signature[key])) errors.push(`Manifest/verified ${key} mismatch`);
+          errors.push(...validateReleaseLineage(manifest, root, stable ? firstStable : manifest.firstStable, previousPath ? readJson(previousPath) : null));
+        } catch { errors.push('Stable APK signature/rotation/lineage verification failed'); }
       }
     }
   }

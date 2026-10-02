@@ -33,6 +33,7 @@
 *.p12
 *.key
 /android/signing.properties
+/.release-signing/
 /signing.properties
 /keystore.properties
 

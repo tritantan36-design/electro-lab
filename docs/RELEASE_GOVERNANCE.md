@@ -4,7 +4,7 @@
 
 `src/config/appMeta.ts` is the only app SemVer/versionCode authority. Android Gradle reads it during configuration and fails on invalid values. package.json version `0.1.0` is the existing private tooling/scaffolding version, not the Android app version; package.electrocatalysisRelease points to appMeta, and the lock tooling version must match package.json. Do not auto-bump either version.
 
-Stable: both app SemVer and Android versionCode must increase from the supplied previous manifest; versionCode must be positive and <=2100000000. A versionCode cannot identify two Stable source states. Current dirty 1.0.58/vc59 outputs are Debug verification builds, not Stable. Suggested next app values: 1.0.59/vc60, only after explicit user authorization.
+Stable: both app SemVer and Android versionCode must increase from the supplied verified previous manifest or the explicit approved first-Stable baseline; versionCode must be positive and <=2100000000. A versionCode cannot identify two Stable source states. Historical 1.0.58/vc59 outputs are Debug verification builds, not Stable. Approved first-Stable target: 1.0.59/vc60; version bump/build remain separate authorized steps.
 
 Build ID format:
 
@@ -18,7 +18,7 @@ Source digest format `electrocatalysis-source-v2-lf` is domain-separated SHA256 
 
 Mobile build emits `build-provenance.json` into dist-mobile; Capacitor packages it at assets/public/build-provenance.json. It includes versions, formula/calculation identifiers, database/backup/record schemas, Git/source identity and build time. Never reconstruct provenance from the current checkout after building an older APK.
 
-`npm run release:manifest -- APK_PATH NEW_OUTPUT_PATH` records a Debug manifest from the embedded snapshot, aapt-inspected Android manifest and actual APK bytes. Output must not already exist. Default output: ignored `.release-work/DEBUG_MANIFEST.json`; build-inventory plugin creates that scratch directory. This helper does not sign, publish, archive or change version. Only debuggable artifacts are accepted by this helper. `manifestVersion=1` is the release-sidecar format, not database or backup schema.
+`npm run release:manifest -- APK_PATH NEW_OUTPUT_PATH` records a Debug manifest from the embedded snapshot, aapt-inspected Android manifest and actual APK bytes. For a non-debuggable Release, explicitly supply `--first-stable` with the committed owner decision or `--previous PREVIOUS_MANIFEST` with its cryptographically verified Release artifact. Output must not already exist. Default output: ignored `.release-work/DEBUG_MANIFEST.json`; build-inventory plugin creates that scratch directory. This helper does not sign, publish, archive or change version. `manifestVersion=1` is the release-sidecar format, not database or backup schema; old Debug manifests remain compatible.
 
 Required manifest identities: appVersion, versionCode, buildId, gitCommit, gitDirty, gitAvailable, buildTime, sourceSha256, apkSha256, apkFile, apkSize, applicationId, apkDebuggable, databaseVersion, backupSchemaVersion, backupVersion, recordSchemaVersion, calculationVersion (ammonia/oxime), formulaVersion, platform and buildType.
 
@@ -28,8 +28,8 @@ The verifier compares fields with embedded provenance and with aapt version/debu
 
 - `npm run release:check`: read-only metadata/dirty policy check; permits dirty Debug, explicitly does not certify an APK without --manifest.
 - `npm run release:check -- --manifest PATH`: verifies a specific existing artifact; fails if it no longer matches current executable source. Does not rebuild or archive.
-- `npm run release:check -- --full`: runs existing test/lint/typecheck/build/build:mobile/android:debug scripts, diff-check and both audits; captures each exit code independently. Audit findings are evidence in Debug mode, not silently relabeled PASS.
-- `npm run release:check -- --stable --full --manifest PATH --previous PREVIOUS_MANIFEST`: blocks dirty/unknown source before expensive gates, demands both versions increase, verifies release identity/signature, runs all gates and requires both audits to succeed. The supplied previous manifest is an owner-reviewed version baseline; historical Debug evidence is not retroactively Stable. No implicit first-release bypass. Source/Git drift during gates fails; supplying a Debug manifest to --full may invalidate it because android:debug rebuilds that APK—verify the newly produced Debug manifest separately.
+- `npm run release:check -- --full`: runs existing test/lint/typecheck/build/build:mobile/android:debug scripts, diff-check and all four root/tooling audits; captures each exit code independently. Audit findings are evidence in Debug mode, not silently relabeled PASS.
+- `npm run release:check -- --stable --full --manifest PATH --previous PREVIOUS_MANIFEST`: blocks dirty/unknown source before expensive gates, demands both versions increase, verifies release identity/signature and actual previous Release artifact, runs all gates and requires all four audits to succeed. Historical Debug evidence is not retroactively Stable. No implicit first-release bypass; approved explicit first-Stable handling is documented below. Source/Git drift during gates fails; supplying a Debug manifest to --full may invalidate it because android:debug rebuilds that APK—verify the newly produced Debug manifest separately.
 
 Scripts do not commit, push, tag, bump, upload or create GitHub Release. Full mode builds verification outputs, but does not publish anything. CI reuses existing quality steps and adds mobile build + inexpensive metadata policy; Android compilation remains a documented local gate until the CI Android SDK/keystore environment is provisioned. Never infer CI Android PASS from local build PASS.
 
@@ -37,7 +37,11 @@ Worker: current global typecheck includes worker/index.ts, db and Cloudflare dec
 
 ## Release signing prerequisite
 
-Release uses `signingConfigs.release`, never Debug fallback. Credentials are owner-managed environment variables or ignored local properties; see [Release signing setup](RELEASE_SIGNING_SETUP.md). The redacted checker validates references and Git exclusion before Release tasks. It is not a certificate/password validator or permission to build/publish. Owner-provided key material and later cryptographic identity verification remain mandatory. Stable lineage rules and both zero-exit audit gates are unchanged.
+Release uses `signingConfigs.release`, never Debug fallback. Owner-authorized new key material now exists locally; see [Release signing setup](RELEASE_SIGNING_SETUP.md). Release tasks require actual certificate/password/lineage verification, not merely reference checks. The later rotation helper preserves the legacy certificate as an ancestor without reclassifying Debug artifacts. Device overlay installation remains unverified.
+
+On 2026-10-02 the owner approved the first Stable baseline in `FIRST_STABLE_RELEASE_BASELINE_DECISION.json`: baseline 1.0.58/vc59, target 1.0.59/vc60, `firstStable=true`, `previousStable=null`. `--first-stable` is explicit and must match this decision and its normalized SHA256; it is not a generic bypass. It cannot combine with `--previous`. Current unchanged 1.0.58/vc59 still fails Stable. Subsequent releases require a real verified previous Release, never Debug. Release manifests additionally record verified certificate, ordered signing lineage/capabilities, rotation min SDK 33, validation SDK 36 and first-Stable decision hash or previous-Stable identity.
+
+Future first-Stable gate: `npm run release:check -- --stable --full --manifest PATH --first-stable`. All six quality gates, clean known source, increasing versions and all FOUR root/tooling full/omit-dev audit exit-zero gates remain mandatory. Approval alone does not authorize bump, Release build, archive or publication.
 
 ## Stable archive policy
 

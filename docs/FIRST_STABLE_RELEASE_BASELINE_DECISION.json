@@ -1,0 +1,11 @@
+{
+  "decisionVersion": 1,
+  "status": "FIRST STABLE RELEASE BASELINE APPROVED",
+  "approvedAt": "2026-10-02",
+  "approvalEvidence": "Owner replied 确认，继续执行 to the explicit key creation, signing rotation and first Stable approval request.",
+  "applicationId": "cn.minc.electrocatalysislab",
+  "baseline": { "appVersion": "1.0.58", "versionCode": 59 },
+  "target": { "appVersion": "1.0.59", "versionCode": 60 },
+  "firstStable": true,
+  "previousStable": null
+}

@@ -60,7 +60,7 @@ describe('Release signing reference contract (not cryptographic certification)',
     const { root, env } = fixture();
     const gradle = readFileSync(join(root, 'android/app/build.gradle'), 'utf8');
     expect(gradle).toContain("contains('release')");
-    expect(gradle).toContain('scripts/check-release-signing-readiness.mjs');
+    expect(gradle).toContain('scripts/check-release-rotation-readiness.mjs');
     writeFileSync(join(root, 'android/app/build.gradle'), gradle.replace('signingConfig signingConfigs.release', 'signingConfig signingConfigs.debug'));
     expect(checkReleaseSigningReadiness(root, env).ok).toBe(false);
   });

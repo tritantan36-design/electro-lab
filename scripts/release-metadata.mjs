@@ -131,6 +131,11 @@ export function validateManifest(m) {
   } catch { errors.push('Invalid build identity'); }
   if (m.buildType === 'release' && (m.gitDirty || !m.gitAvailable)) errors.push('Dirty/unknown release forbidden');
   if (m.buildType === 'release' && m.apkDebuggable !== false) errors.push('Debuggable/unknown APK cannot be Stable');
+  if (m.buildType === 'release') {
+    if (m.signatureVerified !== true || !/^[a-f0-9]{64}$/.test(m.certificateSha256 ?? '') || m.signingSdkVersion !== 36 || m.rotationMinSdkVersion !== 33) errors.push('Verified target-SDK Release signature required');
+    if (!Array.isArray(m.signingLineage) || m.signingLineage.length !== 2 || !m.signingLineage[0]?.installedData || m.signingLineage.some((entry) => entry.rollback || !/^[a-f0-9]{64}$/.test(entry.certificateSha256 ?? '')) || m.signingLineage[0]?.certificateSha256 === m.certificateSha256 || m.signingLineage[1]?.certificateSha256 !== m.certificateSha256) errors.push('Verified data-preserving signing rotation required');
+    if (typeof m.firstStable !== 'boolean' || m.firstStable && (m.previousStable !== null || !/^[a-f0-9]{64}$/.test(m.firstStableDecisionSha256 ?? '')) || m.firstStable === false && !m.previousStable) errors.push('Explicit Stable release lineage required');
+  }
   return errors;
 }
 
