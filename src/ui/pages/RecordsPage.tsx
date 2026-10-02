@@ -3,16 +3,15 @@
 import {
   ArchiveRestore,
   BookOpen,
-  Check,
-  ChevronDown,
   FileDown,
   FileSpreadsheet,
   Trash2,
-  X,
 } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 import { MaterialFilter } from "@/src/components/filters/MaterialFilter";
+import { FilterChip } from "@/src/ui/shared/FilterChip";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
+import { SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useRecordDetailNavigation } from "@/src/hooks/useRecordDetailNavigation";
 import { useRecordsPageState } from "@/src/hooks/useRecordsPageState";
@@ -24,7 +23,7 @@ import {
   type RecordExportFormat,
   type RecordExportScope,
 } from "@/src/features/export/recordsExport";
-import { saveOrShareFile } from "@/src/utils/fileDelivery";
+import { saveOrShareFile } from "@/src/platform/fileExport";
 import {
   buildRecordsViewModel,
   recordSortOptions,
@@ -34,72 +33,6 @@ import {
 
 type LabApi = ReturnType<typeof useElectroLab>;
 type RecordQuickFilter = "all" | "needsReview" | "modified";
-
-function FilterChip({
-  label,
-  active,
-  onClick,
-  onClear,
-}: {
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-  onClear?: () => void;
-}) {
-  return (
-    <button className={`filter-chip ${active ? "active" : ""}`} onClick={onClick}>
-      <span>{label}</span>
-      {active && onClear ? (
-        <X
-          size={15}
-          onClick={(event) => {
-            event.stopPropagation();
-            onClear();
-          }}
-        />
-      ) : (
-        <ChevronDown size={16} />
-      )}
-    </button>
-  );
-}
-
-function SingleSelectSheet<T extends string>({
-  title,
-  options,
-  value,
-  onSelect,
-  onClose,
-}: {
-  title: string;
-  options: Array<{ value: T; label: string; description?: string }>;
-  value: T;
-  onSelect: (value: T) => void | false;
-  onClose: () => void;
-}) {
-  return (
-    <BottomSheet title={title} onClose={onClose}>
-      <div className="select-list">
-        {options.map((option) => (
-          <button
-            key={option.value}
-            className={`select-row ${option.value === value ? "active" : ""}`}
-            onClick={() => {
-              const shouldClose = onSelect(option.value);
-              if (shouldClose !== false) onClose();
-            }}
-          >
-            <span className="select-check">{option.value === value ? <Check size={17} /> : null}</span>
-            <span>
-              <strong>{option.label}</strong>
-              {option.description ? <em>{option.description}</em> : null}
-            </span>
-          </button>
-        ))}
-      </div>
-    </BottomSheet>
-  );
-}
 
 export function RecordCard({
   item,
@@ -234,6 +167,7 @@ export function RecordsPage({
   const { filters, openSheet: openFilter, patchFilters, clearFilters, openFilterSheet, closeFilterSheet } = useRecordsPageState();
   const [showExportSheet, setShowExportSheet] = useState(false);
   const { selectedRecord: selected, openRecord, openSource, back, setSelectedRecord: setSelected } = useRecordDetailNavigation(lab.records);
+
   const viewModel = useMemo(
     () => buildRecordsViewModel({ records: lab.records, filters, templates: lab.templates }),
     [filters, lab.records, lab.templates],
@@ -295,7 +229,7 @@ export function RecordsPage({
   }
 
   return (
-    <main className="stack">
+    <main className="stack records-page">
       <div className="topbar page-header app-topbar">
         <h1 className="page-title">实验记录</h1>
         <span className="button-row">

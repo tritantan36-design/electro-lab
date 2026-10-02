@@ -56,6 +56,121 @@ function filters(patch: Partial<InsightsFilters> = {}): InsightsFilters {
 }
 
 describe("insights view model", () => {
+  it("reports four unique materials in core ranking coverage without changing the ranking", () => {
+    const records = ["A", "B", "C", "D", " A "].map((catalystName, index) => makeRecord(`coverage-${index}`, { catalystName, createdAt: "2026-07-15T08:00:00.000Z" }));
+    const vm = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "" }) });
+    expect(vm.coreAnalysis.coverageLabel).toBe("4 种材料 · 最佳条件性能排序");
+    expect(vm.materialRanking).toHaveLength(4);
+  });
+
+  it("reports three potentials and one complete-condition parallel group using existing statistics", () => {
+    const records = [-1.3, -1.3, -1.2, -1.1].map((potentialV, index) => makeRecord(`potential-${index}`, { potentialV, signalValue: index < 2 ? 0.8 + index * 0.1 : 0.2, createdAt: "2026-07-15T08:00:00.000Z" }));
+    const vm = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters() });
+    expect(vm.coreAnalysis.coverageLabel).toBe("3 个电位 · 1 组平行实验");
+    expect(vm.coreAnalysis.bestPotentialLabel).toBe("-1.30 V");
+    expect(vm.coreAnalysis.feLabel).toContain(" ± ");
+    expect(vm.coreAnalysis.feLabel).toContain("n=2");
+    expect(vm.insightHeadline).toMatchObject({ type: "best-potential", potential: -1.3, n: 2 });
+    expect(vm.chartSeries.feByPotential.find((point) => point.potential === -1.3)).toMatchObject({ count: 2 });
+    expect(vm.summaryMetrics.find((metric) => metric.key === "parallel-groups")?.value).toBe("1");
+  });
+
+  it("omits SD for a single-record best potential and reports no parallel experiments", () => {
+    const vm = buildInsightsViewModel({ records: [makeRecord("single-coverage", { createdAt: "2026-07-15T08:00:00.000Z" })], templates: defaultTemplates, filters: filters() });
+    expect(vm.coreAnalysis.coverageLabel).toBe("1 个电位 · 暂无平行实验");
+    expect(vm.coreAnalysis.bestPotentialLabel).toBe("-1.20 V");
+    expect(vm.coreAnalysis.feLabel).toMatch(/^FE \d+\.\d{2}% · n=1$/);
+    expect(vm.coreAnalysis.feLabel).not.toContain("±");
+    expect(vm.chartSeries.feByPotential[0].sd).toBeNull();
+  });
+
+  it("does not treat different electrolytes at one potential as a parallel condition", () => {
+    const records = ["KOH", "NaOH"].map((electrolyte, index) => ({ ...makeRecord(`condition-${index}`, { createdAt: "2026-07-15T08:00:00.000Z" }), experimentalConditions: { electrolyte } }));
+    const vm = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters() });
+    expect(vm.coreAnalysis.coverageLabel).toBe("1 个电位 · 暂无平行实验");
+    expect(vm.chartSeries.feByPotential).toHaveLength(2);
+    expect(vm.chartSeries.feByPotential.every((point) => point.count === 1 && point.sd === null)).toBe(true);
+  });
+
+  function overviewFixtures() {
+    return [
+      ["A", -1.2], ["A", -1.2], ["A", -1.2], ["A", -1.3], ["A", -1.3],
+      ["B", -1.2], ["B", -1.2], ["B", -1.3], ["C", -1.2], ["C", -1.3],
+    ].map(([material, potential], index) => {
+      const record = makeRecord(`overview-${index}`, { catalystName: String(material), potentialV: Number(potential), createdAt: "2026-07-15T08:00:00.000Z" });
+      record.resultSummary = { ...normalizeLegacyRecord(record).resultSummary!, faradaicEfficiencyMean: index === 9 ? 40 : 20 + index * 2, yieldRateMean: 6.66 };
+      record.status = index < 8 ? "normal" : "needsReview";
+      record.experimentalConditions = { electrolyte: "0.5 M NaOH + 30 mM CYC" };
+      return record;
+    });
+  }
+
+  const metricValues = (vm: ReturnType<typeof buildInsightsViewModel>) => Object.fromEntries(vm.summaryMetrics.map((metric) => [metric.key, metric.value]));
+
+  it("uses contextual all-material coverage metrics with 3 materials, 10 records and 6 complete conditions", () => {
+    const vm = buildInsightsViewModel({ records: overviewFixtures(), templates: defaultTemplates, filters: filters({ catalystName: "" }) });
+    expect(metricValues(vm)).toEqual({ "maximum-fe": "40.0%", materials: "3", valid: "8", total: "10", conditions: "6", anomaly: "2" });
+    expect(vm.summaryMetrics.some((metric) => metric.key === "average-fe" || metric.key === "average-yield")).toBe(false);
+  });
+
+  it("counts repeated full conditions once across dates, but separates saved CYC, reactant and potential changes", () => {
+    const records = overviewFixtures().slice(0, 3);
+    records[1].createdAt = "2026-07-21T08:00:00.000Z";
+    const build = () => buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "" }) });
+    expect(metricValues(build()).conditions).toBe("1");
+    records[1].experimentalConditions = { electrolyte: "0.5 M NaOH + 60 mM CYC" };
+    records[2].experimentalConditions = { electrolyte: "0.5 M NaOH + 30 mM CYC + 0.1 M NaNO2" };
+    expect(metricValues(build()).conditions).toBe("3");
+  });
+
+  it("shows single-material performance, true yield units and repeated complete-condition group counts", () => {
+    const vm = buildInsightsViewModel({ records: overviewFixtures(), templates: defaultTemplates, filters: filters({ catalystName: "A" }) });
+    expect(vm.summaryMetrics.map((metric) => metric.label)).toEqual(["最高 FE", "平均 FE", "平均产率", "实验总数", "有效实验", "平行实验组"]);
+    expect(metricValues(vm)).toEqual({ "maximum-fe": "28.0%", "average-fe": "24.0%", "average-yield": "6.66", total: "5", valid: "5", "parallel-groups": "2" });
+    expect(vm.summaryMetrics.find((metric) => metric.key === "average-yield")?.unit).toBe(template.yieldUnit);
+    expect(vm.summaryMetrics.some((metric) => metric.key === "anomaly")).toBe(false);
+  });
+
+  it("updates every overview count after time, electrolyte, reaction and material filtering, excluding trash", () => {
+    const records = overviewFixtures();
+    records[0].createdAt = "2026-06-01T08:00:00.000Z";
+    records[1].experimentalConditions = { electrolyte: "Other electrolyte" };
+    records[2].reactionTemplateId = "no2-to-nh3";
+    records[3].deletedAt = "2026-07-20T08:00:00.000Z";
+    const vm = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "A", electrolyte: "0.5 M NaOH + 30 mM CYC" }) });
+    expect(vm.filteredRecords.map((record) => record.id)).toEqual(["overview-4"]);
+    expect(metricValues(vm)).toMatchObject({ "maximum-fe": "28.0%", "average-fe": "28.0%", total: "1", valid: "1", "parallel-groups": "0" });
+    const all = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "", electrolyte: "0.5 M NaOH + 30 mM CYC" }) });
+    expect(metricValues(all)).toMatchObject({ materials: "3", total: "6", valid: "4", conditions: "5", anomaly: "2" });
+  });
+
+  it("appends percent only when the saved yield unit is percent", () => {
+    const record = overviewFixtures()[0];
+    record.resultSummary = { ...record.resultSummary!, yieldUnit: "%" };
+    const vm = buildInsightsViewModel({ records: [record], templates: defaultTemplates, filters: filters({ catalystName: "A" }) });
+    expect(vm.summaryMetrics.find((metric) => metric.key === "average-yield")).toMatchObject({ value: "6.66%", unit: undefined });
+  });
+
+  it("retains unavailable performance for incomparable saved units rather than inventing an average", () => {
+    const records = overviewFixtures().slice(0, 2);
+    records[1].resultSummary = { ...records[1].resultSummary!, yieldUnit: "%" };
+    const vm = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "A" }) });
+    expect(metricValues(vm)).toMatchObject({ "maximum-fe": "—", "average-fe": "—", "average-yield": "—", "parallel-groups": "1" });
+    expect(vm.summaryMetrics.find((metric) => metric.key === "average-yield")?.unit).toBeUndefined();
+  });
+
+  it("filters saved NH3 electrolyte conditions and retains options for all reactions", () => {
+    const a = makeRecord("a", { createdAt: "2026-07-15T08:00:00.000Z" });
+    const b = makeRecord("b", { createdAt: "2026-07-15T08:00:00.000Z" });
+    a.experimentalConditions = { electrolyte: "Condition A" };
+    b.experimentalConditions = { electrolyte: "Condition B" };
+    const vm = buildInsightsViewModel({ records: [a, b], templates: defaultTemplates, filters: filters({ electrolyte: "Condition A" }) });
+    expect(vm.selectedElectrolyte).toBeTruthy();
+    expect(vm.filteredRecords.map((record) => record.id)).toEqual(["a"]);
+    expect(vm.electrolyteOptions).toHaveLength(7);
+    const all = buildInsightsViewModel({ records: [a, b], templates: defaultTemplates, filters: filters({ reactionTemplateId: "all" }) });
+    expect(all.electrolyteOptions).toHaveLength(2);
+  });
   it("switches between single-material and all-materials modes", () => {
     const records = [makeRecord("a", { createdAt: "2026-07-15T08:00:00.000Z" })];
     const single = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters() });
@@ -69,11 +184,11 @@ describe("insights view model", () => {
     expect(single.summaryMetrics).toHaveLength(6);
     expect(all.summaryMetrics).toHaveLength(6);
     expect(all.summaryMetrics.map((metric) => metric.label)).toEqual([
-      "实验总数",
+      "最高 FE",
+      "材料数",
       "有效实验",
-      "平均 NH₃ FE",
-      "最高 NH₃ FE",
-      "平均产率",
+      "实验总数",
+      "测试条件数",
       "异常实验",
     ]);
     expect(single.chartSeries).not.toHaveProperty("dailyCounts");
@@ -168,7 +283,7 @@ describe("insights view model", () => {
     });
 
     expect(viewModel.filteredRecords.map((record) => record.id)).toEqual(["start", "end"]);
-    expect(viewModel.calendarRecordGroups["2026-07-01"].map((record) => record.id)).toEqual(["start"]);
+    expect(viewModel.filteredRecords.filter((record) => record.createdAt.startsWith("2026-07-01")).map((record) => record.id)).toEqual(["start"]);
     expect(viewModel.summary.totalCount).toBe(2);
   });
 

@@ -5,35 +5,74 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 describe("frozen UI calculation contracts", () => {
-  it("keeps electrolyte master templates scoped to Settings and Oxime calculation selection", () => {
-    const settingsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/SettingsPage.tsx"), "utf8");
+  it("compacts only Calculate input whitespace and retains accessible detection actions", () => {
+    const page = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
+    const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+    expect(page).toContain('className="card input-card compact-input-card"');
+    expect(page).not.toContain("<h2>实验数据</h2>");
+    expect(page).not.toContain("<h2>检测数据</h2>");
+    expect(page).toContain('className="input-section-divider" role="separator"');
+    expect(css).toMatch(/\.compact-input-card > \.form-list > \.form-row\s*\{\s*min-height: 56px;/);
+    expect(css).toMatch(/\.compact-input-card \.electrolyte-row\s*\{\s*padding-block: 0;/);
+    expect(css).toMatch(/\.compact-input-card > \.input-section-divider\s*\{\s*margin: 7px 0 12px;/);
+    expect(css).toMatch(/\.compact-input-card \.product-detection-card\s*\{\s*padding-block: 4px;/);
+    expect(css).toMatch(/\.compact-input-card \.inline-link,[\s\S]*?\.compact-input-card \.inline-add-row\s*\{\s*min-height: 44px;/);
+    expect(css).toMatch(/\.compact-input-card \.quick-action-row button\s*\{\s*min-height: 44px;/);
+    expect(css).toMatch(/\.form-row\s*\{\s*min-height: 66px;/);
+    expect(css).not.toMatch(/\.compact-input-card[^{}]*\{[^{}]*font-size:/);
+  });
+
+  it("shows electrolyte filtering for every reaction and concise editable advanced summaries", () => {
+    const insights = readFileSync(resolve(process.cwd(), "src/ui/pages/InsightsPage.tsx"), "utf8");
+    const page = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
+    const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+    expect(insights).not.toContain('openSheet === "electrolyte" && viewModel.isOximeReaction');
+    expect(insights).not.toContain("{viewModel.isOximeReaction ? (");
+    expect(page).toContain('<CurveSummary description={module.curveDescription');
+    expect(page).not.toContain('<strong>{module.curveName}</strong>');
+    expect(page).not.toContain('<strong>{curve.curveName}</strong>');
+    expect(page).toContain('<CurveSummary description={curveSummary}');
+    expect(page).toContain('curve.id === editingDraft.curveId');
+    expect(page).toContain('curveSummary={editingCurveSummary}');
+    expect(page).not.toContain('fallbackCurveName');
+    expect(css).toMatch(/\.advanced-edit-action\s*\{[^}]*font-size: 15px;/);
+  });
+
+  it("keeps electrolyte mother templates reaction-scoped in Settings and calculation selection", () => {
+    const settingsPage = readFileSync(resolve(process.cwd(), "src/ui/settings/SettingsPageContent.tsx"), "utf8");
+    const electrolytePage = readFileSync(resolve(process.cwd(), "src/ui/settings/ElectrolyteTemplatesPage.tsx"), "utf8");
     const calculatePage = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
     const recordsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordsPage.tsx"), "utf8");
     const detailPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordDetailPage.tsx"), "utf8");
     const electrolyteFeature = readFileSync(resolve(process.cwd(), "src/features/experiments/electrolytes.ts"), "utf8");
 
-    expect(settingsPage).toContain('title="电解液母版"');
-    expect(settingsPage).toContain("ELECTROLYTE_TEMPLATE_GROUPS");
-    expect(settingsPage).toContain("electrolyte-reaction-template-card");
-    expect(settingsPage).toContain("selectedOwner");
+    expect(settingsPage).toContain("<ElectrolyteTemplatesPage");
+    expect(electrolytePage).toContain('title="电解液母版"');
+    expect(electrolytePage).toContain("ELECTROLYTE_TEMPLATE_GROUPS");
+    expect(electrolytePage).toContain("electrolyte-reaction-template-card");
+    expect(electrolytePage).toContain("selectedOwner");
     expect(electrolyteFeature).toContain("亚硝酸根 → 肟 电解液模板");
     expect(electrolyteFeature).toContain("硝酸根 → 肟 电解液模板");
     expect(electrolyteFeature).toContain("亚硝酸根 → 氨 电解液模板");
     expect(electrolyteFeature).toContain("硝酸根 → 氨 电解液模板");
-    expect(electrolyteFeature).toContain("暂未启用；不会显示在计算页面");
-    expect(settingsPage).toContain("updateElectrolyteTemplates");
-    expect(settingsPage).toContain("restoreDefaultElectrolyteTemplates");
-    expect(settingsPage).toContain("electrolyte-template-card");
-    expect(settingsPage).toContain("electrolyte-template-title-row");
-    expect(settingsPage).toContain("electrolyte-template-card-copy");
-    expect(settingsPage).toContain('isDefault ? "默认母版" : "已自定义"');
-    expect(settingsPage).toContain('title="编辑电解液母版"');
-    expect(settingsPage).toContain('aria-label={`编辑 ${item.name}`}');
-    expect(settingsPage).toContain("electrolyte-restore-button");
-    expect(settingsPage).toContain("icon-button small electrolyte-template-edit-button");
-    expect(settingsPage).not.toContain('<h2 className="card-title">母版 {index + 1}</h2>');
-    expect(settingsPage).not.toContain("electrolyte-template-card-actions");
-    expect(settingsPage).not.toContain("删除母版");
+    expect(electrolyteFeature).toContain('"no2-to-nh3": defaultTemplatesForReaction("no2-to-nh3")');
+    expect(electrolyteFeature).toContain('"no3-to-nh3": defaultTemplatesForReaction("no3-to-nh3")');
+    expect(electrolytePage).toContain("onUpdateTemplates");
+    expect(electrolytePage).toContain("onRestoreDefaults");
+    expect(electrolytePage).toContain("electrolyte-template-card");
+    expect(electrolytePage).toContain("electrolyte-template-title-row");
+    expect(electrolytePage).toContain("electrolyte-template-card-copy");
+    expect(electrolytePage).toContain('isDefault ? "默认母版" : defaults ? "已自定义" : "自定义母版"');
+    expect(electrolytePage).toContain('"编辑电解液母版"');
+    expect(electrolytePage).toContain('aria-label={`编辑 ${item.name}`}');
+    expect(electrolytePage).toContain("electrolyte-restore-button");
+    expect(electrolytePage).not.toContain("electrolyte-template-edit-button");
+    expect(electrolytePage).toContain("ElectrolyteTemplateEditor");
+    expect(electrolytePage).not.toContain('<h2 className="card-title">母版 {index + 1}</h2>');
+    expect(electrolytePage).not.toContain("electrolyte-template-card-actions");
+    expect(readFileSync("src/ui/settings/ElectrolyteTemplateEditor.tsx", "utf8")).toContain("删除母版");
+    expect(electrolytePage).toContain("ConfirmSheet");
+    expect(electrolytePage).toContain("新建母版");
     expect(calculatePage).toContain("<ElectrolyteSelectSheet");
     expect(calculatePage).toContain("templates.map");
     expect(calculatePage).toContain("常用母版");
@@ -47,18 +86,56 @@ describe("frozen UI calculation contracts", () => {
     expect(calculatePage).toContain("electrolyteTemplatesForReaction");
   });
 
+  it("uses shared Settings primitives and routes platform work through one runtime entry", () => {
+    const settingsPage = readFileSync(resolve(process.cwd(), "src/ui/settings/SettingsPageContent.tsx"), "utf8");
+    const electrolytePage = readFileSync(resolve(process.cwd(), "src/ui/settings/ElectrolyteTemplatesPage.tsx"), "utf8");
+    const app = readFileSync(resolve(process.cwd(), "src/app/ElectroCatalysisApp.tsx"), "utf8");
+    const hook = readFileSync(resolve(process.cwd(), "src/hooks/useElectroLab.ts"), "utf8");
+    const runtime = readFileSync(resolve(process.cwd(), "src/platform/runtime.ts"), "utf8");
+    const recordsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/RecordsPage.tsx"), "utf8");
+    const calculatePage = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
+    const insightsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/InsightsPage.tsx"), "utf8");
+    const interactionPrimitives = readFileSync(resolve(process.cwd(), "src/ui/shared/InteractionPrimitives.tsx"), "utf8");
+    const oldDeliveryPath = resolve(process.cwd(), "src/utils/fileDelivery.ts");
+
+    expect(settingsPage).toContain("SettingsPrimitives");
+    expect(settingsPage).not.toMatch(/function (NumericRow|ConfirmSheet|SingleSelectSheet|SettingsRow|SettingsSubpageHeader)\b/);
+    expect(electrolytePage).toContain("SettingsPrimitives");
+    expect(app).toContain("registerWebServiceWorker()");
+    expect(app).not.toContain("serviceWorker.register");
+    expect(hook).not.toContain("registerWebServiceWorker");
+    expect(runtime).toContain("navigator.serviceWorker.register");
+    expect(recordsPage).toContain("@/src/platform/fileExport");
+    expect(settingsPage).toContain("@/src/platform/fileExport");
+    for (const [name, page] of [["CalculatePage", calculatePage], ["InsightsPage", insightsPage], ["RecordsPage", recordsPage]] as const) {
+      expect(page, name).toContain("@/src/ui/shared/InteractionPrimitives");
+      expect(page, name).not.toMatch(/function (NumericRow|ConfirmSheet|SingleSelectSheet)\b/);
+    }
+    expect(settingsPage).toContain("@/src/ui/shared/InteractionPrimitives");
+    expect(electrolytePage).toContain("@/src/ui/shared/InteractionPrimitives");
+    expect(interactionPrimitives).toContain("hideSelectionIndicator?: boolean");
+    expect(interactionPrimitives).toContain("rowClassName?: string");
+    expect(interactionPrimitives).toContain("copyClassName?: string");
+    expect(hook).toContain("@/src/database/repositories/experimentRepository");
+    expect(hook).toContain("@/src/database/repositories/reactionTemplateRepository");
+    expect(hook).not.toMatch(/\bdb\.(?:experimentRecords|experimentDrafts|experimentRevisions|reactionTemplates)\b/);
+    expect((runtime.match(/serviceWorker\.register/g) ?? []).length).toBe(1);
+    expect(() => readFileSync(oldDeliveryPath, "utf8")).toThrow();
+  });
+
   it("uses background-only selection for electrolyte options without changing other selectors", () => {
     const calculatePage = readFileSync(resolve(process.cwd(), "src/ui/pages/CalculatePage.tsx"), "utf8");
     const insightsPage = readFileSync(resolve(process.cwd(), "src/ui/pages/InsightsPage.tsx"), "utf8");
+    const interactionPrimitives = readFileSync(resolve(process.cwd(), "src/ui/shared/InteractionPrimitives.tsx"), "utf8");
     const styles = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
 
     expect(calculatePage).toContain("electrolyte-option-row");
     expect(insightsPage).toContain("electrolyte-option-row");
     expect(calculatePage).not.toContain('className="select-check">{selected ? <Check size={17} /> : null}');
     expect(insightsPage).toContain("hideSelectionIndicator");
-    expect(insightsPage).toContain("const renderCheck = !hideSelectionIndicator;");
-    expect(calculatePage).toContain('className="select-row-copy"');
-    expect(insightsPage).toContain('className="select-row-copy"');
+    expect(interactionPrimitives).toContain("!hideSelectionIndicator");
+    expect(interactionPrimitives).toContain("copyClassName");
+    expect(insightsPage).toContain('copyClassName="select-row-copy"');
     expect(styles).toMatch(/\.electrolyte-option-row\s*\{[\s\S]*?display:\s*flex;[\s\S]*?gap:\s*0;/);
     expect(styles).toContain(".select-row.active");
     expect(styles).toContain(".select-row-copy");
@@ -67,7 +144,7 @@ describe("frozen UI calculation contracts", () => {
   });
 
   it("presents standard curves as calibration profiles with one creation entry", () => {
-    const page = readFileSync(resolve(process.cwd(), "src/ui/pages/SettingsPage.tsx"), "utf8");
+    const page = readFileSync(resolve(process.cwd(), "src/ui/settings/SettingsPageContent.tsx"), "utf8");
     const lifecycle = readFileSync(resolve(process.cwd(), "src/features/standardCurves/lifecycle.ts"), "utf8");
 
     expect(page).toContain("坐标与计算规则");
@@ -116,18 +193,20 @@ describe("frozen UI calculation contracts", () => {
 
     expect(css).toContain("--app-top-safe-space: 32px;");
     expect(css).toContain("--page-header-top-offset: 10px;");
-    expect(css).toContain("--page-header-content-gap: 22px;");
+    expect(css).toContain("--page-header-content-gap: 14px;");
     expect(css).toMatch(/\.page-header\s*\{[\s\S]*?margin-top:\s*var\(--page-header-top-offset\);[\s\S]*?margin-bottom:\s*calc\(var\(--page-header-content-gap\) - var\(--page-stack-gap\)\);/);
     expect(css).not.toMatch(/\.page-header\s*\{[\s\S]*?(?:margin-top:\s*-|translateY\()/);
   });
 
   it("uses the shared page header contract on every primary page", () => {
-    const pages = ["CalculatePage.tsx", "RecordsPage.tsx", "InsightsPage.tsx", "SettingsPage.tsx", "RecordDetailPage.tsx"];
+    const pages = ["CalculatePage.tsx", "RecordsPage.tsx", "InsightsPage.tsx", "RecordDetailPage.tsx"];
 
     for (const page of pages) {
       const source = readFileSync(resolve(process.cwd(), "src/ui/pages", page), "utf8");
       expect(source, page).toContain("page-header");
     }
+    const settingsPage = readFileSync(resolve(process.cwd(), "src/ui/settings/SettingsPageContent.tsx"), "utf8");
+    expect(settingsPage, "SettingsPageContent.tsx").toContain("page-header");
   });
 
   it("keeps Phase 5A identity helpers out of the frozen collapsed Records card", () => {
@@ -147,7 +226,7 @@ describe("frozen UI calculation contracts", () => {
     expect(calculatePage).toContain("继续实验");
     expect(calculatePage).not.toContain("下一个电位");
     expect(calculatePage).toContain('lab.prepareContinuation(record, testMode)');
-    expect(hook).toContain('testMode: input.testMode ?? "constant_time"');
+    expect(hook).toContain("createContinuationExperimentDraft(record, testMode)");
   });
 
   it("scopes Phase 5C template colors to collapsed reaction and result values", () => {
@@ -167,8 +246,9 @@ describe("frozen UI calculation contracts", () => {
 
     expect(page).toContain('aria-label="环己酮肟 NMR 定量峰"');
     expect(page).toContain('{peak} ppm');
-    expect(page).toContain('lab.updateInput({ standardCurveId: oximeCalibrationForPeak(lab.curves, peak).id })');
-    expect(page).toContain('"相对积分 / 单个范围积分"');
+    expect(page).toContain('lab.updateInput({ standardCurveId: peakCurve?.id })');
+    expect(page).toContain('disabled={!peakCurve}');
+    expect(page).toContain('"相对积分"');
     expect(css).toMatch(/\.oxime-peak-row\s*\{[\s\S]*?grid-template-columns:\s*minmax\([^;]+\)\s+minmax\(0,\s*1\.1fr\);/);
     expect(css).toMatch(/@media \(max-width:\s*380px\)[\s\S]*?\.oxime-peak-selector button\s*\{[\s\S]*?font-size:\s*12px;/);
   });

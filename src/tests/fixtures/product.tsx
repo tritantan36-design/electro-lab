@@ -1,0 +1,22 @@
+import type { ExperimentRecord } from "@/src/types/domain";
+import { createRoot } from "react-dom/client";
+import { ElectroCatalysisApp } from "@/src/app/ElectroCatalysisApp";
+import { db, ensureSeedData } from "@/src/database/db";
+import { writePreference } from "@/src/platform/preferences";
+import { defaultStandardCurves } from "@/src/features/templates/templates";
+import { experimentInput, insightFixtures } from "./phase7eData";
+import "@/app/globals.css";
+await db.delete();
+await db.open();
+await ensureSeedData();
+await db.experimentRecords.bulkPut(insightFixtures());
+const requestedTemplate = new URLSearchParams(location.search).get("template");
+const fixtureTemplate = ["no2-to-oxime", "no3-to-oxime", "no2-to-nh3", "no3-to-nh3"].includes(requestedTemplate ?? "") ? requestedTemplate! : experimentInput.reactionTemplateId;
+await db.experimentDrafts.put({ ...experimentInput, reactionTemplateId: fixtureTemplate, id: "active", updatedAt: new Date().toISOString() });
+await db.standardCurves.put({ ...defaultStandardCurves.find((curve) => curve.oximeNmrPeak === "1.95")!, id: "7e-historical-195", name: "7E 1.95 历史标曲", slope: 0.12345, version: 99, isDefault: false, isActive: true, status: "active" });
+writePreference("electro-insight-reaction", "no2-to-oxime");
+writePreference("electro-insight-catalyst", "A");
+writePreference("electro-insight-range", "all");
+declare global { interface Window { phase7eRecords: () => Promise<ExperimentRecord[]> } }
+window.phase7eRecords = () => db.experimentRecords.toArray();
+createRoot(document.getElementById("root")!).render(<ElectroCatalysisApp />);

@@ -2,6 +2,7 @@ import { calculateNitriteByproduct, nitriteCurveFromSnapshot, nitriteSnapshotFro
 import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
 import { buildCalculationSnapshot, buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import type { ExperimentInput, ExperimentRecord, ExperimentRevision, ExperimentTestMode, NitriteByproductInput } from "@/src/types/domain";
+import { buildExperimentProvenance } from "@/src/versioning/provenance";
 
 export type RevisionActionType = NonNullable<ExperimentRevision["actionType"]>;
 
@@ -94,9 +95,7 @@ export function buildCopiedExperimentInput(record: ExperimentRecord, standardCur
       signalValue: null,
     })),
     sourceExperimentId: source.id,
-    experimentalConditions: source.parameterSnapshot.template.product === "oxime"
-      ? source.experimentalConditions ?? source.inputSnapshot.experimentalConditions
-      : {},
+    experimentalConditions: structuredClone(source.experimentalConditions ?? source.inputSnapshot.experimentalConditions ?? {}),
     parameterOverrides: {
       dilutionFactor: source.parameterSnapshot.dilutionFactor ?? source.parameterSnapshot.template.dilutionFactor,
       electrolyteVolumeMl: source.parameterSnapshot.electrolyteVolumeMl ?? source.parameterSnapshot.template.electrolyteVolumeMl,
@@ -131,9 +130,7 @@ export function buildContinuationExperimentInput(
       signalValues: [null],
       signalValue: null,
     })),
-    experimentalConditions: source.parameterSnapshot.template.product === "oxime"
-      ? source.experimentalConditions ?? snapshot.experimentalConditions
-      : {},
+    experimentalConditions: structuredClone(source.experimentalConditions ?? snapshot.experimentalConditions ?? {}),
   };
 }
 
@@ -151,9 +148,7 @@ export function buildDerivedExperimentInput(record: ExperimentRecord): Experimen
     signalValues: [...source.signalValues],
     signalValue: source.signalValues[0] ?? null,
     sourceExperimentId: source.id,
-    experimentalConditions: source.parameterSnapshot.template.product === "oxime"
-      ? source.inputSnapshot.experimentalConditions ?? source.experimentalConditions
-      : {},
+    experimentalConditions: structuredClone(source.inputSnapshot.experimentalConditions ?? source.experimentalConditions ?? {}),
   };
 }
 
@@ -336,6 +331,8 @@ export function buildUpdatedRecord(params: {
   });
   const updated: ExperimentRecord = {
     ...previous,
+    creationProvenance: previous.creationProvenance ?? previous.provenance,
+    calculationProvenance: buildExperimentProvenance(previous.parameterSnapshot.template.product),
     catalystName,
     potentialV: nextInput.potentialV,
     durationSeconds: nextInput.durationSeconds,

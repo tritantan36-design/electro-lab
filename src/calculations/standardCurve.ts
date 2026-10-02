@@ -1,4 +1,5 @@
 import type { CurveQualityStatus, StandardCurve, StandardCurvePoint, StandardCurveType } from "@/src/types/domain";
+import { linearRegression as calculateLinearRegression } from "@/src/statistics";
 
 const EPSILON = 1e-12;
 const DEFAULT_R2_WARNING_THRESHOLD = 0.99;
@@ -72,17 +73,11 @@ export function linearRegression(
   }
 
   const concentrations = points.map((point) => point.concentration);
-  const signals = points.map((point) => point.signal);
-  const xMean = mean(concentrations);
-  const yMean = mean(signals);
-  const sxx = concentrations.reduce((sum, value) => sum + (value - xMean) ** 2, 0);
-  if (Math.abs(sxx) <= EPSILON) {
+  const regression = calculateLinearRegression(points.map((point) => ({ x: point.concentration, y: point.signal })));
+  if (!regression) {
     return emptyFit(pointCount, "标准浓度不能全部相同", Math.min(...concentrations), Math.max(...concentrations));
   }
-
-  const sxy = points.reduce((sum, point) => sum + (point.concentration - xMean) * (point.signal - yMean), 0);
-  const slope = sxy / sxx;
-  const intercept = yMean - slope * xMean;
+  const { slope, intercept } = regression;
   const residuals = points.map((point) => {
     const predictedSignal = slope * point.concentration + intercept;
     const residual = point.signal - predictedSignal;
@@ -97,11 +92,10 @@ export function linearRegression(
       isBlank: point.isBlank,
     };
   });
-  const residualSumOfSquares = residuals.reduce((sum, point) => sum + point.residual ** 2, 0);
-  const totalSumOfSquares = signals.reduce((sum, value) => sum + (value - yMean) ** 2, 0);
-  const rSquared = totalSumOfSquares <= EPSILON ? null : 1 - residualSumOfSquares / totalSumOfSquares;
-  const residualVariance = pointCount > 2 ? residualSumOfSquares / (pointCount - 2) : null;
-  const regressionStandardError = residualVariance === null ? null : Math.sqrt(residualVariance);
+  const rSquared = regression.rSquared ?? null;
+  const residualSumOfSquares = regression.residualSumOfSquares;
+  const residualVariance = regression.residualVariance ?? null;
+  const regressionStandardError = regression.regressionStandardError ?? null;
   const maxAbsoluteResidual = Math.max(...residuals.map((point) => Math.abs(point.residual)));
   const relativeResiduals = residuals
     .map((point) => point.relativeResidualPercent)
@@ -164,10 +158,6 @@ function emptyFit(pointCount: number, reason: string, validMin: number | null, v
     qualityStatus: "invalid",
     qualityFlags: [reason],
   };
-}
-
-function mean(values: number[]): number {
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 export function evaluateCurveQuality(params: {

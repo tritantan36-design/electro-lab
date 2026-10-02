@@ -96,8 +96,8 @@ describe("calculate view model", () => {
   it.each([
     ["NO₃⁻ → NH₃", defaultTemplates[0], "NH₃", "NH₃ 吸光度"],
     ["NO₂⁻ → NH₃", defaultTemplates[1], "NH₃", "NH₃ 吸光度"],
-    ["NO₃⁻ → Oxime", defaultTemplates[2], "环己酮肟", "相对积分 / 单个范围积分"],
-    ["NO₂⁻ → Oxime", defaultTemplates[3], "环己酮肟", "相对积分 / 单个范围积分"],
+    ["NO₃⁻ → Oxime", defaultTemplates[2], "环己酮肟", "相对积分"],
+    ["NO₂⁻ → Oxime", defaultTemplates[3], "环己酮肟", "相对积分"],
   ])("maps %s through one display model", (_name, template, productLabel, detectionLabel) => {
     const model = build(template);
     expect(model.productLabel).toBe(productLabel);
@@ -172,6 +172,7 @@ describe("calculate view model", () => {
     const model = build(defaultTemplates[2], { curves });
     const primary = model.advancedModules.find((module) => module.key === "primary");
 
+    expect(primary?.editable).toBe(true);
     expect(primary?.curveSummaries?.map((curve) => curve.peakLabel)).toEqual([
       "1.35 ppm 积分区域",
       "1.95 ppm 积分区域",

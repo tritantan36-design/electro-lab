@@ -85,6 +85,7 @@ export function buildCalculateAdvancedInputPatch(
   template: ReactionTemplate,
 ): Partial<ExperimentInput> {
   if (module === "primary") {
+    if (template.product === "oxime") return { standardCurveId: draft.curveId };
     return {
       standardCurveId: draft.curveId,
       parameterOverrides: {

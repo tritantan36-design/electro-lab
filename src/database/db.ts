@@ -123,54 +123,39 @@ export const db = new ElectroLabDatabase();
 const LEGACY_OXIME_CURVE_ID = "curve-oxime-default";
 
 export async function ensureSeedData(): Promise<void> {
-  const templateCount = await db.reactionTemplates.count();
-  if (templateCount === 0) {
-    await db.reactionTemplates.bulkPut(defaultTemplates);
-  }
-
-  const curveCount = await db.standardCurves.count();
-  if (curveCount === 0) {
-    await db.standardCurves.bulkPut(defaultStandardCurves);
-  } else {
+  await db.transaction("rw", db.reactionTemplates, db.standardCurves, async () => {
+    const templates = await db.reactionTemplates.toArray();
+    const templateIds = new Set(templates.map((template) => template.id));
+    const missingTemplates = defaultTemplates.filter((template) => !templateIds.has(template.id));
+    if (missingTemplates.length) await db.reactionTemplates.bulkAdd(missingTemplates);
     const existing = await db.standardCurves.toArray();
     const existingIds = new Set(existing.map((curve) => curve.id));
-    const missingDefaults = defaultStandardCurves.filter((curve) => !existingIds.has(curve.id));
-    if (missingDefaults.length) await db.standardCurves.bulkPut(missingDefaults);
-
-    const normalizedCurves = (await db.standardCurves.toArray()).map((curve) => {
-      const normalized = normalizeStandardCurve(curve);
-      if (normalized.id !== LEGACY_OXIME_CURVE_ID) return normalized;
-      return {
-        ...normalized,
-        isDefault: false,
-        isActive: false,
-        status: "archived" as const,
-        archivedAt: normalized.archivedAt ?? new Date().toISOString(),
-      };
+    const missingDefaults = defaultStandardCurves.filter((curve) => !existingIds.has(curve.id)).map((curve) => ({
+      ...curve,
+      isDefault: curve.isDefault && !existing.some((item) => {
+        const normalized = normalizeStandardCurve(item);
+        return normalized.isDefault && normalized.type === curve.type && normalized.oximeNmrPeak === curve.oximeNmrPeak;
+      }),
+    }));
+    if (missingDefaults.length) await db.standardCurves.bulkAdd(missingDefaults);
+    // One-time legacy migration only. Never rewrite the entire curve collection on a read.
+    const legacy = existing.find((curve) => curve.id === LEGACY_OXIME_CURVE_ID && curve.status === undefined);
+    if (legacy) await db.standardCurves.update(legacy.id, {
+      isDefault: false, isActive: false, status: "archived", archivedAt: legacy.archivedAt ?? new Date().toISOString(),
     });
-    await db.standardCurves.bulkPut(normalizedCurves);
-  }
-
-  const templates = await db.reactionTemplates.toArray();
-  const templatesMissingRsd = templates.filter((template) => template.replicateRsdWarningPercent === undefined);
-  if (templatesMissingRsd.length) {
-    await db.reactionTemplates.bulkPut(
-      templatesMissingRsd.map((template) => ({
-        ...template,
-        replicateRsdWarningPercent: 5,
-        updatedAt: template.updatedAt,
-      })),
-    );
-  }
+    for (const template of templates) {
+      if (template.replicateRsdWarningPercent === undefined) {
+        await db.reactionTemplates.update(template.id, { replicateRsdWarningPercent: 5 });
+      }
+    }
+  });
 }
 
 export async function getTemplates(): Promise<ReactionTemplate[]> {
-  await ensureSeedData();
   return db.reactionTemplates.toArray();
 }
 
 export async function getCurves(): Promise<StandardCurve[]> {
-  await ensureSeedData();
   return (await db.standardCurves.toArray()).map(normalizeStandardCurve);
 }
 

@@ -398,6 +398,14 @@ export interface CalculationSnapshot {
   sourceSnapshot?: SourceSnapshot;
 }
 
+export interface ExperimentProvenance {
+  appVersion: string;
+  recordSchemaVersion: number;
+  snapshotVersion: number;
+  calculationVersion: string;
+  formulaVersion: string;
+}
+
 export interface ExperimentRecord {
   id: string;
   /** Stable, human-readable identifier assigned once when a new record is persisted. */
@@ -433,6 +441,12 @@ export interface ExperimentRecord {
   resultSnapshot?: CalculationResult | null;
   /** Complete immutable calculation contract for records created by snapshot-aware app versions. */
   calculationSnapshot?: CalculationSnapshot;
+  /** Original creation provenance. Older records may only have the legacy `provenance` field. */
+  creationProvenance?: ExperimentProvenance;
+  /** Version provenance for the result currently stored on this record; absent on legacy snapshots. */
+  calculationProvenance?: ExperimentProvenance;
+  /** @deprecated Legacy alias for creation provenance; absent provenance is valid legacy state. */
+  provenance?: ExperimentProvenance;
   revisionCount: number;
   sourceExperimentId?: string;
   /** Source record when this record was created by modifying an existing experiment. */

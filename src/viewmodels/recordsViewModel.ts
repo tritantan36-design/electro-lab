@@ -1,4 +1,4 @@
-import { normalizeLegacyRecord } from "@/src/calculations/replicates";
+import { createRecordNormalizer, type RecordNormalizer } from "@/src/utils/recordDerivation";
 import {
   applyRecordFilters,
   hasActiveRecordFilters,
@@ -9,7 +9,7 @@ import {
 import { buildCatalystOptions } from "@/src/features/insights/material";
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
 import type { ExperimentRecord, ReactionTemplate } from "@/src/types/domain";
-import { formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
+import { createDateTimeFormatter, formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
 
 export const recordTimeOptions: Array<{ value: RecordTimeFilter; label: string; description?: string }> = [
   { value: "all", label: "全部时间" },
@@ -93,8 +93,8 @@ function timeFilterLabel(filter: RecordTimeFilter, customStart: string, customEn
   return recordTimeOptions.find((option) => option.value === filter)?.label ?? "全部时间";
 }
 
-function buildRecordItem(record: ExperimentRecord): RecordListItemViewModel {
-  const normalized = normalizeLegacyRecord(record);
+function buildRecordItem(record: ExperimentRecord, dateLabel: typeof formatDateTime, normalize: RecordNormalizer): RecordListItemViewModel {
+  const normalized = normalize(record);
   const result = normalized.resultSnapshot;
   const template = normalized.parameterSnapshot.template;
   const stats = normalized.signalStatistics;
@@ -128,7 +128,7 @@ function buildRecordItem(record: ExperimentRecord): RecordListItemViewModel {
       `${formatCompact(normalized.chargeC, 2)} C`,
       `${formatCompact(normalized.durationSeconds, 0)} s`,
     ].join(" · "),
-    electrolyteMeta: template.product === "oxime" ? recordElectrolyte(normalized) ?? null : null,
+    electrolyteMeta: recordElectrolyte(normalized) ?? null,
     detection: {
       label: `${analyteLabel} ${signalLabel}`,
       value: count ? `${meanSd(stats.mean, stats.sd, 4)} · n=${count}` : "—",
@@ -139,7 +139,7 @@ function buildRecordItem(record: ExperimentRecord): RecordListItemViewModel {
       yieldValue,
       yieldUnit: summary?.yieldUnit ?? result?.yieldUnit ?? "",
     },
-    createdAtLabel: formatDateTime(normalized.createdAt),
+    createdAtLabel: dateLabel(normalized.createdAt),
   };
 }
 
@@ -155,7 +155,9 @@ export function buildRecordsViewModel({
   templates: ReactionTemplate[];
   now?: Date;
 }): RecordsViewModel {
-  const filteredRecords = applyRecordFilters(records, filters, now);
+  const dateLabel = createDateTimeFormatter();
+  const normalize = createRecordNormalizer();
+  const filteredRecords = applyRecordFilters(records, filters, now, normalize);
   const hasActiveFilters = hasActiveRecordFilters(filters);
   const materialSource = records.filter((record) => filters.showTrash ? Boolean(record.deletedAt) : !record.deletedAt);
   const reactionLabel = templates.find((template) => template.id === filters.reactionTemplateId)?.shortName ?? "全部反应";
@@ -163,7 +165,7 @@ export function buildRecordsViewModel({
 
   return {
     filteredRecords,
-    items: filteredRecords.map(buildRecordItem),
+    items: filteredRecords.map((record) => buildRecordItem(record, dateLabel, normalize)),
     recordCount: filteredRecords.length,
     recordCountLabel: filters.showTrash ? "回收站" : `共 ${filteredRecords.length} 条记录`,
     emptyState: filteredRecords.length

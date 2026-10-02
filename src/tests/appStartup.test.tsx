@@ -128,18 +128,19 @@ describe("mobile app startup rendering", () => {
 
     expect(html).toContain("实验计算");
     expect(html).toContain(defaultTemplates[0].shortName);
-    expect(html).toContain("实验数据");
+    expect(html).not.toContain("<h2>实验数据</h2>");
+    expect(html).not.toContain("<h2>检测数据</h2>");
     expect(html).toContain("保存实验记录");
     expect(html).toContain("记录");
     expect(html).toContain(">清空</button>");
-    expect(html.indexOf("检测数据")).toBeLessThan(html.indexOf(">清空</button>"));
+    expect(html.indexOf('class="product-detection-card"')).toBeLessThan(html.indexOf(">清空</button>"));
     expect(html).not.toContain("下一电位");
     expect(html).not.toContain("1 h 30 min");
     expect(html).not.toContain("quick-chips");
     expect(html).toContain('class="text-button advanced-edit-action"');
     expect(html).not.toContain("最近");
     expect(html).not.toContain("icon-button");
-    expect(html).toContain('<div class="section-heading data-heading"><h2>实验数据</h2></div><div class="form-list">');
+    expect(html).toContain('<section class="card input-card compact-input-card"><div class="form-list">');
   });
 
   it("renders when legacy records without signalValues are present", () => {
@@ -168,7 +169,8 @@ describe("mobile app startup rendering", () => {
   it("keeps NH3 startup available when nitrite byproduct is disabled", () => {
     const html = renderApp({ template: defaultTemplates[0], input: { nitriteByproduct: undefined } });
 
-    expect(html).toContain("添加 NO₂⁻检测");
+    expect(html).toContain("＋NO₂⁻ 检测");
+    expect(html).not.toContain("inline-add-row");
   });
 
   it("does not block startup when nitrite byproduct is enabled but nitrite curve is missing", () => {
@@ -364,9 +366,11 @@ describe("frozen record-detail analyte rendering", () => {
 
     [...primaryRecords, nitrateWithNitrite].forEach((record) => {
       const html = renderDetail(record);
-      expect(html.match(/检测数据与计算结果/g)).toHaveLength(1);
+      expect(html.match(/>检测与结果<\/h2>/g)).toHaveLength(1);
       expect(html.match(/class="record-analyte-section"/g)).toHaveLength(buildRecordDetailViewModel(record).analyteSections.length);
-      expect(html).toContain("analyte-section-heading");
+      expect(html).not.toContain('class="analyte-section-heading"');
+      expect(html).toContain("单次 FE");
+      expect(html).toContain("detection-result-divider");
     });
     expect(renderDetail(nitrateWithNitrite)).toContain("NO₂⁻");
 

@@ -5,11 +5,27 @@ import { calculateExperiment } from "@/src/calculations";
 import { db } from "@/src/database/db";
 import { persistNewExperimentRecord } from "@/src/database/experimentRecords";
 import { createBackupPayload, validateBackup } from "@/src/features/backup/backup";
-import { replaceDatabaseFromBackup } from "@/src/features/backup/restore";
+import { readDatabaseSnapshot } from "@/src/features/backup/databaseSnapshot";
+import { normalizeExperimentRecord } from "@/src/compatibility/experimentRecord";
+import { BackupRestoreError, replaceDatabaseFromBackup } from "@/src/features/backup/restore";
+import { setDefaultStandardCurveCommand } from "@/src/application/standardCurves/standardCurveCommands";
+import {
+  deleteExperimentDraft,
+  getExperimentDraft,
+  getExperimentRecord,
+  getExperimentRecordsByIds,
+  listAllExperimentRevisions,
+  persistExperimentDraft,
+  persistExperimentRecord,
+  persistExperimentRecords,
+  setExperimentDeletedAt,
+} from "@/src/database/repositories/experimentRepository";
+import { persistReactionTemplate } from "@/src/database/repositories/reactionTemplateRepository";
 import { buildCopiedExperimentInput, buildRevision, changedExperimentFields, revisionBelongsToExperiment } from "@/src/features/experiments/records";
 import { buildCalculationSnapshot, buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
-import type { ExperimentInput, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
+import type { ExperimentDraft, ExperimentInput, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
+import { buildExperimentProvenance } from "@/src/versioning/provenance";
 
 const template = defaultTemplates[0];
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
@@ -98,6 +114,48 @@ describe("real Dexie revision transactions", () => {
     expect(await db.experimentRecords.count()).toBe(1);
     expect(await db.experimentRevisions.count()).toBe(1);
     expect((await db.experimentRevisions.get("rev-new-1"))?.experimentId).toBe(record.id);
+  });
+
+  it("exposes Hook persistence through repositories rather than table access", async () => {
+    const record = makeRecord("repo-hook-record");
+    const repositoryTemplate = { ...template, id: "repo-hook-template" };
+    const draft: ExperimentDraft = {
+      id: "repo-hook-draft",
+      reactionTemplateId: template.id,
+      catalystName: "Cu-repository",
+      potentialV: -1,
+      durationSeconds: 3600,
+      chargeC: 100,
+      updatedAt: "2026-08-01T00:00:00.000Z",
+    };
+    const initialRevision = revision({ id: "repo-hook-revision", number: 1, after: record, action: "created", fields: ["initial"] });
+
+    try {
+      await persistReactionTemplate(repositoryTemplate);
+      await persistExperimentRecord(record);
+      await persistExperimentDraft(draft);
+      await db.experimentRevisions.add(initialRevision);
+      expect(await getExperimentDraft(draft.id)).toEqual(draft);
+
+      const now = "2026-08-01T01:00:00.000Z";
+      await setExperimentDeletedAt(record.id, now, now);
+      expect(await getExperimentRecord(record.id)).toMatchObject({ deletedAt: now, updatedAt: now });
+
+      const grouped = { ...record, parallelGroupId: "repo-group", parallelIndex: 1 };
+      await persistExperimentRecords([grouped]);
+      expect(await getExperimentRecordsByIds([record.id, "missing"])).toEqual([grouped, undefined]);
+      expect((await listAllExperimentRevisions()).some((item) => item.id === initialRevision.id)).toBe(true);
+
+      await deleteExperimentDraft(draft.id);
+      expect(await getExperimentDraft(draft.id)).toBeUndefined();
+    } finally {
+      await db.transaction("rw", db.reactionTemplates, db.experimentRecords, db.experimentDrafts, db.experimentRevisions, async () => {
+        await db.reactionTemplates.delete(repositoryTemplate.id);
+        await db.experimentRecords.delete(record.id);
+        await db.experimentDrafts.delete(draft.id);
+        await db.experimentRevisions.delete(initialRevision.id);
+      });
+    }
   });
 
   it("enforces unique non-empty experiment IDs while allowing legacy records without one", async () => {
@@ -267,6 +325,11 @@ describe("real Dexie revision transactions", () => {
     expect(await db.experimentRecords.toArray()).toEqual(beforeInvalid);
 
     const record = makeRecord("backup-B", 222);
+    const creationProvenance = { ...buildExperimentProvenance(template.product), appVersion: "1.0.10", formulaVersion: "formula-original" };
+    const calculationProvenance = buildExperimentProvenance(template.product);
+    record.provenance = creationProvenance;
+    record.creationProvenance = creationProvenance;
+    record.calculationProvenance = calculationProvenance;
     const parameterSnapshot = buildParameterSnapshot({ template, standardCurve: curve, calculatedAt: record.createdAt });
     record.parameterSnapshot = parameterSnapshot;
     record.calculationSnapshot = buildCalculationSnapshot({
@@ -275,15 +338,27 @@ describe("real Dexie revision transactions", () => {
       resultSnapshot: record.resultSnapshot,
       calculatedAt: record.createdAt,
     });
+    const savedRevision = revision({ id: "backup-rev-1", number: 1, after: record, action: "created", fields: ["initial"] });
+    const draft: ExperimentDraft = {
+      id: "backup-draft",
+      reactionTemplateId: template.id,
+      catalystName: "待测 Bi-CeOx",
+      potentialV: null,
+      durationSeconds: null,
+      chargeC: null,
+      updatedAt: "2026-08-22T00:00:00.000Z",
+    };
     const payload = createBackupPayload({
       appVersion: "1.0.24",
       versionCode: 25,
       buildId: "phase4b-test",
       records: [record],
       curves: [curve],
-      revisions: [],
+      revisions: [savedRevision],
       templates: [template],
       settings: {},
+      drafts: [draft],
+      includeDrafts: true,
       createdAt: "2026-08-22T00:00:00.000Z",
     });
 
@@ -293,9 +368,220 @@ describe("real Dexie revision transactions", () => {
     const report = await replaceDatabaseFromBackup(payload);
     const restored = await db.experimentRecords.toArray();
     expect(report.records).toBe(1);
+    expect(report.curves).toBe(1);
+    expect(report.templates).toBe(1);
+    expect(report.revisions).toBe(1);
+    expect(report.drafts).toBe(1);
     expect(restored.map((item) => item.id)).toEqual(["backup-B"]);
     expect(restored[0].chargeC).toBe(222);
     expect(restored[0].calculationSnapshot).toEqual(record.calculationSnapshot);
     expect(restored[0].resultSnapshot).toEqual(record.resultSnapshot);
+    expect(restored[0].creationProvenance).toEqual(creationProvenance);
+    expect(restored[0].calculationProvenance).toEqual(calculationProvenance);
+    expect((await db.experimentRevisions.toArray())[0].afterSnapshot?.calculationProvenance).toEqual(calculationProvenance);
+    expect(await db.standardCurves.toArray()).toEqual([curve]);
+    expect(await db.reactionTemplates.toArray()).toEqual([template]);
+    expect(await db.experimentRevisions.toArray()).toEqual([savedRevision]);
+    expect(await db.experimentDrafts.toArray()).toEqual([draft]);
+  });
+
+  it("rolls back all five database tables when backup replacement fails mid-transaction", async () => {
+    const existingRecord = makeRecord("rollback-original");
+    const existingRevision = revision({ id: "rollback-original-rev", number: 1, after: existingRecord, action: "created", fields: ["initial"] });
+    const existingDraft: ExperimentDraft = {
+      id: "rollback-original-draft",
+      reactionTemplateId: template.id,
+      catalystName: "原有草稿",
+      potentialV: -0.9,
+      durationSeconds: 120,
+      chargeC: null,
+      updatedAt: "2026-08-01T00:00:00.000Z",
+    };
+    const tables = [db.reactionTemplates, db.standardCurves, db.experimentRecords, db.experimentDrafts, db.experimentRevisions];
+    await db.transaction("rw", tables, async () => {
+      await Promise.all(tables.map((table) => table.clear()));
+      await db.reactionTemplates.put(template);
+      await db.standardCurves.put(curve);
+      await db.experimentRecords.put(existingRecord);
+      await db.experimentDrafts.put(existingDraft);
+      await db.experimentRevisions.put(existingRevision);
+    });
+    const before = {
+      templates: await db.reactionTemplates.toArray(),
+      curves: await db.standardCurves.toArray(),
+      records: await db.experimentRecords.toArray(),
+      drafts: await db.experimentDrafts.toArray(),
+      revisions: await db.experimentRevisions.toArray(),
+    };
+
+    const incomingRecord = makeRecord("rollback-incoming", 444);
+    const incomingRevision = revision({ id: "rollback-incoming-rev", number: 1, after: incomingRecord, action: "created", fields: ["initial"] });
+    const incomingDraft: ExperimentDraft = { ...existingDraft, id: "rollback-incoming-draft", catalystName: "导入草稿" };
+    const payload = createBackupPayload({
+      appVersion: "1.0.56",
+      versionCode: 57,
+      buildId: "restore-rollback-test",
+      records: [incomingRecord],
+      curves: [curve],
+      revisions: [incomingRevision],
+      templates: [template],
+      settings: {},
+      drafts: [incomingDraft],
+      includeDrafts: true,
+    });
+    const failIncomingRecord = (primaryKey: string | number) => {
+      if (primaryKey === incomingRecord.id) throw new Error("人工注入恢复中途写入失败");
+    };
+    db.experimentRecords.hook("creating").subscribe(failIncomingRecord);
+
+    try {
+      const failure = await replaceDatabaseFromBackup(payload).then(() => null, (error: unknown) => error);
+      expect(failure).toBeInstanceOf(BackupRestoreError);
+      expect(failure).toMatchObject({ phase: "database" });
+    } finally {
+      db.experimentRecords.hook("creating").unsubscribe(failIncomingRecord);
+    }
+
+    expect(await db.reactionTemplates.toArray()).toEqual(before.templates);
+    expect(await db.standardCurves.toArray()).toEqual(before.curves);
+    expect(await db.experimentRecords.toArray()).toEqual(before.records);
+    expect(await db.experimentDrafts.toArray()).toEqual(before.drafts);
+    expect(await db.experimentRevisions.toArray()).toEqual(before.revisions);
+  });
+
+  it("restores a supported dataVersion 4 backup and normalizes its legacy record", async () => {
+    const legacyRecord: ExperimentRecord = {
+      ...makeRecord("legacy-backup-record"),
+      signalValues: undefined,
+      signalStatistics: undefined,
+      replicateResults: undefined,
+      resultSummary: undefined,
+    };
+    const legacyRevision = revision({ id: "legacy-backup-rev", number: 1, after: legacyRecord, action: "created", fields: ["initial"] });
+    const legacyDraft: ExperimentDraft = {
+      id: "legacy-backup-draft",
+      reactionTemplateId: template.id,
+      catalystName: "历史草稿",
+      potentialV: -1,
+      durationSeconds: 900,
+      chargeC: null,
+      updatedAt: "2025-12-31T23:59:00.000Z",
+      signalValue: 0.421,
+    };
+    const legacyPayload = {
+      dataVersion: 4,
+      exportedAt: "2026-01-01T00:00:00.000Z",
+      records: [legacyRecord],
+      templates: [template],
+      curves: [curve],
+      revisions: [legacyRevision],
+      drafts: [legacyDraft],
+    };
+
+    const validation = validateBackup(legacyPayload);
+    expect(validation.ok).toBe(true);
+    const report = await replaceDatabaseFromBackup(legacyPayload);
+    const [restoredRecord] = await db.experimentRecords.toArray();
+
+    expect(report).toMatchObject({ records: 1, curves: 1, templates: 1, revisions: 1, drafts: 1 });
+    expect(restoredRecord.signalValues).toEqual([0.426]);
+    expect(restoredRecord.signalStatistics?.count).toBe(1);
+    expect(restoredRecord.replicateResults).toHaveLength(1);
+    expect(restoredRecord.resultSummary?.faradaicEfficiencyMean).toBe(legacyRecord.resultSnapshot?.faradaicEfficiencyPercent);
+    expect(restoredRecord.creationProvenance).toBeUndefined();
+    expect(restoredRecord.calculationProvenance).toBeUndefined();
+    expect(await db.standardCurves.toArray()).toEqual([curve]);
+    expect(await db.reactionTemplates.toArray()).toEqual([template]);
+    expect(await db.experimentRevisions.toArray()).toEqual([legacyRevision]);
+    expect(await db.experimentDrafts.toArray()).toEqual([legacyDraft]);
+
+    const restoredSnapshot = await readDatabaseSnapshot();
+    const reExported = createBackupPayload({
+      appVersion: "1.0.56",
+      versionCode: 57,
+      buildId: "legacy-round-trip-test",
+      records: restoredSnapshot.records.map(normalizeExperimentRecord),
+      curves: restoredSnapshot.curves,
+      revisions: restoredSnapshot.revisions,
+      templates: restoredSnapshot.templates,
+      drafts: restoredSnapshot.drafts,
+      settings: {},
+      includeDrafts: true,
+    });
+    expect(validateBackup(JSON.parse(JSON.stringify(reExported))).ok).toBe(true);
+    expect(reExported.data.experiments[0].signalValues).toEqual([0.426]);
+    expect(reExported.data.drafts?.[0].signalValue).toBe(0.421);
+  });
+
+  it("exports all database tables from one snapshot while record history and current curves are changing", async () => {
+    const nextCurve = { ...curve, id: "curve-snapshot-next", name: "Snapshot next", isDefault: false, version: 2 };
+    const oldRecord = makeRecord("snapshot-old-record");
+    const oldRevision = revision({ id: "snapshot-old-revision", number: 1, after: oldRecord, action: "created", fields: ["initial"] });
+    const newRecord = makeRecord("snapshot-new-record");
+    const newRevision = revision({ id: "snapshot-new-revision", number: 1, after: newRecord, action: "created", fields: ["initial"] });
+    const tables = [db.reactionTemplates, db.standardCurves, db.experimentRecords, db.experimentDrafts, db.experimentRevisions];
+    await db.transaction("rw", tables, async () => {
+      await Promise.all(tables.map((table) => table.clear()));
+      await db.reactionTemplates.put(template);
+      await db.standardCurves.bulkPut([curve, nextCurve]);
+      await db.experimentRecords.put(oldRecord);
+      await db.experimentRevisions.put(oldRevision);
+    });
+
+    let concurrentWrites: Promise<unknown> | undefined;
+    const startWritesAfterSnapshotBegins = (record: ExperimentRecord) => {
+      if (concurrentWrites) return record;
+      concurrentWrites = Dexie.ignoreTransaction(() => Promise.all([
+        db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+          await db.experimentRecords.put(newRecord);
+          await db.experimentRevisions.put(newRevision);
+        }),
+        setDefaultStandardCurveCommand(nextCurve.id),
+      ]));
+      return record;
+    };
+    db.experimentRecords.hook("reading").subscribe(startWritesAfterSnapshotBegins);
+    let snapshot: Awaited<ReturnType<typeof readDatabaseSnapshot>>;
+    try {
+      snapshot = await readDatabaseSnapshot();
+    } finally {
+      db.experimentRecords.hook("reading").unsubscribe(startWritesAfterSnapshotBegins);
+    }
+    await concurrentWrites;
+
+    expect(snapshot.records.map((record) => record.id)).toEqual([oldRecord.id]);
+    expect(snapshot.revisions.map((item) => item.id)).toEqual([oldRevision.id]);
+    expect(snapshot.templates).toEqual([template]);
+    expect(snapshot.curves).toHaveLength(2);
+    expect(snapshot.curves.filter((item) => item.type === "ammonia" && item.isDefault)).toHaveLength(1);
+    expect(snapshot.curves.find((item) => item.id === curve.id)?.isDefault).toBe(true);
+    expect(snapshot.curves.find((item) => item.id === nextCurve.id)?.isDefault).toBe(false);
+
+    const payload = createBackupPayload({
+      appVersion: "1.0.56",
+      versionCode: 57,
+      buildId: "consistent-snapshot-test",
+      records: snapshot.records.map(normalizeExperimentRecord),
+      curves: snapshot.curves,
+      revisions: snapshot.revisions,
+      templates: snapshot.templates,
+      drafts: snapshot.drafts,
+      settings: {},
+      includeDrafts: true,
+    });
+    expect(validateBackup(JSON.parse(JSON.stringify(payload))).ok).toBe(true);
+    expect(payload.data.experiments).toHaveLength(1);
+    expect(payload.data.experimentRevisions).toHaveLength(1);
+    expect(payload.data.reactionTemplates).toHaveLength(1);
+    expect(payload.data.experiments[0].parameterSnapshot.standardCurve.id).toBe(curve.id);
+    expect((await db.experimentRecords.toArray()).map((record) => record.id).sort()).toEqual([oldRecord.id, newRecord.id].sort());
+    expect((await db.experimentRevisions.toArray()).map((item) => item.id).sort()).toEqual([oldRevision.id, newRevision.id].sort());
+    expect((await db.standardCurves.get(nextCurve.id))?.isDefault).toBe(true);
+
+    const restored = await replaceDatabaseFromBackup(JSON.parse(JSON.stringify(payload)));
+    expect(restored).toMatchObject({ records: 1, curves: 2, templates: 1, revisions: 1, drafts: 0 });
+    expect((await db.experimentRecords.toArray()).map((record) => record.id)).toEqual([oldRecord.id]);
+    expect((await db.experimentRevisions.toArray()).map((item) => item.id)).toEqual([oldRevision.id]);
+    expect((await db.standardCurves.toArray()).filter((item) => item.isDefault)).toHaveLength(1);
   });
 });

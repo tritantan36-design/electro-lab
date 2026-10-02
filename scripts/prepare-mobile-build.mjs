@@ -11,6 +11,7 @@ await rm(resolve(dist, "sw.js"), { force: true });
 
 const requiredFiles = [
   "index.html",
+  "build-provenance.json",
   "manifest.webmanifest",
   "favicon.svg",
   "icon-192.png",

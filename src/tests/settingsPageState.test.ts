@@ -57,7 +57,7 @@ describe("settings page UI state", () => {
 
   it("keeps defaults, curves, backup services, and persistence outside the UI hook", () => {
     const hookSource = readFileSync("src/hooks/useSettingsPageState.ts", "utf8");
-    const pageSource = readFileSync("src/ui/pages/SettingsPage.tsx", "utf8");
+    const pageSource = readFileSync("src/ui/settings/SettingsPageContent.tsx", "utf8");
 
     expect(hookSource).not.toContain("createBackup");
     expect(hookSource).not.toContain("importBackup");
@@ -71,9 +71,9 @@ describe("settings page UI state", () => {
   });
 
   it("renders electron numbers as read-only definitions and keeps curves out of template details", () => {
-    const pageSource = readFileSync("src/ui/pages/SettingsPage.tsx", "utf8");
+    const pageSource = readFileSync("src/ui/settings/SettingsPageContent.tsx", "utf8");
     const start = pageSource.indexOf("function TemplateDetailPage");
-    const end = pageSource.indexOf("export function SettingsPage", start);
+    const end = pageSource.indexOf("export function SettingsPageContent", start);
     const detailSource = pageSource.slice(start, end);
 
     expect(detailSource).toContain("data-readonly-electron-definition");

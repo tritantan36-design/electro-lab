@@ -39,7 +39,7 @@ function makeRecord(
   if (!result || input.potentialV === null || input.durationSeconds === null || input.chargeC === null || input.signalValue === null) {
     throw new Error("invalid fixture");
   }
-  return {
+  const baseRecord: ExperimentRecord = {
     id,
     reactionTemplateId: input.reactionTemplateId,
     reactionTemplateName: template.name,
@@ -58,8 +58,8 @@ function makeRecord(
     parameterSnapshot: { template, standardCurve: curve },
     resultSnapshot: result,
     revisionCount: 0,
-    ...patch,
   };
+  return { ...baseRecord, ...patch };
 }
 
 const records = [

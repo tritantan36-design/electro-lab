@@ -1,4 +1,10 @@
 import { calculateExperiment } from "@/src/calculations";
+import {
+  isFiniteNumber,
+  mean as calculateMean,
+  relativeStandardDeviationPercent,
+  sampleStandardDeviation as calculateSampleStandardDeviation,
+} from "@/src/statistics";
 import type {
   AnomalyFlag,
   CalculationResult,
@@ -11,10 +17,10 @@ import type {
   StandardCurve,
 } from "@/src/types/domain";
 
-const DEFAULT_REPLICATE_RSD_WARNING_PERCENT = 5;
+import { evaluateFeReliability } from "@/src/features/experiments/reliability";
 
 export function validSignalValues(values: Array<number | null | undefined> | undefined): number[] {
-  return (values ?? []).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  return (values ?? []).filter(isFiniteNumber);
 }
 
 export function getInputSignalValues(input: ExperimentInput): number[] {
@@ -34,16 +40,11 @@ export function getRecordSignalValues(record: Pick<ExperimentRecord, "signalValu
 }
 
 export function sampleMean(values: number[]): number | null {
-  if (!values.length) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+  return calculateMean(values) ?? null;
 }
 
 export function sampleStandardDeviation(values: number[]): number | null {
-  if (values.length < 2) return null;
-  const mean = sampleMean(values);
-  if (mean === null) return null;
-  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
-  return Math.sqrt(variance);
+  return calculateSampleStandardDeviation(values) ?? null;
 }
 
 export function signalStatistics(values: number[]): SignalStatistics {
@@ -53,7 +54,7 @@ export function signalStatistics(values: number[]): SignalStatistics {
     count: values.length,
     mean,
     sd,
-    rsdPercent: mean === null || mean === 0 || sd === null ? null : (sd / Math.abs(mean)) * 100,
+    rsdPercent: relativeStandardDeviationPercent(values) ?? null,
   };
 }
 
@@ -93,9 +94,6 @@ function uniqueFlags(flags: AnomalyFlag[]): AnomalyFlag[] {
   return Array.from(new Set(flags));
 }
 
-function hasParallelVariation(stats: SignalStatistics): boolean {
-  return stats.count > 1 && stats.rsdPercent !== null && stats.rsdPercent >= 2 * DEFAULT_REPLICATE_RSD_WARNING_PERCENT;
-}
 
 export function calculateExperimentReplicates(params: {
   input: ExperimentInput;
@@ -127,10 +125,8 @@ export function calculateExperimentReplicates(params: {
   if (!resultSummary) return null;
 
   const stats = signalStatistics(signalValues);
-  const rsdLimit = template.replicateRsdWarningPercent ?? DEFAULT_REPLICATE_RSD_WARNING_PERCENT;
-  const extraFlags: AnomalyFlag[] = [];
-  if (stats.rsdPercent !== null && stats.rsdPercent > rsdLimit) extraFlags.push("RSD_OVER_THRESHOLD");
-  if (hasParallelVariation(stats)) extraFlags.push("PARALLEL_VARIATION");
+  const reliability = evaluateFeReliability(replicateResults.map((item) => item.result.faradaicEfficiencyPercent));
+  const extraFlags: AnomalyFlag[] = reliability.exceeded ? ["PARALLEL_VARIATION"] : [];
 
   const first = replicateResults[0].result;
   const result: CalculationResult = {

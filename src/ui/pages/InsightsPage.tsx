@@ -1,13 +1,10 @@
 "use client";
+import { readPreference, writePreference } from "@/src/platform/preferences";
+
 
 import {
   AlertTriangle,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
@@ -21,100 +18,28 @@ import {
   YAxis,
 } from "recharts";
 import { MaterialFilter } from "@/src/components/filters/MaterialFilter";
+import { FilterChip } from "@/src/ui/shared/FilterChip";
+import { ExpandableListRow } from "@/src/ui/shared/ExpandableListRow";
+import { InsightCoreSummary } from "@/src/ui/shared/InsightCoreSummary";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
+import { SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { type InsightTimeRangeKey } from "@/src/features/insights/material";
 import type { ElectrolyteComparisonInsight } from "@/src/features/insights/electrolyteComparison";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useRecordDetailNavigation } from "@/src/hooks/useRecordDetailNavigation";
+import { useBackLayer } from "@/src/navigation/useBackLayer";
 import { RecordDetailPage } from "@/src/ui/pages/RecordDetailPage";
 import { downloadText, recordsToCsv } from "@/src/utils/export";
 import { sanitizeFilenamePart } from "@/src/features/experiments/experimentIdentity";
 import {
   buildInsightsViewModel,
-  type InsightCalendarRecordRow,
-  type InsightHeadline,
+  insightRecordRow,
   type InsightRawRecordRow,
 } from "@/src/viewmodels/insightsViewModel";
 import { formatCompact, formatNumber } from "@/src/utils/format";
 import type { MaterialBestPerformance } from "@/src/viewmodels/insightsViewModel";
 
 type LabApi = ReturnType<typeof useElectroLab>;
-
-function FilterChip({
-  label,
-  active,
-  onClick,
-  onClear,
-  className = "",
-}: {
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-  onClear?: () => void;
-  className?: string;
-}) {
-  return (
-    <button className={`filter-chip ${className} ${active ? "active" : ""}`} onClick={onClick}>
-      <span>{label}</span>
-      {active && onClear ? (
-        <X
-          size={15}
-          onClick={(event) => {
-            event.stopPropagation();
-            onClear();
-          }}
-        />
-      ) : (
-        <ChevronDown size={16} />
-      )}
-    </button>
-  );
-}
-
-function SingleSelectSheet<T extends string>({
-  title,
-  options,
-  value,
-  onSelect,
-  onClose,
-  rowClassName = "",
-  hideSelectionIndicator = false,
-}: {
-  title: string;
-  options: Array<{ value: T; label: string; description?: string }>;
-  value: T;
-  onSelect: (value: T) => void | false;
-  onClose: () => void;
-  rowClassName?: string;
-  hideSelectionIndicator?: boolean;
-}) {
-  return (
-    <BottomSheet title={title} onClose={onClose}>
-      <div className="select-list">
-        {options.map((option) => {
-          const selected = option.value === value;
-          const renderCheck = !hideSelectionIndicator;
-          return (
-            <button
-              key={option.value}
-              className={`select-row ${rowClassName} ${selected ? "active" : ""}`}
-              onClick={() => {
-                const shouldClose = onSelect(option.value);
-                if (shouldClose !== false) onClose();
-              }}
-            >
-              {renderCheck ? <span className="select-check">{selected ? <Check size={17} /> : null}</span> : null}
-              <span className="select-row-copy">
-                <strong>{option.label}</strong>
-                {option.description ? <em>{option.description}</em> : null}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </BottomSheet>
-  );
-}
 
 const insightTimeOptions: Array<{ value: InsightTimeRangeKey; label: string; description?: string }> = [
   { value: "all", label: "全部时间" },
@@ -162,105 +87,41 @@ function CustomDateSheet({
   );
 }
 
-function CalendarPanel({ recordGroups }: { recordGroups: Record<string, InsightCalendarRecordRow[]> }) {
-  const now = new Date();
-  const [cursor, setCursor] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const year = cursor.getFullYear();
-  const month = cursor.getMonth();
-  const monthText = `${year} 年 ${month + 1} 月`;
-  const firstWeekday = new Date(year, month, 1).getDay();
-  const days = new Date(year, month + 1, 0).getDate();
-  const cells = Array.from({ length: firstWeekday + days }, (_, index) =>
-    index < firstWeekday ? null : new Date(year, month, index - firstWeekday + 1),
-  );
-  const selectedRecords = selectedDay ? recordGroups[selectedDay] ?? [] : [];
-
-  return (
-    <section className="card">
-      <div className="section-heading">
-        <h2>
-          <CalendarDays size={18} />
-          实验日历
-        </h2>
-        <div className="calendar-nav">
-          <button onClick={() => setCursor(new Date(year, month - 1, 1))} aria-label="上个月">
-            <ChevronLeft size={18} />
-          </button>
-          <strong>{monthText}</strong>
-          <button onClick={() => setCursor(new Date(year, month + 1, 1))} aria-label="下个月">
-            <ChevronRight size={18} />
-          </button>
-        </div>
-      </div>
-      <div className="calendar-grid">
-        {["日", "一", "二", "三", "四", "五", "六"].map((day) => (
-          <span className="calendar-week" key={day}>
-            {day}
-          </span>
-        ))}
-        {cells.map((day, index) => {
-          const key = day ? day.toISOString().slice(0, 10) : `blank-${index}`;
-          const count = day ? recordGroups[key]?.length ?? 0 : 0;
-          const hasWarn = day ? recordGroups[key]?.some((record) => record.needsReview) : false;
-          return (
-            <button
-              key={key}
-              disabled={!day}
-              className={`calendar-day ${selectedDay === key ? "active" : ""}`}
-              onClick={() => day && setSelectedDay(key)}
-            >
-              {day ? day.getDate() : ""}
-              {count ? <i className={hasWarn ? "warn" : ""}>{count}</i> : null}
-            </button>
-          );
-        })}
-      </div>
-      <div className="calendar-summary">
-        {selectedDay ? `${selectedDay} · ${selectedRecords.length} 条实验` : "点击有标记日期查看当天实验"}
-      </div>
-      {selectedRecords.slice(0, 3).map((record) => (
-        <div className="mini-record" key={record.id}>
-          <strong>{record.catalystName}</strong>
-          <span>{record.reactionLabel}</span>
-          <b>{record.feLabel}</b>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function MaterialPerformanceRanking({
+export function MaterialPerformanceRanking({
   items,
   expandedMaterial,
   onToggle,
+  onOpenRecord,
 }: {
   items: MaterialBestPerformance[];
   expandedMaterial: string | null;
   onToggle: (material: string) => void;
+  onOpenRecord: (recordId: string) => void;
 }) {
   return (
     <section className="card material-ranking-card">
-      <div className="section-heading">
-        <h2>材料最佳性能</h2>
-      </div>
-      <div className="material-ranking-list">
+
+      <div className="material-ranking-list divider-list">
         {items.map((item) => {
           const expanded = expandedMaterial === item.material;
           return (
-            <div className={`material-ranking-item ${expanded ? "active" : ""}`} key={item.material}>
-              <button className="material-ranking-summary" onClick={() => onToggle(item.material)} aria-expanded={expanded}>
+            <div className="material-ranking-item" key={item.material}>
+              <button className="material-ranking-summary selectable-list-summary" onClick={() => onToggle(item.material)} aria-expanded={expanded}>
                 <span className="material-rank">{item.rank}</span>
                 <span className="material-ranking-main">
                   <strong>{item.material}</strong>
-                  <span>
-                    最佳电位 {formatCompact(item.bestPotential, 3)} V · n={item.replicateCount}
-                    {item.sdFE === null ? "" : ` · SD ${formatNumber(item.sdFE, 2)}%`}
-                  </span>
-                  <i style={{ width: `${Math.max(0, Math.min(100, item.meanFE))}%` }} />
                 </span>
                 <b>{formatNumber(item.meanFE, 2)}%</b>
               </button>
+              {expanded ? (
+                <div className="material-best-condition-details">
+                  <p className="representative-result">Mean FE {formatNumber(item.meanFE, 2)}% · n={item.replicateCount}</p>
+                  {item.conditionRows
+                    .filter((row) => row.label === "电位" || row.label === "电解液 / 反应物条件")
+                    .map((row) => <div className="material-best-condition-row" key={row.label}><span>{row.label === "电解液 / 反应物条件" ? "电解液" : row.label}</span><strong>{row.value}</strong></div>)}
+                  <ExperimentRows records={item.rawRecords} onOpenRecord={onOpenRecord} />
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -284,30 +145,10 @@ function ComparisonContext({ context }: {
       <strong>{context.reactionLabel} · {context.materialLabel}</strong>
       <em>
         {context.dateRangeLabel}
-        {context.electrolyteConditionCount === null ? "" : ` · ${context.electrolyteConditionCount} 种电解液条件`}
+        {context.electrolyteConditionCount === null ? "" : ` · ${context.electrolyteConditionCount} 种电解液`}
         {` · ${context.validRecordCount} 条有效记录`}
       </em>
     </section>
-  );
-}
-
-function InsightHeadlineLine({ headline }: { headline: InsightHeadline }) {
-  const uncertainty = headline.sdFE === null ? "" : ` ± ${formatNumber(headline.sdFE, 2)}%`;
-  if (headline.type === "best-material") {
-    return (
-      <p className="insight-headline">
-        <span>最佳材料</span>
-        <strong>{headline.material}</strong>
-        <em>FE {formatNumber(headline.meanFE, 2)}%{uncertainty} · {formatCompact(headline.bestPotential, 3)} V · n={headline.n}</em>
-      </p>
-    );
-  }
-  return (
-    <p className="insight-headline">
-      <span>最佳电位</span>
-      <strong>{formatCompact(headline.potential, 3)} V</strong>
-      <em>FE {formatNumber(headline.meanFE, 2)}%{uncertainty} · n={headline.n}</em>
-    </p>
   );
 }
 
@@ -316,11 +157,16 @@ function ElectrolyteComparisonPanel({
   accentColor,
   selectedPotential,
   onSelectPotential,
+  records, onOpenRecord, expanded, onToggle,
 }: {
   insight: ElectrolyteComparisonInsight;
   accentColor: string;
   selectedPotential: number | null;
   onSelectPotential: (potential: number) => void;
+  records: InsightRawRecordRow[];
+  onOpenRecord: (id: string) => void;
+  expanded: Record<string, boolean>;
+  onToggle: (key: string, open: boolean) => void;
 }) {
   const selectedGroup = insight.groups.find((group) => group.potential === selectedPotential)
     ?? insight.groups.find((group) => group.potential === insight.defaultPotential)
@@ -335,7 +181,7 @@ function ElectrolyteComparisonPanel({
       <div className="electrolyte-comparison-heading">
         <div>
           <h2>电解液对比</h2>
-          <p>同电位 · {formatCompact(selectedGroup.potential, 3)} V</p>
+          <p>同电位 · {formatCompact(selectedGroup.potential, 3)} V · 各电解液最佳 Mean FE</p>
         </div>
         {insight.groups.length > 1 ? (
           <div className="electrolyte-potential-selector" role="group" aria-label="电解液对比电位">
@@ -352,60 +198,37 @@ function ElectrolyteComparisonPanel({
           </div>
         ) : null}
       </div>
-      <div className="electrolyte-comparison-rows">
+      <div className="electrolyte-comparison-rows divider-list">
         {selectedGroup.rows.map((row) => (
-          <div className="electrolyte-comparison-row" key={row.electrolyteKey}>
+          <ExpandableListRow className="insight-condition-disclosure" key={row.electrolyteKey} open={Boolean(expanded[`electrolyte-${selectedGroup.potential}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`electrolyte-${selectedGroup.potential}-${row.electrolyteKey}`, open)} summary={<span className="electrolyte-comparison-row">
             <span>{row.electrolyteLabel}</span>
             <strong>
               {formatNumber(row.meanFe, 2)}%
               {row.n > 1 && row.sd !== null ? <em> ± {formatNumber(row.sd, 2)}% · n={row.n}</em> : null}
-            </strong>
-          </div>
+            </strong></span>}>
+            <p className="representative-result">Mean FE {formatNumber(row.meanFe, 2)}% · n={row.n}</p>
+            <ConditionRows rows={row.conditionRows} />
+            <ExperimentRows records={records.filter((record) => row.recordIds.includes(record.id))} onOpenRecord={onOpenRecord} />
+            {row.allRecordIds.length > row.recordIds.length ? <ExpandableListRow open={Boolean(expanded[`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`, open)} summary={<>全部对应实验（{row.allRecordIds.length}）<ChevronRight size={16} /></>}><ExperimentRows records={records.filter((record) => row.allRecordIds.includes(record.id))} onOpenRecord={onOpenRecord} /></ExpandableListRow> : null}
+          </ExpandableListRow>
         ))}
       </div>
     </section>
   );
 }
 
-function RawRecordsPanel({
-  records,
-  expanded,
-  contextLabel,
-  onToggle,
-  onOpenRecord,
-}: {
-  records: InsightRawRecordRow[];
-  expanded: boolean;
-  contextLabel?: string;
-  onToggle: () => void;
-  onOpenRecord: (recordId: string) => void;
-}) {
-  return (
-    <section className="card insight-raw-records">
-      <button className="insight-raw-toggle" onClick={onToggle} aria-expanded={expanded} disabled={!records.length}>
-        <span>
-          <strong>原始实验{records.length ? `（${records.length}）` : ""}</strong>
-          <em>{contextLabel ?? (records.length ? "最佳电位对应实验" : "当前范围暂无可追溯实验")}</em>
-        </span>
-        <ChevronRight className={expanded ? "expanded" : ""} size={19} />
-      </button>
-      {expanded ? (
-        <div className="insight-raw-list">
-          {records.map((record) => (
-            <button className="insight-raw-record-row" key={record.id} onClick={() => onOpenRecord(record.id)} data-record-id={record.id}>
-              <span>{record.dateLabel}</span>
-              <span>{record.potentialLabel}</span>
-              <strong>{record.valueLabel}</strong>
-              <ChevronRight size={17} />
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </section>
-  );
+export function ExperimentRows({ records, onOpenRecord }: { records: InsightRawRecordRow[]; onOpenRecord: (id: string) => void }) {
+  return <div className="insight-linked-experiments"><h4>对应实验（{records.length}）</h4>
+    <div className="divider-list">{records.map((record) => <button type="button" className="insight-raw-record-row" key={record.id} data-record-id={record.id} onClick={() => onOpenRecord(record.id)}>
+      <span>{record.dateLabel}</span><span>{record.potentialLabel}</span><strong>{record.valueLabel}</strong><ChevronRight size={17} />
+    </button>)}</div></div>;
+}
+function ConditionRows({ rows }: { rows: MaterialBestPerformance["conditionRows"] }) {
+  return <div>{rows.filter((row) => !["材料", "反应"].includes(row.label)).map((row) =>
+    <div className="material-best-condition-row" key={row.label}><span>{row.label === "电解液 / 反应物条件" ? "电解液" : row.label}</span><strong>{row.value}</strong></div>)}</div>;
 }
 
-function InsightsSummary({ metrics }: { metrics: Array<{ key: string; label: string; value: string }> }) {
+function InsightsSummary({ metrics }: { metrics: Array<{ key: string; label: string; value: string; unit?: string }> }) {
   return (
     <section className="card insights-summary-card">
       <div className="section-heading">
@@ -416,6 +239,7 @@ function InsightsSummary({ metrics }: { metrics: Array<{ key: string; label: str
           <div className="insights-summary-cell" key={metric.key}>
             <span>{metric.label}</span>
             <strong>{metric.value}</strong>
+            {metric.unit ? <small>{metric.unit}</small> : null}
           </div>
         ))}
       </div>
@@ -428,10 +252,12 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   onToast: (message: string) => void;
   onOpenCalculator: () => void;
 }) {
-  const savedCatalyst = typeof window === "undefined" ? null : window.localStorage.getItem("electro-insight-catalyst");
-  const savedReaction = typeof window === "undefined" ? null : window.localStorage.getItem("electro-insight-reaction");
-  const savedRange = typeof window === "undefined" ? null : window.localStorage.getItem("electro-insight-range");
-  const savedElectrolyte = typeof window === "undefined" ? null : window.localStorage.getItem("electro-insight-electrolyte");
+  const [{ savedCatalyst, savedReaction, savedRange, savedElectrolyte }] = useState(() => ({
+    savedCatalyst: readPreference("electro-insight-catalyst"),
+    savedReaction: readPreference("electro-insight-reaction"),
+    savedRange: readPreference("electro-insight-range"),
+    savedElectrolyte: readPreference("electro-insight-electrolyte"),
+  }));
   const [selectedCatalyst, setSelectedCatalyst] = useState(() => (savedCatalyst && savedCatalyst !== "all" ? savedCatalyst : ""));
   const [reactionFilter, setReactionFilter] = useState(() => savedReaction ?? "all");
   const [timeRange, setTimeRange] = useState<InsightTimeRangeKey>(() =>
@@ -439,18 +265,23 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
       ? savedRange
       : "last12",
   );
-  const [customStart, setCustomStart] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("electro-insight-start") ?? ""));
-  const [customEnd, setCustomEnd] = useState(() => (typeof window === "undefined" ? "" : window.localStorage.getItem("electro-insight-end") ?? ""));
+  const [customStart, setCustomStart] = useState(() => (typeof window === "undefined" ? "" : readPreference("electro-insight-start") ?? ""));
+  const [customEnd, setCustomEnd] = useState(() => (typeof window === "undefined" ? "" : readPreference("electro-insight-end") ?? ""));
   const [electrolyteFilter, setElectrolyteFilter] = useState(savedElectrolyte ?? "");
   const [openSheet, setOpenSheet] = useState<"reaction" | "range" | "customRange" | "electrolyte" | "exclusions" | null>(null);
-  const [expandedRawGroup, setExpandedRawGroup] = useState<string | null>(null);
+  const [expandedExperiments, setExpandedExperiments] = useState<Record<string, boolean>>({});
+  const toggleExperiments = (key: string, open: boolean) => setExpandedExperiments((current) => current[key] === open ? current : { ...current, [key]: open });
   const [expandedMaterial, setExpandedMaterial] = useState<string | null>(null);
   const [electrolyteComparisonPotential, setElectrolyteComparisonPotential] = useState<number | null>(null);
   const insightScrollY = useRef(0);
   const shouldRestoreInsightScroll = useRef(false);
   const navigation = useRecordDetailNavigation(lab.records);
+  useBackLayer("internal", () => {
+    if (Object.values(expandedExperiments).some(Boolean)) setExpandedExperiments({});
+    else setExpandedMaterial(null);
+  }, !navigation.selectedRecord && Boolean(Object.values(expandedExperiments).some(Boolean) || expandedMaterial));
   const resetInsightDetailState = () => {
-    setExpandedRawGroup(null);
+    setExpandedExperiments({});
     setExpandedMaterial(null);
     setElectrolyteComparisonPotential(null);
   };
@@ -470,18 +301,15 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
     }),
     [customEnd, customStart, electrolyteFilter, lab.electrolyteTemplates, lab.records, lab.templates, reactionFilter, selectedCatalyst, timeRange],
   );
-  const selectedRanking = expandedMaterial
-    ? viewModel.materialRanking.find((item) => item.material === expandedMaterial) ?? null
-    : null;
 
   useEffect(() => {
-    window.localStorage.setItem("electro-insight-catalyst", viewModel.effectiveCatalyst);
-    window.localStorage.setItem("electro-insight-reaction", reactionFilter);
-    window.localStorage.setItem("electro-insight-range", timeRange);
-    window.localStorage.setItem("electro-insight-start", customStart);
-    window.localStorage.setItem("electro-insight-end", customEnd);
-    window.localStorage.setItem("electro-insight-electrolyte", viewModel.isOximeReaction ? viewModel.selectedElectrolyte : "");
-  }, [customEnd, customStart, reactionFilter, timeRange, viewModel.effectiveCatalyst, viewModel.isOximeReaction, viewModel.selectedElectrolyte]);
+    writePreference("electro-insight-catalyst", viewModel.effectiveCatalyst);
+    writePreference("electro-insight-reaction", reactionFilter);
+    writePreference("electro-insight-range", timeRange);
+    writePreference("electro-insight-start", customStart);
+    writePreference("electro-insight-end", customEnd);
+    writePreference("electro-insight-electrolyte", viewModel.selectedElectrolyte);
+  }, [customEnd, customStart, reactionFilter, timeRange, viewModel.effectiveCatalyst, viewModel.selectedElectrolyte]);
 
   useEffect(() => {
     if (navigation.selectedRecord || !shouldRestoreInsightScroll.current) return;
@@ -580,7 +408,6 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
               resetInsightDetailState();
             }}
           />
-          {viewModel.isOximeReaction ? (
             <FilterChip
               className="electrolyte-filter-chip"
               label={viewModel.selectedElectrolyteLabel}
@@ -591,7 +418,6 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
                 resetInsightDetailState();
               }}
             />
-          ) : null}
         </div>
       </section>
 
@@ -626,8 +452,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           ) : null}
           <section className="card insight-analysis-card">
             <div className="section-heading"><h2>核心分析</h2></div>
-            {viewModel.insightHeadline ? <InsightHeadlineLine headline={viewModel.insightHeadline} /> : null}
-            <p className="muted-copy">{viewModel.selectedCatalystLabel} · {viewModel.selectedFeLabel} vs 电位</p>
+            <InsightCoreSummary summary={viewModel.coreAnalysis} />
             {viewModel.chartSeries.feByPotential.length ? (
               <div className="chart-box">
                 <ResponsiveContainer>
@@ -636,15 +461,33 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
                     <XAxis dataKey="potential" name="电位" unit=" V" tickLine={false} />
                     <YAxis dataKey="mean" name={viewModel.selectedFeLabel} unit="%" tickLine={false} />
                     <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-                    <Scatter data={viewModel.chartSeries.feByPotential} fill="var(--accent)">
+                    <Scatter data={viewModel.potentialExperiments.map((point) => point.best)} fill="var(--accent)">
                       <ErrorBar dataKey="sd" width={6} stroke="var(--accent)" direction="y" />
                     </Scatter>
                   </ScatterChart>
                 </ResponsiveContainer>
               </div>
             ) : <p className="empty-state">当前筛选记录中没有可用的{viewModel.selectedFeLabel}数据。</p>}
+            <h3 className="subsection-title">各电位实验</h3>
+            <div className="divider-list">{viewModel.potentialExperiments.map(({ potential, best, otherConditions, allRecords }) => {
+              const key = `potential-${potential}`;
+              return <ExpandableListRow className="insight-condition-disclosure" key={key} open={Boolean(expandedExperiments[key])} onToggle={(open) => toggleExperiments(key, open)} summary={<><strong>{formatCompact(potential, 3)} V</strong><span>最佳 FE {formatNumber(best.mean, 2)}% <ChevronRight size={16} /></span></>}>
+                <p className="representative-result">Mean FE {formatNumber(best.mean, 2)}% · n={best.count}</p>
+                <ConditionRows rows={best.conditionRows ?? []} />
+                <ExperimentRows records={best.rawRecords} onOpenRecord={openInsightRecord} />
+                {otherConditions.length ? <ExpandableListRow open={Boolean(expandedExperiments[`${key}-others`])} onToggle={(open) => toggleExperiments(`${key}-others`, open)} summary={<>其他条件（{otherConditions.length}）<ChevronRight size={16} /></>}>
+                  <div className="divider-list">{otherConditions.map((condition) => <div className="other-condition" key={condition.key}>
+                    <ConditionRows rows={condition.conditionRows ?? []} />
+                    <p className="representative-result">Mean FE {formatNumber(condition.mean, 2)}% · n={condition.count}</p>
+                    <ExperimentRows records={condition.rawRecords} onOpenRecord={openInsightRecord} />
+                  </div>)}</div>
+                </ExpandableListRow> : null}
+                {allRecords.length > best.rawRecords.length ? <ExpandableListRow open={Boolean(expandedExperiments[`${key}-all`])} onToggle={(open) => toggleExperiments(`${key}-all`, open)} summary={<>该电位全部实验（{allRecords.length}）<ChevronRight size={16} /></>}>
+                  <ExperimentRows records={allRecords} onOpenRecord={openInsightRecord} />
+                </ExpandableListRow> : null}
+              </ExpandableListRow>;
+            })}</div>
           </section>
-          <CalendarPanel recordGroups={viewModel.calendarRecordGroups} />
         </section>
       ) : null}
 
@@ -652,12 +495,12 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
         <section className="insight-core-stack" aria-label="核心分析">
           <div className="insight-core-intro">
             <h2>核心分析</h2>
-            {viewModel.insightHeadline ? <InsightHeadlineLine headline={viewModel.insightHeadline} /> : null}
           </div>
           <MaterialPerformanceRanking
             items={viewModel.materialRanking}
             expandedMaterial={expandedMaterial}
             onToggle={(material) => setExpandedMaterial((current) => current === material ? null : material)}
+            onOpenRecord={openInsightRecord}
           />
         </section>
       ) : null}
@@ -668,27 +511,10 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           accentColor={viewModel.selectedReactionTemplate?.accentColor ?? "var(--accent)"}
           selectedPotential={electrolyteComparisonPotential}
           onSelectPotential={setElectrolyteComparisonPotential}
-        />
-      ) : null}
-
-      {viewModel.mode === "single-material" && viewModel.isFilterComplete && viewModel.filteredRecords.length ? (
-        <RawRecordsPanel
-          records={viewModel.primaryRawRecords}
-          expanded={expandedRawGroup === "best-potential"}
-          onToggle={() => setExpandedRawGroup((current) => current === "best-potential" ? null : "best-potential")}
+          records={viewModel.filteredRecords.map(insightRecordRow)}
           onOpenRecord={openInsightRecord}
-        />
-      ) : null}
-
-      {viewModel.mode === "all-materials" && viewModel.isFilterComplete && viewModel.materialRanking.length ? (
-        <RawRecordsPanel
-          records={selectedRanking?.rawRecords ?? []}
-          expanded={Boolean(selectedRanking)}
-          contextLabel={selectedRanking
-            ? `${selectedRanking.material} · ${formatCompact(selectedRanking.bestPotential, 3)} V`
-            : "选择上方材料查看最佳电位支撑实验"}
-          onToggle={() => selectedRanking && setExpandedMaterial(null)}
-          onOpenRecord={openInsightRecord}
+          expanded={expandedExperiments}
+          onToggle={toggleExperiments}
         />
       ) : null}
 
@@ -702,7 +528,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           value={reactionFilter}
           onSelect={(value) => {
             setReactionFilter(value);
-            if (lab.templates.find((template) => template.id === value)?.product !== "oxime") {
+            if (value !== reactionFilter) {
               setElectrolyteFilter("");
             }
             resetInsightDetailState();
@@ -742,7 +568,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           onClose={() => setOpenSheet(null)}
         />
       ) : null}
-      {openSheet === "electrolyte" && viewModel.isOximeReaction ? (
+      {openSheet === "electrolyte" ? (
         <SingleSelectSheet
           title="选择电解液"
           options={[
@@ -757,6 +583,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           onClose={() => setOpenSheet(null)}
           rowClassName="electrolyte-option-row"
           hideSelectionIndicator
+          copyClassName="select-row-copy"
         />
       ) : null}
       {openSheet === "customRange" ? (

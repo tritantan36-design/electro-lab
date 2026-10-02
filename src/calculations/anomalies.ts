@@ -39,7 +39,7 @@ export function anomalyLabel(flag: AnomalyFlag): string {
     NEGATIVE_CONCENTRATION: "浓度为负值，请检查标曲和检测信号",
     SIGNAL_OUT_OF_RANGE: "计算浓度超出当前标准曲线有效范围，请检查稀释倍数或重新配制样品",
     RSD_OVER_THRESHOLD: "平行数据 RSD 超过模板阈值，建议复核检测重复性",
-    PARALLEL_VARIATION: "平行样差异明显，请检查移液、显色或积分过程",
+    PARALLEL_VARIATION: "检测平行 FE 极差超过当前阈值，建议复核",
     YIELD_HIGH: "产率偏高，请复核时间、面积和浓度",
     INVALID_RESULT: "结果不是有效数值",
     NO2_CURVE_MISSING: "尚未设置默认亚硝酸根标曲",
@@ -78,7 +78,7 @@ export function anomalyDetail(flag: AnomalyFlag): { title: string; description: 
       checks: ["复核移液和显色时间", "检查仪器读数稳定性", "必要时重新检测同一样品"],
     },
     PARALLEL_VARIATION: {
-      description: "平行样之间差异明显，结果仍会保存但建议人工复核。",
+      description: "各检测平行最终 FE 的最大值减最小值超过当前允许的最大 FE 极差（百分点），结果仍可保存但建议复核。",
       checks: ["查看每个平行样原始值", "检查是否误填单位或小数点"],
     },
     YIELD_HIGH: {

@@ -1,9 +1,9 @@
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
+import { createRecordNormalizer, type RecordNormalizer } from "@/src/utils/recordDerivation";
 import {
   buildCatalystOptions,
   buildDateRange,
   buildMaterialInsight,
-  aggregateAmmoniaFeByPotential,
   emptyMaterialInsight,
   type InsightTimeRangeKey,
   type PotentialAggregatePoint,
@@ -21,7 +21,9 @@ import {
   recordMatchesElectrolyteKey,
 } from "@/src/features/insights/electrolyteFilter";
 import { buildElectrolyteComparisonInsight } from "@/src/features/insights/electrolyteComparison";
-import { formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
+import { aggregateFeByCompleteCondition, getCompleteConditionKey, type ConditionAggregatePoint } from "@/src/features/insights/bestCondition";
+import { createDateTimeFormatter, formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
+
 
 export interface InsightsFilters {
   catalystName: string;
@@ -51,20 +53,16 @@ export interface MaterialBestPerformance {
   replicateCount: number;
   recordIds: string[];
   rawRecords: InsightRawRecordRow[];
+  conditionRows: ConditionAggregatePoint["conditionRows"];
 }
 
 export interface InsightPotentialSeriesPoint extends PotentialAggregatePoint {
   key: string;
   rawRecords: InsightRawRecordRow[];
+  conditionRows: ConditionAggregatePoint["conditionRows"];
 }
 
-export interface InsightCalendarRecordRow {
-  id: string;
-  catalystName: string;
-  reactionLabel: string;
-  feLabel: string;
-  needsReview: boolean;
-}
+
 
 export type InsightHeadline =
   | {
@@ -101,19 +99,22 @@ function mapPotentialSeries(
   points: PotentialAggregatePoint[],
   records: ExperimentRecord[],
   metric: "fe" | "yield",
+  dateLabel: typeof formatDateTime,
+  normalize: RecordNormalizer,
 ): InsightPotentialSeriesPoint[] {
   const recordById = new Map(records.map((record) => [record.id, record]));
   return points.map((point) => ({
     ...point,
-    key: `${metric}-${point.potential}`,
+    key: `${metric}-${point.conditionKey ?? point.potential}`,
+    conditionRows: aggregateFeByCompleteCondition(point.recordIds.flatMap((id) => recordById.get(id) ? [recordById.get(id)!] : []), normalize)[0]?.conditionRows ?? [],
     rawRecords: point.recordIds.flatMap((id) => {
       const record = recordById.get(id);
       if (!record) return [];
-      const summary = normalizeLegacyRecord(record).resultSummary;
+      const summary = normalize(record).resultSummary;
       const value = metric === "fe" ? summary?.faradaicEfficiencyMean : summary?.yieldRateMean;
       return [{
         id,
-        dateLabel: formatDateTime(record.createdAt),
+        dateLabel: dateLabel(record.createdAt),
         materialLabel: record.catalystName,
         potentialLabel: `${formatCompact(record.potentialV, 3)} V`,
         valueLabel:
@@ -127,16 +128,29 @@ function mapPotentialSeries(
   }));
 }
 
-function buildMaterialRanking(records: ExperimentRecord[]): MaterialBestPerformance[] {
+function formatInsightRecordRow(record: ExperimentRecord, dateLabel: typeof formatDateTime, normalize: RecordNormalizer): InsightRawRecordRow {
+  const summary = normalize(record).resultSummary;
+  return { id: record.id, dateLabel: dateLabel(record.createdAt), materialLabel: record.catalystName,
+    potentialLabel: `${formatCompact(record.potentialV, 3)} V`,
+    valueLabel: summary ? `${formatNumber(summary.faradaicEfficiencyMean, 2)}%` : "—" };
+}
+
+export function insightRecordRow(record: ExperimentRecord): InsightRawRecordRow {
+  return formatInsightRecordRow(record, formatDateTime, normalizeLegacyRecord);
+}
+
+function buildMaterialRanking(records: ExperimentRecord[], dateLabel: typeof formatDateTime, normalize: RecordNormalizer): MaterialBestPerformance[] {
   const groups = new Map<string, ExperimentRecord[]>();
   records.forEach((record) => {
     const material = record.catalystName.trim();
     if (!material) return;
-    groups.set(material, [...(groups.get(material) ?? []), record]);
+    const group = groups.get(material) ?? [];
+    group.push(record);
+    groups.set(material, group);
   });
 
   const ranked = Array.from(groups.entries()).flatMap(([material, materialRecords]) => {
-    const best = aggregateAmmoniaFeByPotential(materialRecords).reduce<PotentialAggregatePoint | null>(
+    const best = aggregateFeByCompleteCondition(materialRecords, normalize).reduce<ConditionAggregatePoint | null>(
       (current, point) => current === null || point.mean > current.mean ? point : current,
       null,
     );
@@ -149,29 +163,14 @@ function buildMaterialRanking(records: ExperimentRecord[]): MaterialBestPerforma
       sdFE: best.sd,
       replicateCount: best.count,
       recordIds: best.recordIds,
-      rawRecords: mapPotentialSeries([best], materialRecords, "fe")[0]?.rawRecords ?? [],
+      rawRecords: mapPotentialSeries([best], materialRecords, "fe", dateLabel, normalize)[0]?.rawRecords ?? [],
+      conditionRows: best.conditionRows,
     }];
   });
 
   return ranked
     .sort((a, b) => b.meanFE - a.meanFE || a.material.localeCompare(b.material, "zh-CN"))
     .map((item, index) => ({ ...item, rank: index + 1 }));
-}
-
-function buildCalendarRecordGroups(records: ExperimentRecord[]): Record<string, InsightCalendarRecordRow[]> {
-  return records.reduce<Record<string, InsightCalendarRecordRow[]>>((groups, record) => {
-    const summary = normalizeLegacyRecord(record).resultSummary;
-    const key = record.createdAt.slice(0, 10);
-    const row: InsightCalendarRecordRow = {
-      id: record.id,
-      catalystName: record.catalystName,
-      reactionLabel: record.parameterSnapshot.template.shortName,
-      feLabel: summary ? `${formatNumber(summary.faradaicEfficiencyMean, 2)}%` : "—",
-      needsReview: record.status === "needsReview",
-    };
-    groups[key] = [...(groups[key] ?? []), row];
-    return groups;
-  }, {});
 }
 
 export function buildInsightsViewModel({
@@ -187,16 +186,20 @@ export function buildInsightsViewModel({
   filters: InsightsFilters;
   now?: Date;
 }) {
+  const dateLabel = createDateTimeFormatter();
+  const normalize = createRecordNormalizer();
   const activeRecords = records.filter((record) => !record.deletedAt);
   const selectedReactionTemplate = templates.find((template) => template.id === filters.reactionTemplateId);
   const isOximeReaction = selectedReactionTemplate?.product === "oxime";
-  const selectedElectrolyte = isOximeReaction && filters.electrolyte
+  const selectedElectrolyte = filters.electrolyte
     ? normalizeElectrolyteKey(filters.electrolyte)
     : "";
   const currentElectrolyteTemplates = selectedReactionTemplate && isElectrolyteTemplateOwnerId(selectedReactionTemplate.id)
-    ? electrolyteTemplates[selectedReactionTemplate.id]
+    ? electrolyteTemplates[selectedReactionTemplate.id].filter((item) => !item.hidden)
     : [];
-  const electrolyteOptions = buildInsightElectrolyteOptions(activeRecords, currentElectrolyteTemplates);
+  const electrolyteOptions = buildInsightElectrolyteOptions(
+    activeRecords.filter((record) => filters.reactionTemplateId === "all" || record.reactionTemplateId === filters.reactionTemplateId), currentElectrolyteTemplates,
+  );
   const selectedElectrolyteOption = electrolyteOptions.find((option) => option.value === selectedElectrolyte);
   const conditionFilteredRecords = selectedElectrolyte
     ? activeRecords.filter((record) => recordMatchesElectrolyteKey(record, selectedElectrolyte))
@@ -226,14 +229,14 @@ export function buildInsightsViewModel({
         catalystName: effectiveCatalyst || "all",
         reactionTemplateId: filters.reactionTemplateId,
         range: dateRange,
-      })
+      }, normalize)
     : emptyMaterialInsight(dateRange);
   const chartSeries = {
-    feByPotential: mapPotentialSeries(insight.feByPotential, insight.records, "fe"),
-    yieldByPotential: mapPotentialSeries(insight.yieldByPotential, insight.records, "yield"),
+    feByPotential: mapPotentialSeries(insight.feByPotential, insight.records, "fe", dateLabel, normalize),
+    yieldByPotential: mapPotentialSeries(insight.yieldByPotential, insight.records, "yield", dateLabel, normalize),
   };
   const materialRanking = mode === "all-materials" && isFilterComplete
-    ? buildMaterialRanking(insight.records)
+    ? buildMaterialRanking(insight.records, dateLabel, normalize)
     : [];
   const bestPotential = mode === "single-material"
     ? chartSeries.feByPotential.reduce<InsightPotentialSeriesPoint | null>(
@@ -261,16 +264,54 @@ export function buildInsightsViewModel({
         }
       : null;
   const electrolyteComparison = isOximeReaction && mode === "single-material" && !selectedElectrolyte
-    ? buildElectrolyteComparisonInsight(insight.records, currentElectrolyteTemplates)
+    ? buildElectrolyteComparisonInsight(insight.records, currentElectrolyteTemplates, normalize)
     : null;
-  const summaryMetrics = [
-    { key: "total", label: "实验总数", value: String(insight.summary.totalCount) },
-    { key: "valid", label: "有效实验", value: String(insight.summary.effectiveCount) },
-    { key: "average-fe", label: `平均 ${selectedFeLabel}`, value: insight.summary.avgFe === null ? "—" : `${formatNumber(insight.summary.avgFe, 1)}%` },
-    { key: "maximum-fe", label: `最高 ${selectedFeLabel}`, value: insight.summary.maxFe === null ? "—" : `${formatNumber(insight.summary.maxFe, 1)}%` },
-    { key: "average-yield", label: "平均产率", value: insight.summary.avgYield === null ? "—" : formatNumber(insight.summary.avgYield, 2) },
-    { key: "anomaly", label: "异常实验", value: String(insight.summary.anomalyCount) },
-  ];
+  const conditionCounts = new Map<string, number>();
+  insight.records.forEach((record) => {
+    const key = getCompleteConditionKey(record);
+    conditionCounts.set(key, (conditionCounts.get(key) ?? 0) + 1);
+  });
+  const maximumFe = { key: "maximum-fe", label: "最高 FE", value: insight.summary.maxFe === null ? "—" : `${formatNumber(insight.summary.maxFe, 1)}%` };
+  const total = { key: "total", label: "实验总数", value: String(insight.summary.totalCount) };
+  const valid = { key: "valid", label: "有效实验", value: String(insight.summary.effectiveCount) };
+  const yieldUnit = insight.assessment.comparisonMeta.yieldUnit;
+  const materialCount = new Set(insight.records.map((record) => record.catalystName.trim()).filter(Boolean)).size;
+  const parallelGroupCount = [...conditionCounts.values()].filter((count) => count >= 2).length;
+  const potentialCount = new Set(insight.records.map((record) => record.potentialV).filter(Number.isFinite)).size;
+  const coreAnalysis = {
+    mode,
+    materialCount,
+    potentialCount,
+    parallelGroupCount,
+    coverageLabel: mode === "all-materials"
+      ? `${materialCount} 种材料 · 最佳条件性能排序`
+      : `${potentialCount} 个电位 · ${parallelGroupCount ? `${parallelGroupCount} 组平行实验` : "暂无平行实验"}`,
+    bestPotentialLabel: bestPotential ? `${formatNumber(bestPotential.potential, 2)} V` : null,
+    feLabel: bestPotential
+      ? `FE ${formatNumber(bestPotential.mean, 2)}%${bestPotential.count > 1 && bestPotential.sd !== null ? ` ± ${formatNumber(bestPotential.sd, 2)}%` : ""} · n=${bestPotential.count}`
+      : null,
+  };
+  const summaryMetrics: Array<{ key: string; label: string; value: string; unit?: string }> = mode === "all-materials"
+    ? [
+        maximumFe,
+        { key: "materials", label: "材料数", value: String(materialCount) },
+        valid,
+        total,
+        { key: "conditions", label: "测试条件数", value: String(conditionCounts.size) },
+        { key: "anomaly", label: "异常实验", value: String(insight.summary.anomalyCount) },
+      ]
+    : [
+        maximumFe,
+        { key: "average-fe", label: "平均 FE", value: insight.summary.avgFe === null ? "—" : `${formatNumber(insight.summary.avgFe, 1)}%` },
+        {
+          key: "average-yield", label: "平均产率",
+          value: insight.summary.avgYield === null ? "—" : `${formatNumber(insight.summary.avgYield, 2)}${yieldUnit === "%" ? "%" : ""}`,
+          unit: insight.summary.avgYield !== null && yieldUnit && yieldUnit !== "%" ? yieldUnit : undefined,
+        },
+        total,
+        valid,
+        { key: "parallel-groups", label: "平行实验组", value: String(parallelGroupCount) },
+      ];
   const emptyState =
     materialOptions.length === 0
       ? { kind: "no-records" as const, lines: ["暂无实验记录"] }
@@ -317,7 +358,11 @@ export function buildInsightsViewModel({
     },
     isFilterComplete,
     filteredRecords: insight.records,
-    calendarRecordGroups: buildCalendarRecordGroups(insight.records),
+    potentialExperiments: [...new Set(chartSeries.feByPotential.map((point) => point.potential))].sort((a, b) => a - b).map((potential) => {
+      const conditions = chartSeries.feByPotential.filter((point) => point.potential === potential);
+      const best = conditions.reduce((current, point) => point.mean > current.mean ? point : current);
+      return { potential, best, otherConditions: conditions.filter((point) => point !== best), allRecords: insight.records.filter((record) => record.potentialV === potential).map((record) => formatInsightRecordRow(record, dateLabel, normalize)) };
+    }),
     chartSeries,
     rawRecordGroups: {
       feByPotential: chartSeries.feByPotential.map((point) => ({ key: point.key, records: point.rawRecords })),
@@ -327,13 +372,14 @@ export function buildInsightsViewModel({
     summary: insight.summary,
     summaryMetrics,
     insightHeadline,
+    coreAnalysis,
     materialRanking,
     electrolyteComparison,
     assessment: insight.assessment,
     exclusionRows: insight.assessment.excludedRecords.map((item) => ({
       id: item.record.id,
       catalystName: item.record.catalystName,
-      detail: `${formatDateTime(item.record.createdAt)} · ${item.record.id}`,
+      detail: `${dateLabel(item.record.createdAt)} · ${item.record.id}`,
       reasons: item.reasons.join("、"),
     })),
     scopeStats: {

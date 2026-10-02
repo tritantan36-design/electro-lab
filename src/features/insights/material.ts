@@ -1,5 +1,8 @@
-import { normalizeLegacyRecord } from "@/src/calculations/replicates";
+import { createRecordNormalizer, type RecordNormalizer } from "@/src/utils/recordDerivation";
 import type { ExperimentRecord, ReactionTemplate } from "@/src/types/domain";
+import { mean, sampleStandardDeviation } from "@/src/statistics";
+import { getCompleteConditionKey } from "./bestCondition";
+import { toLocalDateKey } from "@/src/utils/localDate";
 
 export type InsightTimeRangeKey = "all" | "last3" | "last6" | "last12" | "year" | "custom";
 
@@ -63,6 +66,7 @@ export interface DailyCountPoint {
 }
 
 export interface PotentialAggregatePoint {
+  conditionKey?: string;
   potential: number;
   mean: number;
   sd: number | null;
@@ -111,36 +115,24 @@ function parseMonth(yyyyMm: string): Date {
   return new Date(year, month - 1, 1);
 }
 
-function mean(values: number[]): number | null {
-  if (!values.length) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
-function sampleSd(values: number[]): number | null {
-  if (values.length < 2) return null;
-  const average = mean(values);
-  if (average === null) return null;
-  return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / (values.length - 1));
-}
-
 function finiteValues(values: number[]): number[] {
   return values.filter((value) => Number.isFinite(value));
 }
 
-function resultFe(record: ExperimentRecord): number {
-  return normalizeLegacyRecord(record).resultSummary?.faradaicEfficiencyMean ?? Number.NaN;
+function resultFe(record: ExperimentRecord, normalize: RecordNormalizer): number {
+  return normalize(record).resultSummary?.faradaicEfficiencyMean ?? Number.NaN;
 }
 
-function resultYield(record: ExperimentRecord): number {
-  return normalizeLegacyRecord(record).resultSummary?.yieldRateMean ?? Number.NaN;
+function resultYield(record: ExperimentRecord, normalize: RecordNormalizer): number {
+  return normalize(record).resultSummary?.yieldRateMean ?? Number.NaN;
 }
 
 function finiteKey(value: number | null | undefined): string {
   return typeof value === "number" && Number.isFinite(value) ? value.toPrecision(12) : "none";
 }
 
-export function checkRecordComparability(records: ExperimentRecord[]): ComparabilityReport {
-  const normalized = records.map(normalizeLegacyRecord);
+export function checkRecordComparability(records: ExperimentRecord[], normalize = createRecordNormalizer()): ComparabilityReport {
+  const normalized = records.map(normalize);
   const reactionKeys = new Set(normalized.map((record) => record.reactionTemplateId));
   const concentrationUnits = new Set(normalized.map((record) => record.resultSummary?.concentrationUnit).filter(Boolean));
   const yieldUnits = new Set(normalized.map((record) => record.resultSummary?.yieldUnit).filter(Boolean));
@@ -173,9 +165,9 @@ export function checkRecordComparability(records: ExperimentRecord[]): Comparabi
   };
 }
 
-export function assessInsightComparability(records: ExperimentRecord[]): InsightComparabilityAssessment {
+export function assessInsightComparability(records: ExperimentRecord[], normalize = createRecordNormalizer()): InsightComparabilityAssessment {
   const active = activeRecords(records);
-  const comparability = checkRecordComparability(active);
+  const comparability = checkRecordComparability(active, normalize);
   const excluded = new Map<string, InsightExcludedRecord>();
   const addReason = (record: ExperimentRecord, reason: string) => {
     const current = excluded.get(record.id) ?? { record, reasons: [] };
@@ -183,8 +175,8 @@ export function assessInsightComparability(records: ExperimentRecord[]): Insight
     excluded.set(record.id, current);
   };
   const ammoniaFeRecords = active.filter((record) => {
-    const normalized = normalizeLegacyRecord(record);
-    const value = resultFe(normalized);
+    const normalized = normalize(record);
+    const value = resultFe(normalized, normalize);
     if (!Number.isFinite(value)) {
       addReason(record, "缺少有效 NH₃ FE");
       return false;
@@ -196,8 +188,8 @@ export function assessInsightComparability(records: ExperimentRecord[]): Insight
     return true;
   });
   const yieldRecords = active.filter((record) => {
-    const normalized = normalizeLegacyRecord(record);
-    const value = resultYield(normalized);
+    const normalized = normalize(record);
+    const value = resultYield(normalized, normalize);
     if (!Number.isFinite(value)) {
       addReason(record, "缺少有效产率");
       return false;
@@ -215,7 +207,7 @@ export function assessInsightComparability(records: ExperimentRecord[]): Insight
   if (!comparability.comparable) {
     active.forEach((record) => comparability.reasons.forEach((reason) => addReason(record, reason)));
   }
-  const first = active[0] ? normalizeLegacyRecord(active[0]) : null;
+  const first = active[0] ? normalize(active[0]) : null;
   const firstSnapshot = first?.parameterSnapshot;
   const comparisonMeta = {
     reactionTemplateId: first?.reactionTemplateId ?? null,
@@ -319,7 +311,7 @@ export function aggregateExperimentCountByDate(records: ExperimentRecord[]): Dai
   records.forEach((record) => {
     const time = new Date(record.createdAt).getTime();
     if (!Number.isFinite(time)) return;
-    const key = record.createdAt.slice(0, 10);
+    const key = toLocalDateKey(new Date(record.createdAt));
     groups.set(key, (groups.get(key) ?? 0) + 1);
   });
   return Array.from(groups.entries())
@@ -333,17 +325,18 @@ function aggregateByPotential(records: ExperimentRecord[], valueForRecord: (reco
     if (!Number.isFinite(record.potentialV)) return;
     const value = valueForRecord(record);
     if (!Number.isFinite(value)) return;
-    const key = record.potentialV.toPrecision(12);
+    const key = getCompleteConditionKey(record);
     const current = groups.get(key) ?? { potential: record.potentialV, values: [], recordIds: [] };
     current.values.push(value);
     current.recordIds.push(record.id);
     groups.set(key, current);
   });
-  return Array.from(groups.values())
-    .map((group) => ({
+  return Array.from(groups.entries())
+    .map(([conditionKey, group]) => ({
+      conditionKey,
       potential: group.potential,
       mean: mean(group.values) ?? Number.NaN,
-      sd: sampleSd(group.values),
+      sd: sampleStandardDeviation(group.values) ?? null,
       count: group.values.length,
       recordIds: group.recordIds,
     }))
@@ -351,31 +344,31 @@ function aggregateByPotential(records: ExperimentRecord[], valueForRecord: (reco
     .sort((a, b) => a.potential - b.potential);
 }
 
-export function aggregateAmmoniaFeByPotential(records: ExperimentRecord[]): PotentialAggregatePoint[] {
-  return aggregateByPotential(records, resultFe);
+export function aggregateAmmoniaFeByPotential(records: ExperimentRecord[], normalize = createRecordNormalizer()): PotentialAggregatePoint[] {
+  return aggregateByPotential(records, (record) => resultFe(record, normalize));
 }
 
-export function aggregateYieldByPotential(records: ExperimentRecord[]): PotentialAggregatePoint[] {
-  return aggregateByPotential(records, resultYield);
+export function aggregateYieldByPotential(records: ExperimentRecord[], normalize = createRecordNormalizer()): PotentialAggregatePoint[] {
+  return aggregateByPotential(records, (record) => resultYield(record, normalize));
 }
 
-function summarizeGroup(records: ExperimentRecord[], comparability: ComparabilityReport): InsightSummary {
-  const feValues = finiteValues(records.map(resultFe));
-  const yieldValues = finiteValues(records.map(resultYield));
+function summarizeGroup(records: ExperimentRecord[], comparability: ComparabilityReport, normalize: RecordNormalizer): InsightSummary {
+  const feValues = finiteValues(records.map((record) => resultFe(record, normalize)));
+  const yieldValues = finiteValues(records.map((record) => resultYield(record, normalize)));
   return {
     totalCount: records.length,
     effectiveCount: records.filter((record) => record.status === "normal").length,
     anomalyCount: records.filter((record) => record.status === "needsReview").length,
-    avgFe: comparability.comparable ? mean(feValues) : null,
+    avgFe: comparability.comparable ? mean(feValues) ?? null : null,
     maxFe: !comparability.comparable || !feValues.length ? null : Math.max(...feValues),
-    avgYield: comparability.comparable ? mean(yieldValues) : null,
+    avgYield: comparability.comparable ? mean(yieldValues) ?? null : null,
     mixedReaction: comparability.reactionCount > 1,
     comparable: comparability.comparable,
     comparabilityReasons: comparability.reasons,
   };
 }
 
-function monthlyReactionGroups(records: ExperimentRecord[], templates: ReactionTemplate[]) {
+function monthlyReactionGroups(records: ExperimentRecord[], templates: ReactionTemplate[], normalize: RecordNormalizer) {
   const byReaction = new Map<string, ExperimentRecord[]>();
   records.forEach((record) => {
     byReaction.set(record.reactionTemplateId, [...(byReaction.get(record.reactionTemplateId) ?? []), record]);
@@ -386,8 +379,8 @@ function monthlyReactionGroups(records: ExperimentRecord[], templates: ReactionT
       reactionTemplateId,
       reactionLabel: template?.shortName ?? group[0]?.reactionTemplateName ?? reactionTemplateId,
       count: group.length,
-      avgFe: mean(finiteValues(group.map(resultFe))) ?? 0,
-      avgYield: mean(finiteValues(group.map(resultYield))) ?? 0,
+      avgFe: mean(finiteValues(group.map((record) => resultFe(record, normalize)))) ?? 0,
+      avgYield: mean(finiteValues(group.map((record) => resultYield(record, normalize)))) ?? 0,
     };
   });
 }
@@ -397,30 +390,30 @@ export function summarizeMonthlyInsights(params: {
   templates: ReactionTemplate[];
   range: DateRange;
   mixedReaction: boolean;
-}): MonthlyInsight[] {
+}, normalize = createRecordNormalizer()): MonthlyInsight[] {
   const { records, templates, range, mixedReaction } = params;
   const groups = new Map<string, ExperimentRecord[]>();
   records.forEach((record) => {
-    const key = record.createdAt.slice(0, 7);
+    const key = monthKey(new Date(record.createdAt));
     groups.set(key, [...(groups.get(key) ?? []), record]);
   });
 
   return monthKeysInRange(range).map((month) => {
     const group = groups.get(month) ?? [];
-    const feValues = finiteValues(group.map(resultFe));
-    const yieldValues = finiteValues(group.map(resultYield));
+    const feValues = finiteValues(group.map((record) => resultFe(record, normalize)));
+    const yieldValues = finiteValues(group.map((record) => resultYield(record, normalize)));
     return {
       month,
       records: group,
       count: group.length,
       effectiveCount: group.filter((record) => record.status === "normal").length,
       anomalyCount: group.filter((record) => record.status === "needsReview").length,
-      avgFe: mixedReaction ? null : mean(feValues),
+      avgFe: mixedReaction ? null : mean(feValues) ?? null,
       maxFe: mixedReaction || !feValues.length ? null : Math.max(...feValues),
       minFe: mixedReaction || !feValues.length ? null : Math.min(...feValues),
-      avgYield: mixedReaction ? null : mean(yieldValues),
+      avgYield: mixedReaction ? null : mean(yieldValues) ?? null,
       maxYield: mixedReaction || !yieldValues.length ? null : Math.max(...yieldValues),
-      byReaction: mixedReaction ? monthlyReactionGroups(group, templates) : [],
+      byReaction: mixedReaction ? monthlyReactionGroups(group, templates, normalize) : [],
     };
   });
 }
@@ -431,18 +424,19 @@ export function buildMaterialInsight(params: {
   catalystName: string;
   reactionTemplateId: string;
   range: DateRange;
-}) {
+}, normalize = createRecordNormalizer()) {
   const filteredRecords = filterInsightRecords(params);
-  const comparability = checkRecordComparability(filteredRecords);
-  const assessment = assessInsightComparability(filteredRecords);
+  const comparability = checkRecordComparability(filteredRecords, normalize);
+  const assessment = assessInsightComparability(filteredRecords, normalize);
   const mixedReaction = !comparability.comparable;
   const monthly = summarizeMonthlyInsights({
     records: filteredRecords,
     templates: params.templates,
     range: params.range,
     mixedReaction,
-  });
-  const scatterPoints: InsightPoint[] = assessment.ammoniaFeRecords.filter((record) => assessment.yieldRecords.some((item) => item.id === record.id)).map((record) => {
+  }, normalize);
+  const yieldRecordIds = new Set(assessment.yieldRecords.map((record) => record.id));
+  const scatterPoints: InsightPoint[] = assessment.ammoniaFeRecords.filter((record) => yieldRecordIds.has(record.id)).map((record) => {
     const template = params.templates.find((item) => item.id === record.reactionTemplateId);
     return {
       id: record.id,
@@ -450,20 +444,21 @@ export function buildMaterialInsight(params: {
       reactionTemplateId: record.reactionTemplateId,
       reactionLabel: template?.shortName ?? record.reactionTemplateName,
       potential: record.potentialV,
-      fe: resultFe(record),
-      yieldRate: resultYield(record),
+      fe: resultFe(record, normalize),
+      yieldRate: resultYield(record, normalize),
       createdAt: record.createdAt,
     };
   }).filter((point) => Number.isFinite(point.potential) && Number.isFinite(point.fe) && Number.isFinite(point.yieldRate));
 
   return {
     records: filteredRecords,
-    summary: summarizeGroup(filteredRecords, comparability),
+    summary: summarizeGroup(filteredRecords, comparability, normalize),
     monthly,
     scatterPoints,
     dailyCounts: aggregateExperimentCountByDate(assessment.experimentCountRecords),
-    feByPotential: comparability.comparable ? aggregateAmmoniaFeByPotential(assessment.ammoniaFeRecords) : [],
-    yieldByPotential: comparability.comparable ? aggregateYieldByPotential(assessment.yieldRecords) : [],
+    // Different conditions are independent points, not a reason to pool or suppress them.
+    feByPotential: comparability.reactionCount <= 1 ? aggregateAmmoniaFeByPotential(assessment.ammoniaFeRecords, normalize) : [],
+    yieldByPotential: comparability.reactionCount <= 1 && comparability.yieldUnitCount <= 1 ? aggregateYieldByPotential(assessment.yieldRecords, normalize) : [],
     comparability,
     assessment,
   };

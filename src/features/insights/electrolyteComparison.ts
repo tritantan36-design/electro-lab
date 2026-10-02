@@ -1,6 +1,7 @@
 import { recordElectrolyte, type OximeElectrolyteTemplate } from "@/src/features/experiments/electrolytes";
 import { buildInsightElectrolyteOptions, normalizeElectrolyteKey } from "@/src/features/insights/electrolyteFilter";
-import { aggregateAmmoniaFeByPotential } from "@/src/features/insights/material";
+import { aggregateFeByCompleteCondition } from "@/src/features/insights/bestCondition";
+import { createRecordNormalizer } from "@/src/utils/recordDerivation";
 import type { ExperimentRecord } from "@/src/types/domain";
 
 export interface ElectrolyteComparisonRow {
@@ -9,6 +10,9 @@ export interface ElectrolyteComparisonRow {
   meanFe: number;
   sd: number | null;
   n: number;
+  recordIds: string[];
+  allRecordIds: string[];
+  conditionRows: import("@/src/features/insights/bestCondition").ConditionAggregatePoint["conditionRows"];
 }
 
 export interface ElectrolyteComparisonGroup {
@@ -24,6 +28,7 @@ export interface ElectrolyteComparisonInsight {
 export function buildElectrolyteComparisonInsight(
   records: readonly ExperimentRecord[],
   currentTemplates: readonly OximeElectrolyteTemplate[] = [],
+  normalize = createRecordNormalizer(),
 ): ElectrolyteComparisonInsight | null {
   const labels = new Map(
     buildInsightElectrolyteOptions(records, currentTemplates).map((option) => [option.value, option.label]),
@@ -51,7 +56,8 @@ export function buildElectrolyteComparisonInsight(
   const groups = Array.from(potentialGroups.values())
     .map(({ potential, electrolytes }) => {
       const rows = Array.from(electrolytes.entries()).flatMap(([electrolyteKey, groupRecords]) => {
-        const aggregate = aggregateAmmoniaFeByPotential(groupRecords)[0];
+        // One representative complete condition per electrolyte; never pool unlike controls.
+        const aggregate = aggregateFeByCompleteCondition(groupRecords, normalize).sort((a, b) => b.mean - a.mean)[0];
         if (!aggregate) return [];
         return [{
           electrolyteKey,
@@ -59,6 +65,9 @@ export function buildElectrolyteComparisonInsight(
           meanFe: aggregate.mean,
           sd: aggregate.sd,
           n: aggregate.count,
+          recordIds: aggregate.recordIds,
+          allRecordIds: groupRecords.map((record) => record.id),
+          conditionRows: aggregate.conditionRows,
         }];
       }).sort((a, b) => b.meanFe - a.meanFe || a.electrolyteLabel.localeCompare(b.electrolyteLabel, "zh-CN"));
       return { potential, rows };

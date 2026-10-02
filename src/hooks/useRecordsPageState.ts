@@ -1,4 +1,5 @@
 "use client";
+import { readJsonPreference, writeJsonPreference } from "@/src/platform/preferences";
 
 import { useEffect, useReducer } from "react";
 import type { RecordFilterState } from "@/src/features/experiments/filters";
@@ -33,7 +34,7 @@ export function defaultRecordFilters(saved: Partial<RecordFilterState> = {}): Re
 export function loadRecordFilters(): RecordFilterState {
   if (typeof window === "undefined") return defaultRecordFilters();
   try {
-    const saved = JSON.parse(window.localStorage.getItem("electro-record-filters") ?? "{}") as Partial<RecordFilterState>;
+    const saved = readJsonPreference("electro-record-filters", {}) as Partial<RecordFilterState>;
     return defaultRecordFilters(saved);
   } catch {
     return defaultRecordFilters();
@@ -77,7 +78,7 @@ export function useRecordsPageState() {
   );
 
   useEffect(() => {
-    window.localStorage.setItem("electro-record-filters", JSON.stringify(state.filters));
+    writeJsonPreference("electro-record-filters", state.filters);
   }, [state.filters]);
 
   return {

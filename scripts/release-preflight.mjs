@@ -1,0 +1,76 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, QUALITY_GATES, inspectApk, findAapt } from './release-metadata.mjs';
+
+export function runPreflight(args = [], root = process.cwd()) {
+  const stable = args.includes('--stable'), full = args.includes('--full');
+  const errors = [], gates = [];
+  const readJson = (p) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
+  const option = (flag) => args.includes(flag) ? args[args.indexOf(flag)+1] : undefined;
+  const versions = readVersions(root), git = readGit(root);
+  const initialDigest = git.gitAvailable ? sourceDigest(root) : null;
+  errors.push(...checkVersions(versions, readFileSync(join(root, 'android/app/build.gradle'), 'utf8'), readJson('package.json'), readJson('package-lock.json')));
+  const manifestPath = option('--manifest'), previousPath = option('--previous');
+  if (stable) {
+    errors.push(...checkStable({ versions, git, previous: previousPath ? readJson(previousPath) : undefined }));
+    if (!full) errors.push('Stable requires --full quality gates');
+    if (!manifestPath) errors.push('Stable requires --manifest');
+    if (!previousPath) errors.push('Stable requires verified --previous release manifest (no automatic first-release bypass)');
+  }
+  if (manifestPath) {
+    const manifest = readJson(manifestPath);
+    errors.push(...validateManifest(manifest));
+    if (manifest.appVersion !== versions.appVersion || manifest.versionCode !== versions.versionCode) errors.push('Manifest/current version mismatch');
+    if (manifest.gitCommit !== git.gitCommit || manifest.gitDirty !== git.gitDirty) errors.push('Manifest/current Git state mismatch');
+    if (!git.gitAvailable || manifest.sourceSha256 !== sourceDigest(root)) errors.push('Manifest/source digest mismatch');
+    if (stable && manifest.buildType !== 'release') errors.push('Debug artifact cannot be Stable');
+    const embedded = JSON.parse(execFileSync('tar', ['-xOf', manifest.apkFile, 'assets/public/build-provenance.json'], { encoding: 'utf8' }));
+    for (const key of ['appVersion', 'versionCode', 'buildId', 'gitCommit', 'gitDirty', 'gitAvailable', 'buildTime', 'sourceSha256', 'databaseVersion', 'backupSchemaVersion', 'backupVersion', 'recordSchemaVersion', 'formulaVersion', 'calculationVersion']) {
+      if (JSON.stringify(manifest[key]) !== JSON.stringify(embedded[key])) errors.push(`Manifest/embedded ${key} mismatch`);
+    }
+    if (!existsSync(manifest.apkFile)) errors.push('Manifest APK missing');
+    else {
+      const apk = inspectApk(manifest.apkFile, findAapt(root));
+      if (apk.sha256 !== manifest.apkSha256 || apk.size !== manifest.apkSize || apk.appVersion !== manifest.appVersion || apk.versionCode !== manifest.versionCode || apk.debuggable !== manifest.apkDebuggable) errors.push('Manifest/APK mismatch');
+      if (stable) {
+        const signer = join(findAapt(root), '..', process.platform === 'win32' ? 'apksigner.bat' : 'apksigner');
+        const verification = spawnSync(signer, ['verify', '--verbose', manifest.apkFile], { shell: process.platform === 'win32', encoding: 'utf8' });
+        if (verification.status !== 0) errors.push('Stable APK signature verification failed');
+      }
+    }
+  }
+  // Fail-fast structural policy; do not build a knowingly dirty Stable.
+  if (full && !errors.length) {
+    const run = (label, command) => {
+      const r = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit' });
+      const exitCode = r.status ?? 1;
+      gates.push({ gate: label, exitCode });
+      if (exitCode !== 0) errors.push(`${label}: exit ${exitCode}`);
+    };
+    for (const gate of QUALITY_GATES) run(gate, `npm run ${gate}`);
+    run('diff-check', 'git -c core.safecrlf=false diff --check');
+    // Debug audit is evidence, not a false assertion that all vulnerabilities are gone.
+    for (const command of ['npm audit', 'npm audit --omit=dev']) {
+      const r = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit' });
+      gates.push({ gate: command, exitCode: r.status ?? 1 });
+      if (stable && r.status !== 0) errors.push(`${command}: Stable risk review required`);
+    }
+  }
+  if (full && gates.length) {
+    const finalGit = readGit(root);
+    if (JSON.stringify(finalGit) !== JSON.stringify(git)) errors.push('Git state changed during gates');
+    if (!finalGit.gitAvailable || sourceDigest(root) !== initialDigest) errors.push('Executable source changed during gates');
+    if (manifestPath) {
+      const m = readJson(manifestPath);
+      if (m.sourceSha256 !== sourceDigest(root) || inspectApk(m.apkFile, findAapt(root)).sha256 !== m.apkSha256) errors.push('Source/APK changed during gates');
+    }
+  }
+  return { mode: stable ? 'stable' : 'debug-governance', versions, git, gates, manifest: manifestPath ?? 'not supplied; no artifact certification', errors, ok: errors.length === 0 };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try { const result = runPreflight(process.argv.slice(2)); console.log(JSON.stringify(result, null, 2)); process.exitCode = result.ok ? 0 : 1; }
+  catch (error) { console.error(String(error)); process.exitCode = 1; }
+}

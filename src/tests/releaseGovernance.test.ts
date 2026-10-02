@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { makeBuildIdentity, readGit, readVersions, readSchemas, checkVersions, checkStable, makeManifest, validateManifest, sourceDigest, QUALITY_GATES } from '../../scripts/release-metadata.mjs';
+import { runPreflight } from '../../scripts/release-preflight.mjs';
+
+const root = process.cwd();
+const versions = readVersions(root);
+const git = { gitCommit: 'a'.repeat(40), gitDirty: false, gitAvailable: true };
+const identity = makeBuildIdentity(versions, git, 'b'.repeat(64), '2026-10-01T09:00:00.000Z', 'mobile');
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+const aligned = `versionName "${versions.appVersion}"\nversionCode ${versions.versionCode}`;
+const apk = { appVersion: versions.appVersion, versionCode: versions.versionCode, path: '/test.apk', size: 100, debuggable: true, sha256: 'c'.repeat(64), applicationId: 'cn.minc.electrocatalysislab' };
+
+describe('Phase 7F release governance', () => {
+  it('canonical appMeta, real Android source reference and package/lock metadata align without bump', () => {
+    expect(versions).toMatchObject({ appVersion: '1.0.58', versionCode: 59 });
+    expect(checkVersions(versions, readFileSync('android/app/build.gradle', 'utf8'), pkg, lock)).toEqual([]);
+    expect(pkg.version).toBe('0.1.0');
+    expect(pkg.electrocatalysisRelease.versionSource).toBe('src/config/appMeta.ts');
+  });
+  it.each([false, true])('build identity exposes clean/dirty=%s and source state', (dirty) => {
+    const value = makeBuildIdentity(versions, { ...git, gitDirty: dirty }, 'b'.repeat(64), identity.buildTime, 'mobile');
+    expect(value.buildId).toContain(dirty ? '-dirty-' : '-clean-');
+    expect(value.buildId).toContain('bbbbbbbbbbbbbbbb');
+    expect(value.buildId).toContain('vc59');
+  });
+  it('missing Git is unknown-dirty and cannot certify Stable', () => {
+    const unknown = readGit(root, () => { throw new Error('no git'); });
+    expect(unknown).toEqual({ gitCommit: 'unknown', gitDirty: true, gitAvailable: false });
+    expect(makeBuildIdentity(versions, unknown, 'b'.repeat(64), identity.buildTime, 'mobile').buildId).toContain('unknown-dirty');
+    expect(checkStable({ versions, git: unknown })).not.toEqual([]);
+  });
+  it('different dirty source or timestamp creates a different Build ID', () => {
+    expect(makeBuildIdentity(versions, git, 'c'.repeat(64), identity.buildTime, 'mobile').buildId).not.toBe(identity.buildId);
+    expect(makeBuildIdentity(versions, git, 'b'.repeat(64), '2026-10-01T09:00:00.001Z', 'mobile').buildId).not.toBe(identity.buildId);
+    expect(sourceDigest(root)).toMatch(/^[a-f0-9]{64}$/);
+  });
+  it('manifest includes actual schema identities, APK hash and source identity', () => {
+    const m = makeManifest(identity, apk, readSchemas(root));
+    expect(m).toMatchObject({ databaseVersion: 6, backupSchemaVersion: 1, backupVersion: 1, recordSchemaVersion: 1, calculationVersion: { ammonia: 'ammonia-v1', oxime: 'oxime-v1' }, apkSha256: apk.sha256, buildId: identity.buildId });
+    expect(validateManifest(m)).toEqual([]);
+  });
+  it.each(['appVersion', 'versionCode', 'buildId', 'apkSha256', 'sourceSha256', 'databaseVersion', 'backupSchemaVersion', 'calculationVersion'])('missing manifest %s fails closed', (key) => {
+    const m: Record<string, unknown> = makeManifest(identity, apk, readSchemas(root));
+    delete m[key];
+    expect(validateManifest(m)).not.toEqual([]);
+  });
+  it('manifest rejects APK version mismatch, forged identity and dirty release', () => {
+    expect(() => makeManifest(identity, { ...apk, versionCode: 60 }, readSchemas(root))).toThrow('mismatch');
+    expect(validateManifest({ ...makeManifest(identity, apk, readSchemas(root)), buildId: 'forged' })).toContain('Build ID mismatch');
+    const dirty = makeBuildIdentity(versions, { ...git, gitDirty: true }, 'b'.repeat(64), identity.buildTime, 'mobile');
+    expect(validateManifest(makeManifest(dirty, apk, readSchemas(root), 'release'))).toContain('Dirty/unknown release forbidden');
+  });
+  it('dirty Stable blocked; clean known aligned source policy passes', () => {
+    expect(checkStable({ versions, git: { ...git, gitDirty: true } })).not.toEqual([]);
+    expect(checkStable({ versions, git, previous: { appVersion: '1.0.57', versionCode: 58 } })).toEqual([]);
+    expect(checkVersions(versions, aligned, pkg, lock)).toEqual([]);
+  });
+  it('same versionCode or same SemVer cannot become a second Stable', () => {
+    expect(checkStable({ versions, git, previous: versions })).not.toEqual([]);
+    expect(checkStable({ versions, git, previous: { appVersion: '1.0.57', versionCode: 59 } })).not.toEqual([]);
+  });
+  it('Android SemVer and versionCode mismatch each fail', () => {
+    expect(checkVersions(versions, 'versionName "1.0.57"\nversionCode 59', pkg, lock)).toContain('Android version mismatch');
+    expect(checkVersions(versions, 'versionName "1.0.58"\nversionCode 58', pkg, lock)).toContain('Android versionCode mismatch');
+    expect(checkVersions(versions, aligned, { ...pkg, electrocatalysisRelease: {} }, lock)).toContain('Package release metadata mismatch');
+  });
+  it('actual read-only preflight records dirty debug and blocks Stable before expensive gates', () => {
+    expect(runPreflight([], root).ok).toBe(true);
+    const stable = runPreflight(['--stable'], root);
+    expect(stable.ok).toBe(false);
+    expect(stable.gates).toEqual([]);
+    expect(stable.errors).toContain('Stable requires --manifest');
+    expect(QUALITY_GATES).toContain('android:debug');
+  });
+});

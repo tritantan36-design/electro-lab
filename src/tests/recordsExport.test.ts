@@ -70,7 +70,7 @@ describe("Phase 4B flat record export", () => {
     expect(typeof rows[0][4]).toBe("number");
     expect(typeof rows[0][5]).toBe("number");
     expect(typeof rows[0][13]).toBe("number");
-    expect(rows[0][18]).toBe("2026-08-20 01:02:03");
+    expect(rows[0][18]).toBe("2026-08-20T01:02:03.000Z");
   });
 
   it("neutralizes spreadsheet formulas in user-authored CSV cells", () => {
@@ -100,7 +100,7 @@ describe("Phase 4B flat record export", () => {
     const signature = Array.from(new Uint8Array(await blob.slice(0, 2).arrayBuffer()));
     expect(RECORDS_WORKSHEET_NAME).toBe("Records");
     expect(sheet).toHaveLength(4);
-    expect(sheet[0].map((cell) => typeof cell === "object" && cell ? cell.value : cell)).toEqual(RECORD_EXPORT_HEADERS);
+    expect(sheet[0].map((cell) => typeof cell === "object" && cell !== null && "value" in cell ? cell.value : cell)).toEqual(RECORD_EXPORT_HEADERS);
     expect(typeof sheet[1][4]).toBe("number");
     expect(sheet[1][3]).toBe("中文材料");
     expect(signature).toEqual([0x50, 0x4b]);

@@ -10,13 +10,13 @@ describe("Phase 3G Insights traceability contracts", () => {
     const comparison = pageSource.indexOf("<ComparisonContext");
     const summary = pageSource.indexOf("<InsightsSummary");
     const core = pageSource.indexOf('aria-label="核心分析"');
-    const raw = pageSource.indexOf("<RawRecordsPanel");
-
-    expect([filters, comparison, summary, core, raw].every((index) => index >= 0)).toBe(true);
+    expect([filters, comparison, summary, core].every((index) => index >= 0)).toBe(true);
     expect(filters).toBeLessThan(comparison);
     expect(comparison).toBeLessThan(summary);
     expect(summary).toBeLessThan(core);
-    expect(core).toBeLessThan(raw);
+    expect(pageSource).not.toContain("RawRecordsPanel");
+    expect(pageSource).not.toContain("CalendarPanel");
+    expect(viewModelSource).not.toContain("calendarRecordGroups");
     expect(pageSource).not.toContain("月度明细");
     expect(pageSource).not.toContain("实验数量图表");
     expect(pageSource).not.toContain("month-detail");
@@ -25,7 +25,7 @@ describe("Phase 3G Insights traceability contracts", () => {
   });
 
   it("keeps raw records collapsed in Insights-only state and makes the whole row navigable", () => {
-    expect(pageSource).toContain("const [expandedRawGroup, setExpandedRawGroup] = useState<string | null>(null)");
+    expect(pageSource).toContain("const [expandedExperiments, setExpandedExperiments]");
     expect(pageSource).toContain('className="insight-raw-record-row"');
     expect(pageSource).toContain("onClick={() => onOpenRecord(record.id)}");
     expect(pageSource).toContain("navigation.openRecord(record)");

@@ -2,7 +2,7 @@ import { anomalyDetail } from "@/src/calculations/anomalies";
 import { getAdditionalAnalyteInput, getAdditionalAnalyteSignalValues } from "@/src/calculations/additionalAnalytes";
 import { getInputSignalValues, signalStatistics } from "@/src/calculations/replicates";
 import { curveEquationLabel } from "@/src/calculations/standardCurve";
-import { oximeCalibrationForPeak } from "@/src/features/standardCurves/curves";
+import { resolveCalculationCurve, oximeNmrPeakForCurve } from "@/src/features/standardCurves/curves";
 import type {
   AnomalyFlag,
   AdditionalAnalyteResult,
@@ -14,6 +14,8 @@ import type {
   StandardCurve,
 } from "@/src/types/domain";
 import { formatCompact, formatNumber } from "@/src/utils/format";
+
+import { evaluateFeReliability } from "@/src/features/experiments/reliability";
 
 export interface CalculateAnomalyViewModel {
   flag: AnomalyFlag;
@@ -45,6 +47,7 @@ export interface CalculateResultSectionViewModel {
   yieldLabel: string;
   yieldValue: string;
   yieldUnit: string;
+  reliability?: ReturnType<typeof evaluateFeReliability>;
 }
 
 export interface CalculateAdvancedModuleViewModel {
@@ -66,6 +69,7 @@ export interface CalculateViewModel {
     hasResult: boolean;
     emptyMessage: string;
     needsReview: boolean;
+    reliabilityLabel: string;
     sections: CalculateResultSectionViewModel[];
     anomalies: CalculateAnomalyViewModel[];
   };
@@ -73,6 +77,7 @@ export interface CalculateViewModel {
 }
 
 interface BuildCalculateViewModelParams {
+  primaryFeValues?: number[];
   template: ReactionTemplate;
   input: ExperimentInput;
   result: CalculationResult | null;
@@ -80,7 +85,7 @@ interface BuildCalculateViewModelParams {
   resultSummary: ResultSummary | null;
   nitrite: NitriteByproductResult | null;
   ammoniaAdditional?: AdditionalAnalyteResult | null;
-  curve: StandardCurve;
+  curve: StandardCurve | null;
   nitriteCurve: StandardCurve | null;
   ammoniaCurve?: StandardCurve | null;
   curves?: StandardCurve[];
@@ -91,7 +96,7 @@ function productLabel(template: ReactionTemplate) {
 }
 
 function signalLabel(template: ReactionTemplate) {
-  return template.signalType === "absorbance" ? "NH₃ 吸光度" : "相对积分 / 单个范围积分";
+  return template.signalType === "absorbance" ? "NH₃ 吸光度" : "相对积分";
 }
 
 function meanSd(mean: number | null, sd: number | null, digits = 3, suffix = "") {
@@ -140,7 +145,7 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
   const primaryStats = signalStatistics(primaryValues);
   const nitriteEnabled = params.template.id === "no3-to-nh3" && Boolean(params.input.nitriteByproduct?.enabled);
   const ammoniaInput = getAdditionalAnalyteInput(params.input, "ammonia");
-  const ammoniaEnabled = params.template.id === "no3-to-oxime" && Boolean(ammoniaInput?.enabled);
+  const ammoniaEnabled = params.template.product === "oxime" && Boolean(ammoniaInput?.enabled);
   const ammoniaValues = getAdditionalAnalyteSignalValues(ammoniaInput);
   const ammoniaStats = signalStatistics(ammoniaValues);
   const no2Values = nitriteValues(params.input);
@@ -205,7 +210,7 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
       replicateCount: primaryValues.length,
       summary: meanSd(primaryStats.mean, primaryStats.sd, 3),
       removable: false,
-      errorMessage: null,
+      errorMessage: params.curve ? null : params.calculationError || "请先设置或启用当前标曲",
       anomalies: [],
     },
   ];
@@ -256,20 +261,20 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
     {
       key: "primary",
       label: primaryLabel,
-      editable: params.template.product !== "oxime",
-      curveName: params.curve.name,
-      curveDescription: curveDescription(params.curve),
+      editable: true,
+      curveName: params.curve?.name ?? "暂无可用标曲",
+      curveDescription: params.curve ? curveDescription(params.curve) : "请先设置或启用当前标曲",
       curveSummaries: params.template.product === "oxime"
         ? (["1.35", "1.95"] as const).map((peak) => {
-            const curve = oximeCalibrationForPeak(params.curves ?? [params.curve], peak);
+            const curve = params.curve && oximeNmrPeakForCurve(params.curve) === peak ? params.curve : resolveCalculationCurve(params.curves ?? (params.curve ? [params.curve] : []), "oxime", undefined, peak);
             return {
               peakLabel: `${peak} ppm 积分区域`,
-              curveName: curve.name,
-              curveDescription: curveDescription(curve),
+              curveName: curve?.name ?? "暂无可用标曲",
+              curveDescription: curve ? curveDescription(curve) : "请先设置或启用当前标曲",
             };
           })
         : undefined,
-      rows: [{ label: "稀释倍数", value: String(params.template.dilutionFactor) }],
+      rows: params.template.product === "oxime" ? [] : [{ label: "稀释倍数", value: String(params.template.dilutionFactor) }],
     },
   ];
 
@@ -279,7 +284,7 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
       label: "NO₂⁻",
       editable: true,
       curveName: params.nitriteCurve?.name ?? "尚未设置标曲",
-      curveDescription: params.nitriteCurve ? curveEquation(params.nitriteCurve) : "请选择标曲",
+      curveDescription: params.nitriteCurve ? curveDescription(params.nitriteCurve) : "请选择标曲",
       rows: [{ label: "稀释倍数", value: String(params.input.nitriteByproduct?.dilutionFactor ?? "—") }],
     });
   }
@@ -296,6 +301,14 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
     });
   }
 
+  for (const section of resultSections) {
+    const values = section.key === "primary" ? params.primaryFeValues ?? (params.result ? [params.result.faradaicEfficiencyPercent] : []) :
+      section.key === "nitrite" ? (params.nitrite?.replicateResults ?? []).map((item) => item.faradaicEfficiencyPercent) :
+      (params.ammoniaAdditional?.replicateResults ?? []).map((item) => item.result.faradaicEfficiencyPercent);
+    section.reliability = evaluateFeReliability(values);
+  }
+  const detectionError = params.ammoniaAdditional?.errorMessage || params.nitrite?.errorMessage;
+  if (detectionError && resultSections.length) resultFlags.push("INVALID_RESULT");
   const hasResult = resultSections.length > 0;
   const emptyMessage = nitriteEnabled
     ? params.nitrite?.errorMessage ?? params.calculationError ?? "输入 NH₃或NO₂⁻检测信号后自动计算"
@@ -306,12 +319,13 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
   return {
     productLabel: primaryLabel,
     canAddNitriteDetection: params.template.id === "no3-to-nh3" && !nitriteEnabled,
-    canAddAmmoniaDetection: params.template.id === "no3-to-oxime" && !ammoniaEnabled,
+    canAddAmmoniaDetection: params.template.product === "oxime" && !ammoniaEnabled,
     detectionSections,
     result: {
       hasResult,
       emptyMessage,
       needsReview: resultFlags.length > 0,
+      reliabilityLabel: resultFlags.length ? "需检查" : resultSections.some((section) => (section.reliability?.count ?? 0) > 1) ? "正常" : "未评估",
       sections: resultSections,
       anomalies: anomalyRows(resultFlags),
     },

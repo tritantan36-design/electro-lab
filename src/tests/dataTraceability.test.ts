@@ -111,7 +111,7 @@ describe("Phase 4A data integrity and traceability", () => {
     expect(derived.sourceSnapshot?.title).toBe(`Catalyst-source · ${baseTemplate.name}`);
     expect(detail.sourceInfo.state).toBe("available");
     expect(detail.sourceInfo.state === "available" && detail.sourceInfo.label).toContain("Renamed Catalyst");
-    expect(detail.traceability.rows.find((row) => row.label === "历史来源")?.value).toBe(sourceSnapshot.title);
+    expect(detail.advancedTraceRows.find((row) => row.label === "历史来源")?.value).toBe(sourceSnapshot.title);
   });
 
   it("retains source snapshot and saved results after the live source is deleted", () => {
@@ -123,7 +123,7 @@ describe("Phase 4A data integrity and traceability", () => {
 
     expect(resolveSourceRecord(derived, [deletedSource, derived])).toEqual({ state: "missing" });
     expect(detail.sourceInfo).toMatchObject({ state: "missing" });
-    expect(detail.traceability.rows.find((row) => row.label === "历史来源")?.value).toBe(sourceSnapshot.title);
+    expect(detail.advancedTraceRows.find((row) => row.label === "历史来源")?.value).toBe(sourceSnapshot.title);
     expect(derived.resultSnapshot?.faradaicEfficiencyPercent).toBeGreaterThan(0);
   });
 

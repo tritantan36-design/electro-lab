@@ -4,50 +4,33 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
-import android.view.WindowInsets;
+import android.os.SystemClock;
+import android.util.Log;
 import android.webkit.WebView;
-
 import com.getcapacitor.BridgeActivity;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 public class MainActivity extends BridgeActivity {
   private static final String PREFS_NAME = "native_asset_migration";
   private static final String LAST_CLEARED_VERSION_CODE = "last_cleared_version_code";
   private static final int READY_CHECK_ATTEMPTS = 20;
   private static final long READY_CHECK_DELAY_MS = 100L;
-  private static final long MIGRATION_MARKER_DELAY_MS = 1000L;
-
-  // This script deliberately targets only browser delivery caches. It does not access
-  // IndexedDB, localStorage, or any experiment data.
-  private static final String CLEAR_STALE_WEB_ASSETS_SCRIPT =
-      "void (async function () {"
-          + "try {"
-          + "if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {"
-          + "const registrations = await navigator.serviceWorker.getRegistrations();"
-          + "await Promise.all(registrations.map(function (registration) { return registration.unregister(); }));"
-          + "}"
-          + "if ('caches' in window && caches.keys) {"
-          + "const keys = await caches.keys();"
-          + "await Promise.all(keys.map(function (key) { return caches.delete(key); }));"
-          + "}"
-          + "} catch (_) {}"
-          + "window.location.replace(window.location.href);"
-          + "})();";
-
+  private static final long MIGRATION_TIMEOUT_MS = 5000L;
+  private AndroidImeViewport imeViewport;
   private SharedPreferences migrationPreferences;
   private long installedVersionCode;
-  private int currentTopInset;
-  private int currentBottomInset;
+  private String migrationToken;
 
   @Override
   public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-
-    WebView webView = getBridge().getWebView();
-    if (webView != null) {
-      bindSystemBarInsets(webView);
-    }
-
+    // One application-owned provider: full-size WebView, persistent system safe area,
+    // and a separate IME occlusion channel. SystemBars inset handling is disabled.
+    imeViewport = new AndroidImeViewport(this);
+    imeViewport.start();
     migrationPreferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
     installedVersionCode = readInstalledVersionCode();
     if (installedVersionCode >= 0
@@ -56,87 +39,80 @@ public class MainActivity extends BridgeActivity {
     }
   }
 
+  @Override
+  public void onDestroy() {
+    migrationToken = null;
+    if (imeViewport != null) imeViewport.stop();
+    super.onDestroy();
+  }
+
   private long readInstalledVersionCode() {
     try {
-      PackageInfo packageInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        return packageInfo.getLongVersionCode();
-      }
-      return packageInfo.versionCode;
-    } catch (Exception ignored) {
-      return -1L;
-    }
+      PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+      return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+    } catch (Exception ignored) { return -1L; }
   }
 
   private void clearStaleWebAssetsAfterPageIsReady(final int attemptsRemaining) {
     final WebView webView = getBridge().getWebView();
-    if (webView == null) {
-      return;
+    if (webView == null || isFinishing() || isDestroyed()) return;
+    webView.postDelayed(() -> webView.evaluateJavascript("document.readyState", readyState -> {
+      if (isFinishing() || isDestroyed()) return;
+      if (!"\"complete\"".equals(readyState) && !"\"interactive\"".equals(readyState)) {
+        if (attemptsRemaining > 0) clearStaleWebAssetsAfterPageIsReady(attemptsRemaining - 1);
+        return; // Not ready: no marker, no blocking of app startup.
+      }
+      beginCacheMigration(webView);
+    }), READY_CHECK_DELAY_MS);
+  }
+
+  private void beginCacheMigration(WebView webView) {
+    final String token = UUID.randomUUID().toString();
+    final long started = SystemClock.elapsedRealtime();
+    migrationToken = token;
+    try {
+      StringBuilder script = new StringBuilder();
+      try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+          getAssets().open("native-cache-cleanup.js"), StandardCharsets.UTF_8))) {
+        String line;
+        while ((line = reader.readLine()) != null) script.append(line).append('\n');
+      }
+      // WebView resource cache only. No IndexedDB/localStorage/business data removal.
+      webView.clearCache(true);
+      webView.postDelayed(() -> {
+        if (token.equals(migrationToken)) {
+          migrationToken = null;
+          Log.w("ElectroLab", "Native cache migration timed out; next startup will retry");
+        }
+      }, MIGRATION_TIMEOUT_MS);
+      webView.evaluateJavascript(script.toString().replace("__ELECTRO_LAB_MIGRATION_TOKEN__", "\"" + token + "\""),
+          ignored -> pollCacheMigration(webView, token, started));
+    } catch (Exception error) {
+      migrationToken = null;
+      Log.w("ElectroLab", "Native cache migration not completed; next startup will retry", error);
     }
-
-    webView.postDelayed(
-        () ->
-            webView.evaluateJavascript(
-                "document.readyState",
-                readyState -> {
-                  if ("\"loading\"".equals(readyState) && attemptsRemaining > 0) {
-                    clearStaleWebAssetsAfterPageIsReady(attemptsRemaining - 1);
-                    return;
-                  }
-
-                  // WebView's resource cache is separate from CacheStorage/SW caches.
-                  webView.clearCache(true);
-                  webView.evaluateJavascript(CLEAR_STALE_WEB_ASSETS_SCRIPT, ignored -> {});
-                  // Retrying this migration is safe if the process is interrupted before this marker.
-                  webView.postDelayed(
-                      () -> {
-                        // The cache cleanup reloads the document, so apply the insets again to
-                        // the replacement document before recording completion.
-                        setWebSafeAreaInsets(webView, currentTopInset, currentBottomInset);
-                        migrationPreferences
-                            .edit()
-                            .putLong(LAST_CLEARED_VERSION_CODE, installedVersionCode)
-                            .apply();
-                      },
-                      MIGRATION_MARKER_DELAY_MS);
-                }),
-        READY_CHECK_DELAY_MS);
   }
 
-  private void bindSystemBarInsets(final WebView webView) {
-    webView.setOnApplyWindowInsetsListener(
-        (View view, WindowInsets insets) -> {
-          int top = 0;
-          int bottom = 0;
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            android.graphics.Insets systemBars = insets.getInsets(WindowInsets.Type.systemBars());
-            top = systemBars.top;
-            bottom = systemBars.bottom;
-          } else {
-            top = insets.getSystemWindowInsetTop();
-            bottom = insets.getSystemWindowInsetBottom();
-          }
-          currentTopInset = top;
-          currentBottomInset = bottom;
-          setWebSafeAreaInsets(webView, top, bottom);
-          return insets;
-        });
-    webView.requestApplyInsets();
-  }
-
-  private void setWebSafeAreaInsets(WebView webView, int top, int bottom) {
-    String script =
-        "(function () {"
-            + "var apply = function () { if (!document.documentElement) return; "
-            + "document.documentElement.style.setProperty('--native-safe-area-top', '"
-            + top
-            + "px');"
-            + "document.documentElement.style.setProperty('--native-safe-area-bottom', '"
-            + bottom
-            + "px'); };"
-            + "if (document.documentElement) { apply(); }"
-            + "else { document.addEventListener('DOMContentLoaded', apply, { once: true }); }"
-            + "})();";
-    webView.evaluateJavascript(script, ignored -> {});
+  private void pollCacheMigration(WebView webView, String token, long started) {
+    if (!token.equals(migrationToken) || isFinishing() || isDestroyed()) return;
+    String query = "typeof window.__electroLabCacheMigrationResult === 'function' ? "
+        + "window.__electroLabCacheMigrationResult('" + token + "') : 'pending'";
+    webView.evaluateJavascript(query, value -> {
+      if (!token.equals(migrationToken) || isFinishing() || isDestroyed()) return;
+      NativeCacheMigrationResult.Outcome outcome = NativeCacheMigrationResult.parse(
+          value, SystemClock.elapsedRealtime() - started >= MIGRATION_TIMEOUT_MS);
+      if (outcome == NativeCacheMigrationResult.Outcome.PENDING) {
+        webView.postDelayed(() -> pollCacheMigration(webView, token, started), READY_CHECK_DELAY_MS);
+        return;
+      }
+      migrationToken = null;
+      if (outcome == NativeCacheMigrationResult.Outcome.SUCCESS) {
+        // Only a token-matched, completed JS cleanup acknowledgement reaches this marker.
+        migrationPreferences.edit().putLong(LAST_CLEARED_VERSION_CODE, installedVersionCode).apply();
+        webView.reload(); // App viewport provider reinjects insets on page commit.
+      } else {
+        Log.w("ElectroLab", "Native cache migration failed; next startup will retry");
+      }
+    });
   }
 }

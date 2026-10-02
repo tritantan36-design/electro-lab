@@ -1,5 +1,6 @@
 import type { ExperimentRecord } from "@/src/types/domain";
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
+import { mean, sampleStandardDeviation } from "@/src/statistics";
 
 export interface ParallelGroup {
   key: string;
@@ -16,17 +17,6 @@ export interface ParallelGroup {
   stdYield: number;
   recordIds: string[];
   hasAnomaly: boolean;
-}
-
-function mean(values: number[]): number {
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
-function sampleStd(values: number[]): number {
-  if (values.length < 2) return 0;
-  const avg = mean(values);
-  const variance = values.reduce((sum, value) => sum + (value - avg) ** 2, 0) / (values.length - 1);
-  return Math.sqrt(variance);
 }
 
 function dayIndex(date: string): number {
@@ -72,10 +62,11 @@ export function calculateParallelGroups(records: ExperimentRecord[], dayWindow =
         potentialV: first.potentialV,
         firstDate: first.createdAt,
         count: group.length,
-        avgFe: feValues.length ? mean(feValues) : Number.NaN,
-        stdFe: feValues.length ? sampleStd(feValues) : Number.NaN,
-        avgYield: yieldValues.length ? mean(yieldValues) : Number.NaN,
-        stdYield: yieldValues.length ? sampleStd(yieldValues) : Number.NaN,
+        avgFe: mean(feValues) ?? Number.NaN,
+        // ParallelGroup has a legacy numeric SD API; preserve n=1 as 0 for callers that already depend on it.
+        stdFe: feValues.length ? sampleStandardDeviation(feValues) ?? 0 : Number.NaN,
+        avgYield: mean(yieldValues) ?? Number.NaN,
+        stdYield: yieldValues.length ? sampleStandardDeviation(yieldValues) ?? 0 : Number.NaN,
         recordIds: group.map((record) => record.id),
         hasAnomaly: group.some((record) => record.status === "needsReview"),
       };

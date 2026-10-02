@@ -5,7 +5,7 @@ import type { BackupPayload } from "@/src/features/backup/backup";
 import type { ReactionTemplate } from "@/src/types/domain";
 
 export interface SettingsPageUiState {
-  section: "home" | "templates" | "electrolytes" | "data" | "advanced" | "about";
+  section: "home" | "templates" | "electrolytes" | "data" | "advanced" | "about" | "diagnostics";
   editingTemplate: ReactionTemplate | null;
   showCurveManager: boolean;
   showExportSheet: boolean;

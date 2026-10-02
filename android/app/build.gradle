@@ -1,5 +1,18 @@
 apply plugin: 'com.android.application'
 
+// Canonical app version: fail configuration rather than silently diverging.
+def appMetaText = file('../../src/config/appMeta.ts').getText('UTF-8')
+def appMetaNameMatch = (appMetaText =~ /APP_VERSION\s*=\s*"(\d+\.\d+\.\d+)"/)
+def appMetaCodeMatch = (appMetaText =~ /APP_VERSION_CODE\s*=\s*(\d+)/)
+if (!appMetaNameMatch.find() || !appMetaCodeMatch.find()) {
+    throw new GradleException('Invalid canonical appMeta version')
+}
+def appMetaVersionName = appMetaNameMatch.group(1)
+def appMetaVersionCode = appMetaCodeMatch.group(1).toInteger()
+if (appMetaVersionCode <= 0 || appMetaVersionCode > 2100000000) {
+    throw new GradleException('Invalid canonical Android versionCode')
+}
+
 android {
     namespace = "cn.minc.electrocatalysislab"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +20,8 @@ android {
         applicationId "cn.minc.electrocatalysislab"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 48
-        versionName "1.0.47"
+        versionCode appMetaVersionCode
+        versionName appMetaVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

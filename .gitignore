@@ -3,6 +3,7 @@
 # dependencies
 /node_modules
 /.npm-cache
+/.release-work
 /.jdk
 /.android-sdk
 /.pnp
@@ -24,6 +25,12 @@
 # misc
 .DS_Store
 *.pem
+
+# signing material (keep local; never commit release credentials)
+*.jks
+*.keystore
+*.p12
+*.key
 
 # debug
 npm-debug.log*
@@ -47,3 +54,6 @@ next-env.d.ts
 /.reasonix/
 reasonix.toml
 *.tsbuildinfo
+
+# Local-only scientific scratch (not an application build input)
+/scripts/analyze_steps.mjs

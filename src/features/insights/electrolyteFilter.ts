@@ -58,7 +58,6 @@ export function buildInsightElectrolyteOptions(
 
   // Historical-only conditions keep the first non-empty raw label encountered.
   records.forEach((record) => {
-    if (record.parameterSnapshot.template.product !== "oxime") return;
     const raw = recordElectrolyte(record);
     if (!raw) return;
     const value = normalizeElectrolyteKey(raw);

@@ -1,47 +1,61 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  additionalAnalyteSnapshot,
   calculateAmmoniaAdditionalAnalyte,
   getAdditionalAnalyteInput,
-  getAdditionalAnalyteSignalValues,
 } from "@/src/calculations/additionalAnalytes";
-import { calculateNitriteByproduct, nitriteSnapshotFromCurve } from "@/src/calculations/nitriteByproduct";
-import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRecord, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
-import { db, ensureSeedData, getActiveRecords, getCatalystSuggestions, getCurves, getTemplates } from "@/src/database/db";
-import { persistNewExperimentRecord } from "@/src/database/experimentRecords";
+import { calculateNitriteByproduct } from "@/src/calculations/nitriteByproduct";
+import { calculateExperimentReplicates, getInputSignalValues, signalStatistics, validSignalValues } from "@/src/calculations/replicates";
+import {
+  createContinuationExperimentDraft,
+  createDerivedExperimentDraft,
+  restoreExperimentRevision,
+  saveExperiment,
+  type ApplicationCommandResult,
+} from "@/src/application/experiments/experimentCommands";
+import {
+  activateStandardCurveCommand,
+  deactivateStandardCurveCommand,
+  deleteStandardCurveCommand,
+  saveStandardCurveCommand,
+  setDefaultStandardCurveCommand,
+} from "@/src/application/standardCurves/standardCurveCommands";
+import { ensureSeedData, getActiveRecords, getCatalystSuggestions, getCurves, getTemplates } from "@/src/database/db";
+import {
+  deleteExperimentDraft,
+  deleteLocalExperimentDatabase,
+  getExperimentDraft,
+  getExperimentRecord,
+  getExperimentRecordsByIds,
+  listAllExperimentRevisions,
+  persistExperimentDraft,
+  persistExperimentRecord,
+  persistExperimentRecords,
+  setExperimentDeletedAt,
+} from "@/src/database/repositories/experimentRepository";
+import { persistReactionTemplate } from "@/src/database/repositories/reactionTemplateRepository";
+import { replaceReactionElectrolyteTemplates, restoreReactionElectrolyteDefaults } from "@/src/application/electrolyteTemplates/electrolyteTemplateCommands";
 import {
   OXIME_ELECTROLYTE_TEMPLATES_STORAGE_KEY,
   REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY,
-  defaultElectrolyteForReaction,
+  AMMONIA_ELECTROLYTE_DEFAULTS_SEEDED_KEY,
+  electrolyteConditionsForReaction,
   defaultReactionElectrolyteTemplates,
-  normalizeElectrolyte,
   normalizeReactionElectrolyteTemplates,
+  seedAmmoniaElectrolyteDefaults,
   type ElectrolyteTemplateOwnerId,
   type OximeElectrolyteTemplate,
   type ReactionElectrolyteTemplateMap,
 } from "@/src/features/experiments/electrolytes";
 import { buildExperimentParallelGroup, clearExperimentParallelGroup } from "@/src/features/experiments/parallelGroups";
-import { buildContinuationExperimentInput, buildDerivedExperimentInput, buildRevision, changedExperimentFields, cloneExperimentSnapshot, revisionBelongsToExperiment, validateCompleteInput } from "@/src/features/experiments/records";
-import { buildCalculationSnapshot, buildParameterSnapshot, buildSourceSnapshot } from "@/src/features/experiments/snapshots";
-import {
-  applyDefaultCurveSelection,
-  archivedCurvePatch,
-  canDeleteCurve,
-  curveReferencedCount,
-  reactivatedCurvePatch,
-} from "@/src/features/standardCurves/lifecycle";
 import {
   buildStandardCurveSnapshot,
   curveForTemplateType,
-  defaultCurveForType,
   normalizeStandardCurve,
-  oximeCalibrationForPeak,
-  oximeNmrPeakForCurve,
-  resolveSelectedOximeNmrPeak,
+  resolveCalculationCurve,
 } from "@/src/features/standardCurves/curves";
-import { defaultTemplates, findCurve, findTemplate } from "@/src/features/templates/templates";
+import { defaultTemplates, findTemplate } from "@/src/features/templates/templates";
 import {
   buildRestoredTemplateDefaults,
   buildUpdatedTemplateDefaults,
@@ -62,24 +76,26 @@ import type {
   ThemeMode,
   ExperimentTestMode,
 } from "@/src/types/domain";
-import { createId } from "@/src/utils/id";
 import {
   createBackupPayload,
+  type BackupSettings,
   type BackupPayload,
 } from "@/src/features/backup/backup";
+import { readDatabaseSnapshot } from "@/src/features/backup/databaseSnapshot";
+import { normalizeExperimentRecord } from "@/src/compatibility/experimentRecord";
+import { DraftPersistence } from "@/src/application/draftPersistence";
+import { inputFromDraft, inputAfterRestore } from "@/src/application/draftInput";
+import { RestoreCoordinator } from "@/src/features/backup/orchestration";
+import { lockPreferenceWrites, readPreference, readJsonPreference, writePreference, writeJsonPreference, removePreference, reportPersistenceFailure } from "@/src/platform/preferences";
 import { replaceDatabaseFromBackup } from "@/src/features/backup/restore";
+import { snapshotBackupSettings, restoreSettingsSnapshot, restoreBackupSettings } from "@/src/features/backup/settingsRestore";
 import { APP_VERSION, APP_VERSION_CODE } from "@/src/config/appMeta";
 import { BUILD_ID } from "@/src/config/buildInfo";
-import { Capacitor } from "@capacitor/core";
 
 const DRAFT_ID = "active";
 const DEFAULT_CURVE_R2_WARNING_THRESHOLD = 0.99;
 
-export interface SaveResult {
-  ok: boolean;
-  message: string;
-  record?: ExperimentRecord;
-}
+export type SaveResult = ApplicationCommandResult;
 const defaultInput: ExperimentInput = {
   reactionTemplateId: "no3-to-nh3",
   testMode: "constant_time",
@@ -91,39 +107,6 @@ const defaultInput: ExperimentInput = {
   signalValue: null,
 };
 
-function normalizeDraft(draft: ExperimentDraft): ExperimentDraft {
-  const signalValues =
-    Array.isArray(draft.signalValues)
-      ? draft.signalValues
-      : draft.signalValue === null || draft.signalValue === undefined
-        ? [null]
-        : [draft.signalValue];
-  const firstSignal = signalValues.find(
-    (value): value is number => typeof value === "number" && Number.isFinite(value),
-  );
-  return {
-    ...draft,
-    standardCurveId: draft.standardCurveId,
-    nitriteByproduct: draft.nitriteByproduct
-      ? {
-          ...draft.nitriteByproduct,
-          signalValues: draft.nitriteByproduct.signalValues ?? (
-            draft.nitriteByproduct.signalValue === null || draft.nitriteByproduct.signalValue === undefined
-              ? []
-              : [draft.nitriteByproduct.signalValue]
-          ),
-        }
-      : undefined,
-    additionalAnalytes: draft.additionalAnalytes?.map((item) => ({
-      ...item,
-      signalValues: item.signalValues ?? (
-        item.signalValue === null || item.signalValue === undefined ? [] : [item.signalValue]
-      ),
-    })),
-    signalValues,
-    signalValue: firstSignal ?? null,
-  };
-}
 
 function getNitriteSignalValues(input: ExperimentInput): number[] {
   const nitrite = input.nitriteByproduct;
@@ -133,19 +116,17 @@ function getNitriteSignalValues(input: ExperimentInput): number[] {
   return nitrite.signalValue === null || nitrite.signalValue === undefined ? [] : [nitrite.signalValue];
 }
 
-function hasAnyDetectedProductSignal(input: ExperimentInput, template: ReactionTemplate): boolean {
-  const hasPrimarySignal = getInputSignalValues(input).length > 0;
-  const hasNitriteSignal = template.id === "no3-to-nh3" && getNitriteSignalValues(input).length > 0;
-  const hasAmmoniaSignal = template.id === "no3-to-oxime" && getAdditionalAnalyteSignalValues(getAdditionalAnalyteInput(input, "ammonia")).length > 0;
-  return hasPrimarySignal || hasNitriteSignal || hasAmmoniaSignal;
-}
-
-function uniqueFlags<T extends string>(flags: T[]): T[] {
-  return Array.from(new Set(flags));
-}
-
 export function useElectroLab() {
   const saveInFlightRef = useRef(false);
+  const restoreRef = useRef(new RestoreCoordinator());
+  const [draftQueue] = useState(() => new DraftPersistence<ExperimentDraft>(persistExperimentDraft, (error) => reportPersistenceFailure("草稿保存失败，当前输入仍保留，请继续编辑重试", error)));
+  const [isRestoreInProgress, setIsRestoreInProgress] = useState(false);
+  const [autosaveBlocked, setAutosaveBlocked] = useState(false);
+  const inputRef = useRef<ExperimentInput>(defaultInput);
+  const synchronizedInputRef = useRef<ExperimentInput | null>(null);
+  const inputCommitRef = useRef<{ input: ExperimentInput; resolve: () => void } | null>(null);
+  const [restoreEpoch, setRestoreEpoch] = useState(0);
+  useEffect(() => { draftQueue.resume(); return () => { void draftQueue.pause(); }; }, [draftQueue]);
   const [ready, setReady] = useState(false);
   const [templates, setTemplates] = useState<ReactionTemplate[]>([]);
   const [curves, setCurves] = useState<StandardCurve[]>([]);
@@ -153,33 +134,57 @@ export function useElectroLab() {
   const [revisions, setRevisions] = useState<ExperimentRevision[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [input, setInput] = useState<ExperimentInput>(defaultInput);
+  useLayoutEffect(() => {
+    inputRef.current = input;
+    if (inputCommitRef.current?.input === input) {
+      inputCommitRef.current.resolve();
+      inputCommitRef.current = null;
+    }
+  });
+  useEffect(() => () => { inputCommitRef.current?.resolve(); }, []);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [bootNonce, setBootNonce] = useState(0);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === "undefined") return "system";
-    const saved = window.localStorage.getItem("electro-theme") as ThemeMode | null;
+    const saved = readPreference("electro-theme") as ThemeMode | null;
     return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
   });
   const [curveR2WarningThreshold, setCurveR2WarningThresholdState] = useState(() => {
     if (typeof window === "undefined") return DEFAULT_CURVE_R2_WARNING_THRESHOLD;
-    const saved = Number(window.localStorage.getItem("curve-r2-warning-threshold"));
+    const saved = Number(readPreference("curve-r2-warning-threshold"));
     return Number.isFinite(saved) && saved > 0 && saved <= 1 ? saved : DEFAULT_CURVE_R2_WARNING_THRESHOLD;
   });
   const [electrolyteTemplates, setElectrolyteTemplates] = useState<ReactionElectrolyteTemplateMap>(() => {
     if (typeof window === "undefined") return defaultReactionElectrolyteTemplates();
     try {
-      const stored = JSON.parse(window.localStorage.getItem(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY) ?? "null");
-      const legacy = JSON.parse(window.localStorage.getItem(OXIME_ELECTROLYTE_TEMPLATES_STORAGE_KEY) ?? "null");
-      return normalizeReactionElectrolyteTemplates(stored, legacy);
+      const stored = readJsonPreference(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, null);
+      const legacy = readJsonPreference(OXIME_ELECTROLYTE_TEMPLATES_STORAGE_KEY, null);
+      const normalized = normalizeReactionElectrolyteTemplates(stored, legacy);
+      return readPreference(AMMONIA_ELECTROLYTE_DEFAULTS_SEEDED_KEY) === "1"
+        ? normalized : seedAmmoniaElectrolyteDefaults(normalized);
     } catch {
       return defaultReactionElectrolyteTemplates();
     }
   });
+  const backupSettingsRef = useRef<BackupSettings>({ theme, curveR2WarningThreshold, reactionElectrolyteTemplates: electrolyteTemplates });
+  useEffect(() => {
+    // Seed once per installation; later deletes and restored empty lists must remain empty.
+    try {
+      if (readPreference(AMMONIA_ELECTROLYTE_DEFAULTS_SEEDED_KEY) === "1") return;
+      if (restoreRef.current.busy) return;
+      if (writeJsonPreference(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, electrolyteTemplates)) writePreference(AMMONIA_ELECTROLYTE_DEFAULTS_SEEDED_KEY, "1");
+    } catch (error) {
+      console.warn("氨电解液默认母版未能持久化，将在下次启动重试", error);
+    }
+  }, [electrolyteTemplates]);
+  useLayoutEffect(() => {
+    backupSettingsRef.current = { theme, curveR2WarningThreshold, reactionElectrolyteTemplates: electrolyteTemplates };
+  }, [theme, curveR2WarningThreshold, electrolyteTemplates]);
 
   const refreshRecords = useCallback(async () => {
     setRecords(await getActiveRecords(true));
     setSuggestions(await getCatalystSuggestions());
-    setRevisions(await db.experimentRevisions.orderBy("changedAt").toArray());
+    setRevisions(await listAllExperimentRevisions());
   }, []);
 
   useEffect(() => {
@@ -188,27 +193,12 @@ export function useElectroLab() {
       try {
         await ensureSeedData();
         const [loadedTemplates, loadedCurves] = await Promise.all([getTemplates(), getCurves()]);
-        const draft = await db.experimentDrafts.get(DRAFT_ID);
+        const draft = await getExperimentDraft(DRAFT_ID);
         if (!mounted) return;
         setTemplates(loadedTemplates);
         setCurves(loadedCurves);
         if (draft) {
-          setInput({
-            reactionTemplateId: draft.reactionTemplateId,
-            testMode: draft.testMode ?? "constant_time",
-            standardCurveId: draft.standardCurveId,
-            nitriteByproduct: normalizeDraft(draft).nitriteByproduct,
-            additionalAnalytes: normalizeDraft(draft).additionalAnalytes,
-            catalystName: draft.catalystName,
-            potentialV: draft.potentialV,
-            durationSeconds: draft.durationSeconds,
-            chargeC: draft.chargeC,
-            signalValues: draft.signalValues ?? (draft.signalValue === null || draft.signalValue === undefined ? [null] : [draft.signalValue]),
-            signalValue: draft.signalValue ?? draft.signalValues?.[0] ?? null,
-            sourceExperimentId: draft.sourceExperimentId,
-            parameterOverrides: draft.parameterOverrides,
-            experimentalConditions: draft.experimentalConditions,
-          });
+          setInput(inputFromDraft(draft));
         }
         await refreshRecords();
         setStartupError(null);
@@ -226,7 +216,8 @@ export function useElectroLab() {
   }, [bootNonce, refreshRecords]);
 
   useEffect(() => {
-    if (!ready || startupError) return;
+    if (!ready || startupError || isRestoreInProgress || autosaveBlocked || restoreRef.current.busy || saveInFlightRef.current) return;
+    if (input === synchronizedInputRef.current) return;
     const draft: ExperimentDraft = {
       id: DRAFT_ID,
       reactionTemplateId: input.reactionTemplateId,
@@ -245,36 +236,48 @@ export function useElectroLab() {
       experimentalConditions: input.experimentalConditions,
       updatedAt: new Date().toISOString(),
     };
-    db.experimentDrafts.put(draft);
-  }, [input, ready, startupError]);
+    draftQueue.resume();
+    draftQueue.enqueue(draft);
+  }, [input, ready, startupError, isRestoreInProgress, autosaveBlocked, draftQueue, restoreEpoch]);
 
   useEffect(() => {
-    window.localStorage.setItem("electro-theme", theme);
+    writePreference("electro-theme", theme);
     const root = document.documentElement;
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     root.dataset.theme = theme === "system" ? (prefersDark ? "dark" : "light") : theme;
   }, [theme]);
 
   const setCurveR2WarningThreshold = useCallback((value: number) => {
+    if (restoreRef.current.busy) return;
     const normalized = Number.isFinite(value) && value > 0 && value <= 1 ? value : DEFAULT_CURVE_R2_WARNING_THRESHOLD;
     setCurveR2WarningThresholdState(normalized);
-    window.localStorage.setItem("curve-r2-warning-threshold", String(normalized));
+    writePreference("curve-r2-warning-threshold", String(normalized));
   }, []);
 
   const updateElectrolyteTemplates = useCallback((ownerId: ElectrolyteTemplateOwnerId, value: OximeElectrolyteTemplate[]) => {
-    const normalized = normalizeReactionElectrolyteTemplates({ [ownerId]: value }, electrolyteTemplates);
-    const next = { ...electrolyteTemplates, [ownerId]: normalized[ownerId] };
-    setElectrolyteTemplates(next);
-    window.localStorage.setItem(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, JSON.stringify(next));
-    return { ok: true, message: "电解液母版已更新，仅影响以后选择的实验条件" };
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+    try {
+      const next = replaceReactionElectrolyteTemplates(electrolyteTemplates, ownerId, value);
+      const persisted = writeJsonPreference(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, next);
+      setElectrolyteTemplates(next);
+      if (!persisted) return { ok: false, message: "设置未能保存，当前页面修改仍保留" };
+      return { ok: true, message: "电解液母版已更新，仅影响以后选择的实验条件" };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "电解液母版保存失败" };
+    }
   }, [electrolyteTemplates]);
 
   const restoreDefaultElectrolyteTemplates = useCallback((ownerId: ElectrolyteTemplateOwnerId) => {
-    const defaults = defaultReactionElectrolyteTemplates();
-    const next = { ...electrolyteTemplates, [ownerId]: defaults[ownerId] };
-    setElectrolyteTemplates(next);
-    window.localStorage.setItem(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, JSON.stringify(next));
-    return { ok: true, message: "电解液母版已恢复默认" };
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+    try {
+      const next = restoreReactionElectrolyteDefaults(electrolyteTemplates, ownerId);
+      const persisted = writeJsonPreference(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, next);
+      setElectrolyteTemplates(next);
+      if (!persisted) return { ok: false, message: "设置未能保存，当前页面修改仍保留" };
+      return { ok: true, message: "当前反应默认母版已恢复，自定义母版已保留" };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "电解液母版恢复失败" };
+    }
   }, [electrolyteTemplates]);
 
   const retryStartup = useCallback(() => {
@@ -284,20 +287,12 @@ export function useElectroLab() {
   }, []);
 
   const clearLocalDataAndReload = useCallback(async () => {
-    await db.delete();
-    window.localStorage.removeItem("electro-record-filters");
-    window.localStorage.removeItem("electro-insight-catalyst");
-    window.localStorage.removeItem("electro-insight-reaction");
-    window.localStorage.removeItem("electro-insight-range");
+    await deleteLocalExperimentDatabase();
+    removePreference("electro-record-filters");
+    removePreference("electro-insight-catalyst");
+    removePreference("electro-insight-reaction");
+    removePreference("electro-insight-range");
     window.location.reload();
-  }, []);
-
-  useEffect(() => {
-    const canUseServiceWorker =
-      window.location.protocol === "https:" || window.location.hostname === "localhost";
-    if (!Capacitor.isNativePlatform() && "serviceWorker" in navigator && canUseServiceWorker) {
-      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
-    }
   }, []);
 
   const baseTemplate = useMemo(
@@ -313,20 +308,14 @@ export function useElectroLab() {
   const curve = useMemo(
     () => {
       const type = curveForTemplateType(template.product);
-      if (type === "oxime") {
-        return oximeCalibrationForPeak(curves, resolveSelectedOximeNmrPeak(curves, input.standardCurveId));
-      }
-      const selectedCurve = input.standardCurveId
-        ? curves.map(normalizeStandardCurve).find((item) => item.id === input.standardCurveId && item.type === type && item.isActive)
-        : null;
-      if (selectedCurve) return selectedCurve;
-      return defaultCurveForType(curves, type) ?? findCurve(template.standardCurveId);
+      return resolveCalculationCurve(curves, type, input.standardCurveId);
     },
-    [curves, input.standardCurveId, template.product, template.standardCurveId],
+    [curves, input.standardCurveId, template.product],
   );
 
   const replicateCalculation = useMemo(() => {
     try {
+      if (!curve) return null;
       return calculateExperimentReplicates({ input, template, standardCurve: curve });
     } catch {
       return null;
@@ -337,13 +326,8 @@ export function useElectroLab() {
 
   const isNitriteByproductApplicable = template.id === "no3-to-nh3";
   const nitriteCurve = useMemo(() => {
-    const activeNitriteCurves = curves.map(normalizeStandardCurve).filter((item) => item.type === "nitrite" && item.isActive);
     const selectedId = input.nitriteByproduct?.standardCurveId;
-    return (
-      (selectedId ? activeNitriteCurves.find((item) => item.id === selectedId) : null) ??
-      activeNitriteCurves.find((item) => item.isDefault) ??
-      null
-    );
+    return resolveCalculationCurve(curves, "nitrite", selectedId);
   }, [curves, input.nitriteByproduct?.standardCurveId]);
 
   const nitriteByproductCalculation = useMemo<NitriteByproductResult | null>(() => {
@@ -379,20 +363,15 @@ export function useElectroLab() {
     });
   }, [input, isNitriteByproductApplicable, nitriteCurve, result, template]);
 
-  const isAmmoniaAdditionalAnalyteApplicable = template.id === "no3-to-oxime";
+  const isAmmoniaAdditionalAnalyteApplicable = template.product === "oxime";
   const ammoniaTemplate = useMemo(
-    () => templates.find((item) => item.id === "no3-to-nh3") ?? findTemplate("no3-to-nh3"),
-    [templates],
+    () => { const id = template.substrate === "NO2-" ? "no2-to-nh3" : "no3-to-nh3"; return templates.find((item) => item.id === id) ?? findTemplate(id); },
+    [template.substrate, templates],
   );
   const ammoniaAdditionalInput = getAdditionalAnalyteInput(input, "ammonia");
   const ammoniaCurve = useMemo(() => {
-    const activeAmmoniaCurves = curves.map(normalizeStandardCurve).filter((item) => item.type === "ammonia" && item.isActive);
     const selectedId = ammoniaAdditionalInput?.standardCurveId;
-    return (
-      (selectedId ? activeAmmoniaCurves.find((item) => item.id === selectedId) : null) ??
-      activeAmmoniaCurves.find((item) => item.isDefault) ??
-      null
-    );
+    return resolveCalculationCurve(curves, "ammonia", selectedId);
   }, [ammoniaAdditionalInput?.standardCurveId, curves]);
   const ammoniaAdditionalCalculation = useMemo(() => {
     if (!isAmmoniaAdditionalAnalyteApplicable || !ammoniaAdditionalInput?.enabled) return null;
@@ -407,6 +386,7 @@ export function useElectroLab() {
 
   const calculationError = useMemo(() => {
     try {
+      if (!curve) return "NO_ACTIVE_CALIBRATION：请先设置或启用当前标曲";
       calculateExperimentReplicates({ input, template, standardCurve: curve });
       return "";
     } catch (error) {
@@ -415,6 +395,7 @@ export function useElectroLab() {
   }, [curve, input, template]);
 
   const updateInput = useCallback((patch: Partial<ExperimentInput>) => {
+    if (restoreRef.current.busy) return;
     setInput((current) => {
       const next = { ...current, ...patch };
       if ("signalValues" in patch) {
@@ -428,6 +409,7 @@ export function useElectroLab() {
   }, []);
 
   const switchTemplate = useCallback((templateId: string) => {
+    if (restoreRef.current.busy) return;
     setInput((current) => {
       const nextTemplate = findTemplate(templateId);
       const currentTemplate = findTemplate(current.reactionTemplateId);
@@ -442,228 +424,106 @@ export function useElectroLab() {
         standardCurveId: keepSelectedCurve ? current.standardCurveId : undefined,
         parameterOverrides: undefined,
         nitriteByproduct: templateId === "no3-to-nh3" ? current.nitriteByproduct : undefined,
-        additionalAnalytes: templateId === "no3-to-oxime" ? current.additionalAnalytes : undefined,
-        experimentalConditions: defaultElectrolyteForReaction(electrolyteTemplates, templateId)
-          ? { electrolyte: defaultElectrolyteForReaction(electrolyteTemplates, templateId) }
-          : {},
+        additionalAnalytes: templates.find((item) => item.id === templateId)?.product === "oxime" ? current.additionalAnalytes : undefined,
+        experimentalConditions: electrolyteConditionsForReaction(electrolyteTemplates, templateId),
         signalValues:
           nextTemplate.signalType === currentTemplate.signalType ? current.signalValues : [null],
         signalValue:
           nextTemplate.signalType === currentTemplate.signalType ? getInputSignalValues(current)[0] ?? null : null,
       };
     });
-  }, [curves, electrolyteTemplates]);
+  }, [curves, electrolyteTemplates, templates]);
 
   const clearInput = useCallback(() => {
+    if (restoreRef.current.busy) return;
     setInput((current) => ({
       ...defaultInput,
       reactionTemplateId: current.reactionTemplateId,
       catalystName: current.catalystName,
       durationSeconds: current.durationSeconds,
-      experimentalConditions: defaultElectrolyteForReaction(electrolyteTemplates, current.reactionTemplateId)
-        ? { electrolyte: defaultElectrolyteForReaction(electrolyteTemplates, current.reactionTemplateId) }
-        : {},
+      experimentalConditions: electrolyteConditionsForReaction(electrolyteTemplates, current.reactionTemplateId),
     }));
   }, [electrolyteTemplates]);
 
   const resetInput = useCallback(() => {
+    if (restoreRef.current.busy) return;
     setInput((current) => ({
       ...defaultInput,
       reactionTemplateId: current.reactionTemplateId,
-      experimentalConditions: defaultElectrolyteForReaction(electrolyteTemplates, current.reactionTemplateId)
-        ? { electrolyte: defaultElectrolyteForReaction(electrolyteTemplates, current.reactionTemplateId) }
-        : {},
+      experimentalConditions: electrolyteConditionsForReaction(electrolyteTemplates, current.reactionTemplateId),
     }));
   }, [electrolyteTemplates]);
 
   const prepareDerivedRecord = useCallback((record: ExperimentRecord) => {
-    setInput(buildDerivedExperimentInput(record));
+    if (restoreRef.current.busy) return;
+    setInput(createDerivedExperimentDraft(record));
   }, []);
 
   const prepareContinuation = useCallback((record: ExperimentRecord, testMode: ExperimentTestMode) => {
-    setInput(buildContinuationExperimentInput(record, testMode));
+    if (restoreRef.current.busy) return;
+    setInput(createContinuationExperimentDraft(record, testMode));
   }, []);
 
   const performSaveRecord = useCallback(async (): Promise<SaveResult> => {
-    const validationError = validateCompleteInput(input);
-    const catalystName = input.catalystName.trim();
-    if (validationError) return { ok: false, message: validationError };
-    if (input.potentialV === null) return { ok: false, message: "请输入测试电压" };
-    if (input.durationSeconds === null) return { ok: false, message: "请输入测试时间" };
-    if (input.chargeC === null) return { ok: false, message: "请输入总电荷量" };
-    if (!hasAnyDetectedProductSignal(input, template)) return { ok: false, message: "请至少输入一种产物检测信号" };
-    const hasPrimarySignal = getInputSignalValues(input).length > 0;
-    const nitriteHasSignal = getNitriteSignalValues(input).length > 0;
-    const ammoniaHasSignal = getAdditionalAnalyteSignalValues(ammoniaAdditionalInput).length > 0;
-    if (hasPrimarySignal && (!replicateCalculation || !result)) return { ok: false, message: calculationError || "请检查主产物检测输入" };
-    if (nitriteHasSignal && input.nitriteByproduct?.enabled && !nitriteByproductCalculation?.resultSummary) {
-      return { ok: false, message: nitriteByproductCalculation?.errorMessage || "请检查 NO₂⁻检测输入" };
-    }
-    if (ammoniaHasSignal && ammoniaAdditionalInput?.enabled && !ammoniaAdditionalCalculation?.resultSummary) {
-      return { ok: false, message: ammoniaAdditionalCalculation?.errorMessage || "请检查 NH₃ 检测输入" };
-    }
-
-    const nitriteAnomalies = nitriteByproductCalculation?.anomalies ?? [];
-    const ammoniaAnomalies = ammoniaAdditionalCalculation?.anomalies ?? [];
-    const allAnomalyFlags = uniqueFlags([...(result?.anomalyFlags ?? []), ...nitriteAnomalies, ...ammoniaAnomalies]);
-    const nitriteEnabled = Boolean(isNitriteByproductApplicable && input.nitriteByproduct?.enabled);
-    const ammoniaEnabled = Boolean(isAmmoniaAdditionalAnalyteApplicable && ammoniaAdditionalInput?.enabled);
-    const now = new Date().toISOString();
-    const nitriteParameterSnapshot = nitriteEnabled
-      ? nitriteSnapshotFromCurve({
-          enabled: true,
-          dilutionFactor: nitriteByproductCalculation?.dilutionFactor ?? template.nitriteByproductDilutionFactor ?? 1,
-          curve: nitriteCurve,
-        })
-      : undefined;
-    const sourceRecord = input.sourceExperimentId
-      ? records.find((item) => item.id === input.sourceExperimentId)
-      : undefined;
-    const sourceSnapshot = sourceRecord ? buildSourceSnapshot(sourceRecord, now) : undefined;
-    const inputSnapshot: ExperimentInput = {
-      ...input,
-      testMode: input.testMode ?? "constant_time",
-      standardCurveId: curve.id,
-      catalystName,
-      signalValues: replicateCalculation?.signalValues ?? [],
-      signalValue: replicateCalculation?.signalValues[0] ?? null,
-      additionalAnalytes: ammoniaEnabled && ammoniaAdditionalCalculation
-        ? [{
-            ...ammoniaAdditionalInput!,
-            signalValues: ammoniaAdditionalCalculation.signalValues,
-            signalValue: ammoniaAdditionalCalculation.signalValues[0] ?? null,
-          }]
-        : undefined,
-      experimentalConditions: template.product === "oxime"
-        ? { electrolyte: normalizeElectrolyte(input.experimentalConditions?.electrolyte) }
-        : {},
-    };
-    const parameterSnapshot = buildParameterSnapshot({
+    if (!curve) return { ok: false, message: "NO_ACTIVE_CALIBRATION：请先设置或启用当前标曲" };
+    const saved = await saveExperiment({
+      input,
       template,
-      standardCurve: curve,
-      calculatedAt: now,
+      curve,
       nitriteCurve,
-      nitriteByproductSnapshot: nitriteParameterSnapshot,
-      additionalAnalyteSnapshots: ammoniaEnabled && ammoniaAdditionalCalculation
-        ? [additionalAnalyteSnapshot(ammoniaAdditionalCalculation)]
-        : undefined,
-    });
-    const calculationSnapshot = buildCalculationSnapshot({
-      inputSnapshot,
-      parameterSnapshot,
-      resultSnapshot: result ?? null,
-      resultSummary: replicateCalculation?.resultSummary,
-      nitriteByproduct: nitriteEnabled ? nitriteByproductCalculation ?? undefined : undefined,
-      additionalAnalytes: ammoniaEnabled && ammoniaAdditionalCalculation ? [ammoniaAdditionalCalculation] : undefined,
-      sourceSnapshot,
-      calculatedAt: now,
-    });
-    const unsavedRecord: ExperimentRecord = {
-      id: createId("exp"),
-      testMode: input.testMode ?? "constant_time",
-      reactionTemplateId: template.id,
-      reactionTemplateName: template.name,
-      experimentalConditions: inputSnapshot.experimentalConditions,
-      catalystName,
-      potentialV: input.potentialV,
-      durationSeconds: input.durationSeconds,
-      chargeC: input.chargeC,
-      signalValues: replicateCalculation?.signalValues ?? [],
-      signalValue: replicateCalculation?.signalValues[0],
-      signalStatistics: replicateCalculation?.signalStatistics ?? signalStatistics([]),
-      replicateResults: replicateCalculation?.replicateResults ?? [],
-      resultSummary: replicateCalculation?.resultSummary,
-      signalType: template.signalType,
-      createdAt: now,
-      updatedAt: now,
-      status: allAnomalyFlags.length ? "needsReview" : "normal",
-      anomalyFlags: allAnomalyFlags,
-      deletedAt: null,
-      inputSnapshot,
-      parameterSnapshot,
-      resultSnapshot: result ?? null,
-      calculationSnapshot,
-      nitriteByproduct: nitriteEnabled ? nitriteByproductCalculation ?? undefined : undefined,
-      additionalAnalytes: ammoniaEnabled && ammoniaAdditionalCalculation ? [ammoniaAdditionalCalculation] : undefined,
-      revisionCount: 0,
-      sourceExperimentId: input.sourceExperimentId,
-      derivedFromRecordId: input.sourceExperimentId,
-      sourceSnapshot,
-    };
-
-    const record = await persistNewExperimentRecord({
-      record: unsavedRecord,
-      revisionId: createId("rev"),
+      records,
+      replicateCalculation,
+      result,
+      calculationError,
+      nitriteByproductCalculation,
+      ammoniaAdditionalInput,
+      ammoniaAdditionalCalculation,
+      isNitriteByproductApplicable,
+      isAmmoniaAdditionalAnalyteApplicable,
       appVersion: APP_VERSION,
       buildId: BUILD_ID,
+      draftId: DRAFT_ID,
     });
-    await db.experimentDrafts.delete(DRAFT_ID);
+    if (!saved.ok) return saved;
+    await deleteExperimentDraft(DRAFT_ID);
     setInput((current) => ({
       ...defaultInput,
       reactionTemplateId: current.reactionTemplateId,
-      catalystName,
+      catalystName: input.catalystName.trim(),
       durationSeconds: current.durationSeconds,
     }));
     await refreshRecords();
-    return { ok: true, message: "实验记录已保存", record };
+    return saved;
   }, [ammoniaAdditionalCalculation, ammoniaAdditionalInput, calculationError, curve, input, isAmmoniaAdditionalAnalyteApplicable, isNitriteByproductApplicable, nitriteByproductCalculation, nitriteCurve, records, refreshRecords, replicateCalculation, result, template]);
 
   const saveRecord = useCallback(async (): Promise<SaveResult> => {
+    if (restoreRef.current.busy || autosaveBlocked) return { ok: false, message: "恢复期间或部分回退后暂不能保存，请先完成恢复" };
     if (saveInFlightRef.current) return { ok: false, message: "正在保存，请稍候" };
     saveInFlightRef.current = true;
     try {
+      await draftQueue.pause();
       return await performSaveRecord();
     } finally {
       saveInFlightRef.current = false;
+      draftQueue.resume();
+      setRestoreEpoch((value) => value + 1);
     }
-  }, [performSaveRecord]);
+  }, [performSaveRecord, autosaveBlocked, draftQueue]);
 
   const restoreRevision = useCallback(
     async (experimentId: string, revisionId: string, changeReason: string): Promise<SaveResult> => {
-      if (!changeReason.trim()) return { ok: false, message: "恢复历史版本需要填写恢复原因" };
-      const current = await db.experimentRecords.get(experimentId);
-      const target = await db.experimentRevisions.get(revisionId);
-      const targetSnapshot = target?.afterSnapshot ?? target?.newData;
-      if (!current || !target || !revisionBelongsToExperiment(target, experimentId) || !targetSnapshot) return { ok: false, message: "历史版本不存在或无法恢复" };
-      const now = new Date().toISOString();
-      const restored: ExperimentRecord = {
-        ...cloneExperimentSnapshot(targetSnapshot),
-        id: current.id,
-        experimentId: current.experimentId ?? targetSnapshot.experimentId,
-        createdAt: current.createdAt,
-        updatedAt: now,
-        revisionCount: current.revisionCount + 1,
-      };
-      const existingRevisions = await db.experimentRevisions.where("experimentId").equals(experimentId).toArray();
-      const revision = buildRevision({
-        id: createId("rev"),
-        experimentId,
-        revisionNumber: Math.max(0, ...existingRevisions.map((item) => item.revisionNumber ?? 0)) + 1,
-        actionType: "restored",
-        changedAt: now,
-        changeReason,
-        beforeSnapshot: current,
-        afterSnapshot: restored,
-        changedFields: changedExperimentFields(current, restored),
-        appVersion: APP_VERSION,
-        buildId: BUILD_ID,
-      });
-      await db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
-        await db.experimentRecords.put(restored);
-        await db.experimentRevisions.add(revision);
-      });
+      const restored = await restoreExperimentRevision({ experimentId, revisionId, changeReason, appVersion: APP_VERSION, buildId: BUILD_ID });
+      if (!restored.ok) return restored;
       await refreshRecords();
-      return { ok: true, message: `已恢复版本 ${target.revisionNumber ?? "历史"}，并创建当前版本 ${revision.revisionNumber}`, record: restored };
+      return restored;
     },
     [refreshRecords],
   );
 
   const softDelete = useCallback(
     async (id: string) => {
-      await db.experimentRecords.update(id, {
-        deletedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
+      const now = new Date().toISOString();
+      await setExperimentDeletedAt(id, now, now);
       await refreshRecords();
     },
     [refreshRecords],
@@ -671,10 +531,7 @@ export function useElectroLab() {
 
   const restoreRecord = useCallback(
     async (id: string) => {
-      await db.experimentRecords.update(id, {
-        deletedAt: null,
-        updatedAt: new Date().toISOString(),
-      });
+      await setExperimentDeletedAt(id, null, new Date().toISOString());
       await refreshRecords();
     },
     [refreshRecords],
@@ -682,7 +539,7 @@ export function useElectroLab() {
 
   const setExperimentParallelGroup = useCallback(
     async (recordIds: string[], label?: string) => {
-      const selected = (await db.experimentRecords.bulkGet(recordIds)).filter(
+      const selected = (await getExperimentRecordsByIds(recordIds)).filter(
         (record): record is ExperimentRecord => Boolean(record),
       );
       if (selected.length < 2) return { ok: false, message: "至少选择 2 条独立实验记录" };
@@ -691,7 +548,7 @@ export function useElectroLab() {
         label,
         now: new Date().toISOString(),
       });
-      await db.experimentRecords.bulkPut(grouped);
+      await persistExperimentRecords(grouped);
       await refreshRecords();
       return { ok: true, message: `已创建实验平行组 n=${grouped.length}` };
     },
@@ -700,9 +557,9 @@ export function useElectroLab() {
 
   const clearRecordParallelGroup = useCallback(
     async (recordId: string) => {
-      const record = await db.experimentRecords.get(recordId);
+      const record = await getExperimentRecord(recordId);
       if (!record) return { ok: false, message: "记录不存在" };
-      await db.experimentRecords.put(clearExperimentParallelGroup(record, new Date().toISOString()));
+      await persistExperimentRecord(clearExperimentParallelGroup(record, new Date().toISOString()));
       await refreshRecords();
       return { ok: true, message: "已清除实验平行标记" };
     },
@@ -714,6 +571,7 @@ export function useElectroLab() {
       templateId: string;
       templatePatch: TemplateDefaultsPatch;
     }) => {
+      if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
       const targetTemplate = templates.find((item) => item.id === params.templateId);
       if (!targetTemplate) return { ok: false, message: "模板不存在" };
 
@@ -724,7 +582,7 @@ export function useElectroLab() {
       if ((nextTemplate.replicateRsdWarningPercent ?? 5) <= 0) return { ok: false, message: "RSD 阈值必须大于0" };
       if ((nextTemplate.nitriteByproductDilutionFactor ?? 1) <= 0) return { ok: false, message: "NO₂⁻稀释倍数必须大于0" };
       setInput((current) => freezeExistingDraftDefaults(current, targetTemplate));
-      await db.reactionTemplates.put(nextTemplate);
+      await persistReactionTemplate(nextTemplate);
       setTemplates(await getTemplates());
       return { ok: true, message: "模板默认参数已更新，仅影响以后新建实验" };
     },
@@ -732,167 +590,163 @@ export function useElectroLab() {
   );
 
   const restoreTemplateDefaults = useCallback(async (templateId: string) => {
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
     const targetTemplate = templates.find((item) => item.id === templateId);
     const defaults = defaultTemplates.find((item) => item.id === templateId);
     if (!targetTemplate || !defaults) return { ok: false, message: "模板不存在" };
     const restored = buildRestoredTemplateDefaults(targetTemplate, defaults, new Date().toISOString());
     setInput((current) => freezeExistingDraftDefaults(current, targetTemplate));
-    await db.reactionTemplates.put(restored);
+    await persistReactionTemplate(restored);
     setTemplates(await getTemplates());
     return { ok: true, message: `${targetTemplate.shortName} 默认参数已恢复` };
   }, [templates]);
 
   const resetUiPreferences = useCallback(() => {
-    UI_PREFERENCE_KEYS.forEach((key) => window.localStorage.removeItem(key));
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+    const persisted = UI_PREFERENCE_KEYS.map((key) => removePreference(key)).every(Boolean);
     setTheme("system");
     setCurveR2WarningThresholdState(DEFAULT_CURVE_R2_WARNING_THRESHOLD);
-    return { ok: true, message: "界面偏好已重置，实验与标曲数据未更改" };
+    return { ok: persisted, message: persisted ? "界面偏好已重置，实验与标曲数据未更改" : "设置未能保存，当前页面修改仍保留" };
   }, []);
 
   const saveStandardCurve = useCallback(
     async (curve: StandardCurve, setAsDefault: boolean) => {
-      const now = new Date().toISOString();
-      const normalized = normalizeStandardCurve({
-        ...curve,
-        isDefault: setAsDefault ? true : curve.isDefault,
-        isActive: true,
-        status: "active",
-        updatedAt: now,
-      });
-      if (normalized.qualityStatus === "invalid" && setAsDefault) {
-        return { ok: false, message: "无效标曲不能设为当前" };
-      }
-      if (setAsDefault && normalized.type === "oxime" && !oximeNmrPeakForCurve(normalized)) {
-        return { ok: false, message: "旧版肟标曲未记录 NMR 峰位，不能设为当前标曲" };
-      }
-      await db.transaction("rw", db.standardCurves, async () => {
-        if (setAsDefault && normalized.type) {
-          const sameType = (await db.standardCurves.toArray())
-            .map(normalizeStandardCurve)
-            .filter((item) => item.type === normalized.type);
-          await db.standardCurves.bulkPut(
-            applyDefaultCurveSelection({
-              curves: sameType.some((item) => item.id === normalized.id) ? sameType : [...sameType, normalized],
-              targetId: normalized.id,
-              now,
-            }).filter((item) => item.id !== normalized.id),
-          );
-        }
-        if (normalized.parentCurveId) {
-          const parent = await db.standardCurves.get(normalized.parentCurveId);
-          if (parent) {
-            await db.standardCurves.update(parent.id, {
-              supersededByCurveId: normalized.id,
-              isDefault: false,
-              isActive: false,
-              status: "archived",
-              archivedAt: now,
-              updatedAt: now,
-            });
-          }
-        }
-        await db.standardCurves.put(normalized);
-      });
+      if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+      const saved = await saveStandardCurveCommand(curve, setAsDefault);
+      if (!saved.ok) return saved;
       setCurves(await getCurves());
-      return { ok: true, message: setAsDefault ? "标曲已保存并设为当前" : "标曲已保存" };
+      return saved;
     },
     [],
   );
 
   const setDefaultStandardCurve = useCallback(async (curveId: string) => {
-    const source = await db.standardCurves.get(curveId);
-    if (!source) return { ok: false, message: "标曲不存在" };
-    const target = normalizeStandardCurve(source);
-    if (target.qualityStatus === "invalid") return { ok: false, message: "无效标曲不能设为当前" };
-    if (target.type === "oxime" && !oximeNmrPeakForCurve(target)) {
-      return { ok: false, message: "旧版肟标曲未记录 NMR 峰位，不能设为当前标曲" };
-    }
-    const sameType = (await db.standardCurves.toArray())
-      .map(normalizeStandardCurve)
-      .filter((item) => item.type === target.type);
-    await db.transaction("rw", db.standardCurves, async () => {
-      await db.standardCurves.bulkPut(applyDefaultCurveSelection({ curves: sameType, targetId: curveId, now: new Date().toISOString() }));
-    });
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+    const saved = await setDefaultStandardCurveCommand(curveId);
+    if (!saved.ok) return saved;
     setCurves(await getCurves());
-    return { ok: true, message: `${target.name} 已设为当前${target.type === "ammonia" ? "氨" : target.type === "nitrite" ? "亚硝酸根" : "肟"}标曲，后续新实验将使用该标曲` };
+    return saved;
   }, []);
 
   const deactivateStandardCurve = useCallback(async (curveId: string) => {
-    const target = await db.standardCurves.get(curveId);
-    if (!target) return { ok: false, message: "标曲不存在" };
-    if (target.isDefault) return { ok: false, message: "当前标曲不能停用，请先设置其他当前标曲" };
-    await db.standardCurves.update(curveId, archivedCurvePatch(new Date().toISOString()));
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+    const saved = await deactivateStandardCurveCommand(curveId);
+    if (!saved.ok) return saved;
     setCurves(await getCurves());
-    return { ok: true, message: "标曲已转为以往" };
+    return saved;
   }, []);
 
   const activateStandardCurve = useCallback(async (curveId: string) => {
-    const target = await db.standardCurves.get(curveId);
-    if (!target) return { ok: false, message: "标曲不存在" };
-    await db.standardCurves.update(curveId, reactivatedCurvePatch(new Date().toISOString()));
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+    const saved = await activateStandardCurveCommand(curveId);
+    if (!saved.ok) return saved;
     setCurves(await getCurves());
-    return { ok: true, message: "该标曲已恢复为以往标曲。" };
+    return saved;
   }, []);
 
   const deleteStandardCurve = useCallback(
     async (curveId: string) => {
-      const target = await db.standardCurves.get(curveId);
-      if (!target) return { ok: false, message: "标曲不存在" };
-      const referenced = curveReferencedCount(normalizeStandardCurve(target), records);
-      const allowed = canDeleteCurve(target, referenced);
-      if (!allowed.ok) return allowed;
-      await db.standardCurves.delete(curveId);
+      if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+      const saved = await deleteStandardCurveCommand(curveId);
+      if (!saved.ok) return saved;
       setCurves(await getCurves());
-      return { ok: true, message: "标曲已永久删除" };
+      return saved;
     },
-    [records],
+    [],
   );
 
   const importBackup = useCallback(
     async (payload: BackupPayload) => {
-      const incoming = payload.data;
-      const report = await replaceDatabaseFromBackup(payload);
-      if (incoming.settings.theme && typeof window !== "undefined") {
-        window.localStorage.setItem("electro-theme", incoming.settings.theme);
-        setTheme(incoming.settings.theme);
-      }
-      if (typeof incoming.settings.curveR2WarningThreshold === "number" && Number.isFinite(incoming.settings.curveR2WarningThreshold)) {
-        window.localStorage.setItem("curve-r2-warning-threshold", String(incoming.settings.curveR2WarningThreshold));
-        setCurveR2WarningThresholdState(incoming.settings.curveR2WarningThreshold);
-      }
-      const restoredElectrolytes = normalizeReactionElectrolyteTemplates(
-        incoming.settings.reactionElectrolyteTemplates,
-        incoming.settings.oximeElectrolyteTemplates,
-      );
-      window.localStorage.setItem(REACTION_ELECTROLYTE_TEMPLATES_STORAGE_KEY, JSON.stringify(restoredElectrolytes));
-      setElectrolyteTemplates(restoredElectrolytes);
-      setTemplates(await getTemplates());
-      setCurves(await getCurves());
-      await refreshRecords();
-      return report;
+      if (saveInFlightRef.current) throw new Error("正在保存实验，请稍候再恢复");
+      return restoreRef.current.run({
+        pause: async () => {
+          setIsRestoreInProgress(true);
+          lockPreferenceWrites(true);
+          await draftQueue.pause();
+        },
+        snapshot: async () => {
+          const database = await readDatabaseSnapshot();
+          const settings = { ...backupSettingsRef.current };
+          const storage = snapshotBackupSettings(window.localStorage);
+          return {
+            input: structuredClone(inputRef.current), settings, storage,
+            payload: createBackupPayload({
+              appVersion: APP_VERSION, versionCode: APP_VERSION_CODE, buildId: BUILD_ID,
+              records: database.records.map(normalizeExperimentRecord),
+              curves: database.curves, revisions: database.revisions,
+              templates: database.templates, drafts: database.drafts, settings, includeDrafts: true,
+            }),
+          };
+        },
+        replace: () => replaceDatabaseFromBackup(payload),
+        settings: () => {
+          const restored = restoreBackupSettings(payload.data.settings, window.localStorage);
+          if (restored.theme) setTheme(restored.theme);
+          if (typeof restored.curveR2WarningThreshold === "number") setCurveR2WarningThresholdState(restored.curveR2WarningThreshold);
+          setElectrolyteTemplates(restored.electrolyteTemplates);
+        },
+        synchronize: async () => {
+          const [loadedTemplates, loadedCurves, draft] = await Promise.all([getTemplates(), getCurves(), getExperimentDraft(DRAFT_ID)]);
+          await refreshRecords();
+          setTemplates(loadedTemplates);
+          setCurves(loadedCurves);
+          const restoredInput = inputAfterRestore(payload.includeDrafts, draft, inputRef.current, defaultInput);
+          synchronizedInputRef.current = restoredInput;
+          await new Promise<void>((resolve) => {
+            inputCommitRef.current = { input: restoredInput, resolve };
+            setInput(restoredInput);
+          });
+        },
+        rollbackDatabase: (snapshot) => replaceDatabaseFromBackup(snapshot.payload),
+        rollbackSettings: (snapshot) => {
+          restoreSettingsSnapshot(snapshot.storage, window.localStorage);
+          setTheme(snapshot.settings.theme ?? "system");
+          setCurveR2WarningThresholdState(snapshot.settings.curveR2WarningThreshold ?? DEFAULT_CURVE_R2_WARNING_THRESHOLD);
+          setElectrolyteTemplates(snapshot.settings.reactionElectrolyteTemplates ?? defaultReactionElectrolyteTemplates());
+        },
+        rollbackUi: async (snapshot) => {
+          inputRef.current = snapshot.input;
+          synchronizedInputRef.current = snapshot.input;
+          setInput(snapshot.input);
+          setTemplates(await getTemplates());
+          setCurves(await getCurves());
+          await refreshRecords();
+        },
+        finish: (safe) => {
+          // Resume from the effect for committed UI state, never the old closure.
+          setAutosaveBlocked(!safe);
+          lockPreferenceWrites(false);
+          setIsRestoreInProgress(false);
+          setRestoreEpoch((value) => value + 1);
+        },
+      });
     },
-    [refreshRecords],
+    [refreshRecords, draftQueue],
   );
 
   const createBackup = useCallback(async () => {
+    if (restoreRef.current.busy) throw new Error("恢复期间暂不能导出备份");
+    const snapshot = await readDatabaseSnapshot();
+    // IndexedDB is a consistent transaction snapshot; local settings are sampled afterward
+    // and are intentionally not represented as part of the IndexedDB atomic boundary.
+    const settings = { ...backupSettingsRef.current };
     return createBackupPayload({
       appVersion: APP_VERSION,
       versionCode: APP_VERSION_CODE,
       buildId: BUILD_ID,
-      records: (await db.experimentRecords.toArray()).map(normalizeLegacyRecord),
-      curves: await db.standardCurves.toArray(),
-      revisions: await db.experimentRevisions.toArray(),
-      templates: await db.reactionTemplates.toArray(),
-      settings: {
-        theme,
-        curveR2WarningThreshold,
-        reactionElectrolyteTemplates: electrolyteTemplates,
-      },
+      // Preserve the established backup contract: legacy records are serialized through
+      // the shared compatibility boundary, not as byte-for-byte raw database rows.
+      records: snapshot.records.map(normalizeExperimentRecord),
+      curves: snapshot.curves,
+      revisions: snapshot.revisions,
+      templates: snapshot.templates,
+      settings,
     });
-  }, [curveR2WarningThreshold, electrolyteTemplates, theme]);
+  }, []);
 
   return {
     ready,
+    isRestoreInProgress,
     startupError,
     retryStartup,
     clearLocalDataAndReload,
@@ -920,7 +774,7 @@ export function useElectroLab() {
     setCurveR2WarningThreshold,
     updateElectrolyteTemplates,
     restoreDefaultElectrolyteTemplates,
-    setTheme,
+    setTheme: (value: ThemeMode) => { if (!restoreRef.current.busy) setTheme(value); },
     updateInput,
     switchTemplate,
     clearInput,

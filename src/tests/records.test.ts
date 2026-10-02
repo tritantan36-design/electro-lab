@@ -5,6 +5,7 @@ import { buildCalculationSnapshot, buildParameterSnapshot, hasCompleteParameterS
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import { buildParameterSnapshotSections, buildRecordDetailViewModel } from "@/src/viewmodels/recordDetailViewModel";
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
+import { buildExperimentProvenance } from "@/src/versioning/provenance";
 
 const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
@@ -84,6 +85,65 @@ describe("experiment record editing", () => {
     expect(revision.afterSnapshot).toEqual(updated);
     expect(revision.afterSnapshot?.experimentId).toBe("20260730-03");
     expect(revision.changedFields).toContain("chargeC");
+  });
+
+  it("keeps creation provenance fixed and records the calculation provenance on both revision snapshots", () => {
+    const input: ExperimentInput = {
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    };
+    const creationProvenance = {
+      appVersion: "1.0.10",
+      recordSchemaVersion: 1,
+      snapshotVersion: 1,
+      calculationVersion: "ammonia-v1",
+      formulaVersion: "formula-legacy",
+    };
+    const previousCalculationProvenance = { ...creationProvenance, appVersion: "1.0.20" };
+    const previous: ExperimentRecord = {
+      ...makeRecord(input),
+      provenance: creationProvenance,
+      creationProvenance,
+      calculationProvenance: previousCalculationProvenance,
+    };
+
+    const { updated, revision } = buildUpdatedRecord({
+      previous,
+      nextInput: { ...input, chargeC: 360 },
+      now: "2026-07-30T13:00:00.000Z",
+      revisionId: "rev-provenance",
+    });
+
+    expect(updated.creationProvenance).toEqual(creationProvenance);
+    expect(updated.provenance).toEqual(creationProvenance);
+    expect(updated.calculationProvenance).toEqual(buildExperimentProvenance("ammonia"));
+    expect(revision.beforeSnapshot?.calculationProvenance).toEqual(previousCalculationProvenance);
+    expect(revision.afterSnapshot?.calculationProvenance).toEqual(buildExperimentProvenance("ammonia"));
+  });
+
+  it("does not invent a creation provenance when editing a legacy record without one", () => {
+    const input: ExperimentInput = {
+      reactionTemplateId: template.id,
+      catalystName: "Bi-CeOx",
+      potentialV: -1.2,
+      durationSeconds: 5400,
+      chargeC: 320,
+      signalValue: 0.426,
+    };
+    const { updated } = buildUpdatedRecord({
+      previous: makeRecord(input),
+      nextInput: input,
+      now: "2026-07-30T13:00:00.000Z",
+      revisionId: "rev-legacy-provenance",
+    });
+
+    expect(updated.creationProvenance).toBeUndefined();
+    expect(updated.provenance).toBeUndefined();
+    expect(updated.calculationProvenance).toEqual(buildExperimentProvenance("ammonia"));
   });
 
   it("stores normalized replicate arrays when editing records", () => {
@@ -234,7 +294,7 @@ describe("experiment record editing", () => {
       "signal = slope * concentration + intercept",
     );
     expect(snapshot.formulaVersion).toBeTruthy();
-    expect(snapshot.appVersion).toBe("1.0.47");
+    expect(snapshot.appVersion).toBe("1.0.58");
   });
 
   it("computes revision fields and requires a reason for calculation changes", () => {
@@ -452,7 +512,10 @@ describe("experiment record editing", () => {
     expect(buildParameterSnapshotSections(record)[0].rows).toContainEqual({ label: "NH₃ 采用电子数", value: "8" });
     expect(viewModel.identity).toEqual({ experimentId: "—", recommendedFilename: "—", canCopy: false });
 
-    const withNitrite = { ...record, nitriteByproduct: { enabled: true, electronNumber: 2, dilutionFactor: 1, signalValues: [] } };
+    const withNitrite = {
+      ...record,
+      nitriteByproduct: { enabled: true, electronNumber: 2, dilutionFactor: 1, signalValues: [] },
+    } satisfies ExperimentRecord;
     expect(buildParameterSnapshotSections(withNitrite)[1].rows).toContainEqual({ label: "NO₂⁻ 采用电子数", value: "2" });
   });
 

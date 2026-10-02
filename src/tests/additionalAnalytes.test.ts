@@ -102,7 +102,7 @@ describe("NO3 to oxime NH3 additional analyte", () => {
     });
     expect(model.canAddAmmoniaDetection).toBe(false);
     expect(model.detectionSections.map((item) => [item.key, item.signalLabel])).toEqual([
-      ["primary", "相对积分 / 单个范围积分"],
+      ["primary", "相对积分"],
       ["ammonia", "NH₃ 吸光度"],
     ]);
     expect(model.result.sections.map((item) => item.label)).toEqual(["环己酮肟", "NH₃"]);

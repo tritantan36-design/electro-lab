@@ -1,7 +1,9 @@
 "use client";
 
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import { useState } from "react";
+import { FilterChip } from "@/src/ui/shared/FilterChip";
+import { BottomSheet } from "@/src/components/shared/BottomSheet";
 
 export interface MaterialFilterOption {
   name: string;
@@ -19,7 +21,7 @@ interface MaterialFilterProps {
 }
 
 /** Shared presentation-only material selector for Records and Insights. */
-export function MaterialFilter({ materials, value, onChange, onClear, displayLabel, compact = false }: MaterialFilterProps) {
+export function MaterialFilter({ materials, value, onChange, onClear, displayLabel }: MaterialFilterProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLowerCase();
@@ -35,22 +37,9 @@ export function MaterialFilter({ materials, value, onChange, onClear, displayLab
 
   return (
     <>
-      <button className={`material-selector ${compact ? "compact" : ""} ${value ? "active" : ""}`} onClick={() => setOpen(true)}>
-        <span>当前材料</span>
-        <strong>{label}</strong>
-        <ChevronDown size={18} />
-      </button>
+      <FilterChip label={label} active={Boolean(value)} onClick={() => setOpen(true)} onClear={onClear} />
       {open ? (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="选择材料">
-          <button className="sheet-scrim" aria-label="关闭选择材料" onClick={() => setOpen(false)} />
-          <div className="bottom-sheet filter-sheet">
-            <div className="sheet-handle" />
-            <div className="section-heading center-title">
-              <h2>选择材料</h2>
-              <button className="icon-button small" onClick={() => setOpen(false)} aria-label="关闭">
-                <X size={19} />
-              </button>
-            </div>
+        <BottomSheet title="选择材料" onClose={() => setOpen(false)} variant="list">
             <div className="search-box sheet-search">
               <Search size={17} />
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索材料名称" />
@@ -69,8 +58,7 @@ export function MaterialFilter({ materials, value, onChange, onClear, displayLab
                 );
               })}
             </div>
-          </div>
-        </div>
+        </BottomSheet>
       ) : null}
     </>
   );

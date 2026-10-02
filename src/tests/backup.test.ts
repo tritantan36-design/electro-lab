@@ -7,7 +7,8 @@ import {
   summarizeBackup,
   validateBackup,
 } from "@/src/features/backup/backup";
-import type { ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
+import { restoreBackupSettings } from "@/src/features/backup/settingsRestore";
+import type { ExperimentRecord, ExperimentRevision, StandardCurve } from "@/src/types/domain";
 
 const template = {
   id: "template-1",
@@ -32,7 +33,7 @@ const template = {
   updatedAt: "2026-08-01T00:00:00.000Z",
 } as const;
 
-const curve = {
+const curve: StandardCurve = {
   id: "curve-1",
   type: "ammonia",
   sourceType: "manual",
@@ -49,7 +50,7 @@ const curve = {
   isActive: true,
   createdAt: "2026-08-01T00:00:00.000Z",
   updatedAt: "2026-08-01T00:00:00.000Z",
-} as const;
+};
 
 function buildFixture() {
   return createBackupPayload({
@@ -106,6 +107,15 @@ describe("JSON backup validation", () => {
     expect(validation.payload?.format).toBe(BACKUP_FORMAT);
   });
 
+  it("accepts same-format backups from early builds without explicit app markers", () => {
+    const payload = buildFixture();
+    const earlyPayload = { ...payload, app: undefined, backupVersion: undefined } as unknown;
+    const validation = validateBackup(earlyPayload);
+    expect(validation.ok).toBe(true);
+    expect(validation.payload?.app).toBe(BACKUP_APP);
+    expect(validation.payload?.backupVersion).toBe(BACKUP_VERSION);
+  });
+
   it("round-trips complete revision snapshots and copied-experiment provenance", () => {
     const record = {
       id: "exp-1",
@@ -123,12 +133,33 @@ describe("JSON backup validation", () => {
       status: "normal",
       anomalyFlags: [],
       deletedAt: null,
-      inputSnapshot: { catalystName: "Bi-CeOx" },
+      inputSnapshot: { reactionTemplateId: template.id, catalystName: "Bi-CeOx", potentialV: -1.2, durationSeconds: 5400, chargeC: 320, signalValue: 0.426 },
       parameterSnapshot: { template, standardCurve: curve },
-      resultSnapshot: { faradaicEfficiencyPercent: 74.3, yieldRate: 30.8 },
+      resultSnapshot: { concentration: 1, concentrationUnit: "mg-N/L", amount: 1, amountLabel: "质量", amountUnit: "mg-N", theoreticalChargeC: 1, faradaicEfficiencyPercent: 74.3, yieldRate: 30.8, yieldUnit: template.yieldUnit, anomalyFlags: [] },
       revisionCount: 2,
       sourceExperimentId: "exp-original",
       derivedFromRecordId: "exp-original",
+      provenance: {
+        appVersion: "1.0.10",
+        recordSchemaVersion: 1,
+        snapshotVersion: 1,
+        calculationVersion: "ammonia-v1",
+        formulaVersion: "formula-legacy",
+      },
+      creationProvenance: {
+        appVersion: "1.0.10",
+        recordSchemaVersion: 1,
+        snapshotVersion: 1,
+        calculationVersion: "ammonia-v1",
+        formulaVersion: "formula-legacy",
+      },
+      calculationProvenance: {
+        appVersion: "1.0.20",
+        recordSchemaVersion: 1,
+        snapshotVersion: 1,
+        calculationVersion: "ammonia-v1",
+        formulaVersion: "formula-current-result",
+      },
     } as unknown as ExperimentRecord;
     const revision = {
       id: "rev-2",
@@ -167,6 +198,10 @@ describe("JSON backup validation", () => {
     expect(restored.payload?.data.experiments[0].sourceExperimentId).toBe("exp-original");
     expect(restored.payload?.data.experiments[0].derivedFromRecordId).toBe("exp-original");
     expect(restored.payload?.data.experiments[0].experimentId).toBe("20260801-01");
+    expect(restored.payload?.data.experiments[0].creationProvenance).toEqual(record.creationProvenance);
+    expect(restored.payload?.data.experiments[0].calculationProvenance).toEqual(record.calculationProvenance);
+    expect(restored.payload?.data.experimentRevisions[0].beforeSnapshot?.creationProvenance).toEqual(record.creationProvenance);
+    expect(restored.payload?.data.experimentRevisions[0].afterSnapshot?.calculationProvenance).toEqual(record.calculationProvenance);
   });
 
   it("rejects duplicate non-empty experiment IDs before restore", () => {
@@ -196,6 +231,63 @@ describe("JSON backup validation", () => {
     expect(validation.errors.join(" ")).toContain("重复实验编号");
   });
 
+  it.each([
+    ["settings 为 null", (payload: ReturnType<typeof buildFixture>) => ({ ...payload, data: { ...payload.data, settings: null } })],
+    ["缺少标准曲线数组", (payload: ReturnType<typeof buildFixture>) => ({ ...payload, data: { ...payload.data, standardCurves: undefined } })],
+    ["标准曲线数组被对象替换", (payload: ReturnType<typeof buildFixture>) => ({ ...payload, data: { ...payload.data, standardCurves: {} } })],
+    ["记录数组为 null", (payload: ReturnType<typeof buildFixture>) => ({ ...payload, data: { ...payload.data, experiments: null } })],
+  ])("拒绝外部输入：%s，且校验器不抛异常", (_label, mutate) => {
+    const validation = validateBackup(mutate(buildFixture()));
+    expect(validation.ok).toBe(false);
+    expect(validation.errors.length).toBeGreaterThan(0);
+  });
+
+  it("rejects malformed business objects and required null numbers", () => {
+    const payload = buildFixture();
+    payload.data.standardCurves[0].slope = null as unknown as number;
+    payload.data.reactionTemplates[0].name = null as unknown as string;
+    const validation = validateBackup(payload);
+    expect(validation.ok).toBe(false);
+    expect(validation.errors.join(" ")).toContain("slope");
+    expect(validation.errors.join(" ")).toContain("name");
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("rejects non-finite required numbers: %s", (value) => {
+    const payload = buildFixture();
+    payload.data.standardCurves[0].slope = value;
+    const validation = validateBackup(payload);
+    expect(validation.ok).toBe(false);
+    expect(validation.errors.join(" ")).toContain("非有限数值");
+  });
+
+  it("rejects a backup from a future database version", () => {
+    const payload = buildFixture();
+    payload.databaseVersion = 7;
+    const validation = validateBackup(payload);
+    expect(validation.ok).toBe(false);
+    expect(validation.errors.join(" ")).toContain("更高版本");
+  });
+
+  it("rolls settings storage back when a later settings write fails", () => {
+    const values = new Map<string, string>([
+      ["electro-theme", "dark"],
+      ["curve-r2-warning-threshold", "0.99"],
+      ["electro-reaction-electrolyte-templates", "before"],
+    ]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === "electro-reaction-electrolyte-templates") throw new Error("模拟 localStorage 写入失败");
+        values.set(key, value);
+      },
+      removeItem: (key: string) => values.delete(key),
+    };
+    expect(() => restoreBackupSettings({ theme: "light", curveR2WarningThreshold: 0.98 }, storage)).toThrow("模拟 localStorage 写入失败");
+    expect(values.get("electro-theme")).toBe("dark");
+    expect(values.get("curve-r2-warning-threshold")).toBe("0.99");
+    expect(values.get("electro-reaction-electrolyte-templates")).toBe("before");
+  });
+
   it("accepts old and orphaned derived provenance without altering backup records", () => {
     const payload = buildFixture();
     payload.data.experiments = [
@@ -212,7 +304,7 @@ describe("JSON backup validation", () => {
         updatedAt: "2026-08-01T00:00:00.000Z",
         status: "normal",
         anomalyFlags: [],
-        inputSnapshot: { catalystName: "Bi-CeOx" },
+        inputSnapshot: { reactionTemplateId: template.id, catalystName: "Bi-CeOx", potentialV: -1.2, durationSeconds: 5400, chargeC: 320 },
         parameterSnapshot: { template, standardCurve: curve },
         revisionCount: 0,
         derivedFromRecordId: "missing-source",
@@ -221,5 +313,7 @@ describe("JSON backup validation", () => {
     const restored = validateBackup(JSON.parse(JSON.stringify(payload)));
     expect(restored.ok).toBe(true);
     expect(restored.payload?.data.experiments[0].derivedFromRecordId).toBe("missing-source");
+    expect(restored.payload?.data.experiments[0].creationProvenance).toBeUndefined();
+    expect(restored.payload?.data.experiments[0].calculationProvenance).toBeUndefined();
   });
 });

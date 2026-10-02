@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 import { calculateExperiment } from "@/src/calculations";
 import {
   aggregateAmmoniaFeByPotential,
@@ -59,6 +60,21 @@ function makeRecord(id: string, patch: Partial<ExperimentInput> & { createdAt: s
 }
 
 describe("parallel experiment insights", () => {
+  it("Phase 7G Set intersection deep-equals legacy some membership and keeps duplicate order", () => {
+    const records = [
+      makeRecord("same", { createdAt: "2026-07-30T08:00:00Z" }),
+      makeRecord("same", { createdAt: "2026-07-30T09:00:00Z", signalValue: 0.45 }),
+      makeRecord("other", { createdAt: "2026-07-30T10:00:00Z", signalValue: 0.5 }),
+    ];
+    const actual = buildMaterialInsight({ records, templates: defaultTemplates, catalystName: "all", reactionTemplateId: template.id, range: { start: new Date("2026-01-01"), end: new Date("2026-12-31") } });
+    const expectedPoints = actual.assessment.ammoniaFeRecords.filter((record) => actual.assessment.yieldRecords.some((item) => item.id === record.id)).map((record) => {
+      const normalized = normalizeLegacyRecord(record);
+      const target = defaultTemplates.find((item) => item.id === record.reactionTemplateId);
+      return { id: record.id, catalystName: record.catalystName, reactionTemplateId: record.reactionTemplateId, reactionLabel: target?.shortName ?? record.reactionTemplateName, potential: record.potentialV, fe: normalized.resultSummary?.faradaicEfficiencyMean ?? Number.NaN, yieldRate: normalized.resultSummary?.yieldRateMean ?? Number.NaN, createdAt: record.createdAt };
+    }).filter((point) => Number.isFinite(point.potential) && Number.isFinite(point.fe) && Number.isFinite(point.yieldRate));
+    expect(actual).toEqual({ ...actual, scatterPoints: expectedPoints });
+    expect(actual.scatterPoints.map((point) => point.id)).toEqual(["same", "same", "other"]);
+  });
   it("groups likely parallel experiments and calculates statistics", () => {
     const groups = calculateParallelGroups([
       makeRecord("a", { signalValue: 0.4, createdAt: "2026-07-30T08:00:00.000Z" }),

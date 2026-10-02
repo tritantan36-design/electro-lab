@@ -106,8 +106,8 @@ describe("Phase 5B Oxime electrolyte metadata", () => {
     expect(normalizeElectrolyteTemplates([{ id: "broken" }])).toEqual(DEFAULT_OXIME_ELECTROLYTE_TEMPLATES);
     expect(migrated["no2-to-oxime"][1]).toEqual(normalized[1]);
     expect(migrated["no3-to-oxime"][1]).toEqual(normalized[1]);
-    expect(electrolyteTemplatesForReaction(migrated, "no2-to-nh3")).toBeUndefined();
-    expect(ELECTROLYTE_TEMPLATE_GROUPS.filter((group) => group.enabled).map((group) => group.reactionTemplateId)).toEqual(["no2-to-oxime", "no3-to-oxime"]);
+    expect(electrolyteTemplatesForReaction(migrated, "no2-to-nh3")).toEqual([]);
+    expect(ELECTROLYTE_TEMPLATE_GROUPS.filter((group) => group.enabled).map((group) => group.reactionTemplateId)).toEqual(["no2-to-oxime", "no3-to-oxime", "no2-to-nh3", "no3-to-nh3"]);
   });
 
   it("keeps a saved actual condition unchanged after its source master template is edited", () => {
@@ -120,7 +120,7 @@ describe("Phase 5B Oxime electrolyte metadata", () => {
     expect(recordElectrolyte(saved)).toBe(original);
   });
 
-  it("shows electrolyte only for Oxime in collapsed and detail presentation", () => {
+  it("shows saved Oxime conditions while keeping legacy ammonia without conditions blank", () => {
     const electrolyte = DEFAULT_OXIME_ELECTROLYTES[0];
     const oxime = recordFor(oximeTemplate, "oxime", electrolyte);
     const ammonia = recordFor(ammoniaTemplate, "ammonia", electrolyte);

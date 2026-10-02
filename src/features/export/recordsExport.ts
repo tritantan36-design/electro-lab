@@ -3,6 +3,7 @@ import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 import type { ExperimentRecord } from "@/src/types/domain";
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
 import { quoteCsvCell } from "@/src/features/export/spreadsheetSafety";
+import { toLocalDateKey } from "@/src/utils/localDate";
 
 export type RecordExportScope = "filtered" | "all";
 export type RecordExportFormat = "csv" | "xlsx";
@@ -34,7 +35,7 @@ export const RECORD_EXPORT_HEADERS = [
 
 function exportTime(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 19).replace("T", " ");
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
 function primaryProduct(record: ExperimentRecord): string {
@@ -63,7 +64,7 @@ export function buildRecordExportRows(records: ExperimentRecord[]): RecordExport
       valueOrBlank(record.potentialV),
       valueOrBlank(record.chargeC),
       valueOrBlank(record.durationSeconds),
-      record.parameterSnapshot.template.product === "oxime" ? recordElectrolyte(record) ?? "" : "",
+      recordElectrolyte(record) ?? "",
       detectionItem(record),
       valueOrBlank(stats.mean),
       valueOrBlank(stats.sd),
@@ -98,6 +99,6 @@ export async function recordsToXlsxBlob(records: ExperimentRecord[]): Promise<Bl
 }
 
 export function recordExportFilename(scope: RecordExportScope, format: RecordExportFormat, now = new Date()): string {
-  const date = now.toISOString().slice(0, 10);
+  const date = toLocalDateKey(now);
   return `electro-lab-records${scope === "filtered" ? "-filtered" : ""}-${date}.${format}`;
 }

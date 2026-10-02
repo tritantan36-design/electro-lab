@@ -1,29 +1,25 @@
-import { execFileSync } from "node:child_process";
+import { currentBuildIdentity, readSchemas } from "./scripts/release-metadata.mjs";
+import { bundleInventory } from "./scripts/bundle-inventory.mjs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-function gitBuildMetadata() {
-  try {
-    const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
-    const dirty = execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim().length > 0;
-    return { commit, dirty };
-  } catch {
-    return { commit: "unknown", dirty: false };
-  }
-}
-
-const gitMetadata = gitBuildMetadata();
+const buildIdentity = { ...currentBuildIdentity(process.cwd(), "mobile"), ...readSchemas(process.cwd()) };
 
 export default defineConfig({
   root: ".",
   define: {
-    __BUILD_ID__: JSON.stringify(`mobile-${Date.now().toString(36)}`),
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
-    __COMMIT_SHA__: JSON.stringify(gitMetadata.commit),
-    __BUILD_DIRTY__: gitMetadata.dirty,
+    __BUILD_ID__: JSON.stringify(buildIdentity.buildId),
+    __BUILD_TIME__: JSON.stringify(buildIdentity.buildTime),
+    __COMMIT_SHA__: JSON.stringify(buildIdentity.gitCommit),
+    __BUILD_DIRTY__: buildIdentity.gitDirty,
   },
-  plugins: [react()],
+  plugins: [react(), bundleInventory("mobile"), {
+    name: "electro-build-provenance",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "build-provenance.json", source: JSON.stringify(buildIdentity, null, 2) });
+    },
+  }],
   build: {
     outDir: "dist-mobile",
     emptyOutDir: true,

@@ -10,7 +10,6 @@ import {
   FlaskConical,
   Plus,
   Trash2,
-  X,
 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { curveEquationLabel } from "@/src/calculations/standardCurve";
@@ -32,11 +31,13 @@ import {
 import {
   curveForTemplateType,
   normalizeStandardCurve,
-  oximeCalibrationForPeak,
+  resolveCalculationCurve,
   oximeNmrPeakForCurve,
 } from "@/src/features/standardCurves/curves";
 import { isSelectableCurve } from "@/src/features/standardCurves/lifecycle";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
+import { CurveSummary } from "@/src/ui/shared/CurveSummary";
+import { ConfirmSheet, NumericRow, SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import {
   buildCalculateAdvancedInputPatch,
@@ -73,35 +74,6 @@ function formatCurveEquation(curve: Pick<StandardCurve, "type" | "slope" | "inte
 }
 
 
-
-interface FieldProps {
-  label: string;
-  value: number | null;
-  unit?: string;
-  placeholder?: string;
-  allowNegative?: boolean;
-  onChange: (value: number | null) => void;
-}
-
-function NumericRow({ label, value, unit, placeholder, allowNegative = false, onChange }: FieldProps) {
-  return (
-    <label className="form-row">
-      <span className="form-label">{label}</span>
-      <span className="form-control">
-        <input
-          value={value ?? ""}
-          onChange={(event) => onChange(parseOptionalNumber(event.target.value))}
-          inputMode="decimal"
-          pattern={allowNegative ? "-?[0-9]*[.]?[0-9]*" : "[0-9]*[.]?[0-9]*"}
-          placeholder={placeholder}
-          type="number"
-          step="any"
-        />
-        {unit ? <span className="unit">{unit}</span> : null}
-      </span>
-    </label>
-  );
-}
 
 function CatalystRow({
   label,
@@ -175,7 +147,7 @@ function CatalystRow({
 }
 
 function signalInputLabel(template: ReactionTemplate) {
-  return template.signalType === "absorbance" ? "吸光度" : "相对积分 / 单个范围积分";
+  return template.signalType === "absorbance" ? "吸光度" : "相对积分";
 }
 
 function TemplateSheet({
@@ -190,16 +162,7 @@ function TemplateSheet({
   onClose: () => void;
 }) {
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true">
-      <button className="sheet-scrim" aria-label="关闭反应选择" onClick={onClose} />
-      <div className="bottom-sheet">
-        <div className="sheet-handle" />
-        <div className="section-heading center-title">
-          <h2>选择反应类型</h2>
-          <button className="icon-button small" onClick={onClose} aria-label="关闭">
-            <X size={19} />
-          </button>
-        </div>
+    <BottomSheet title="选择反应类型" onClose={onClose} variant="list" closeLabel="关闭反应选择">
         <div className="template-grid">
           {templates.map((template) => (
             <button
@@ -219,79 +182,6 @@ function TemplateSheet({
             </button>
           ))}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function ConfirmSheet({
-  title,
-  message,
-  confirmText,
-  danger = false,
-  onConfirm,
-  onCancel,
-}: {
-  title: string;
-  message: string;
-  confirmText: string;
-  danger?: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true">
-      <button className="sheet-scrim" aria-label="取消" onClick={onCancel} />
-      <div className="confirm-sheet">
-        <div className="sheet-handle" />
-        <h2>{title}</h2>
-        <p>{message}</p>
-        <div className="confirm-actions">
-          <button className="secondary-button" onClick={onCancel}>
-            取消
-          </button>
-          <button className={danger ? "primary-button danger" : "primary-button"} onClick={onConfirm}>
-            {confirmText}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SingleSelectSheet<T extends string>({
-  title,
-  options,
-  value,
-  onSelect,
-  onClose,
-}: {
-  title: string;
-  options: Array<{ value: T; label: string; description?: string }>;
-  value: T;
-  onSelect: (value: T) => void | false;
-  onClose: () => void;
-}) {
-  return (
-    <BottomSheet title={title} onClose={onClose}>
-      <div className="select-list">
-        {options.map((option) => (
-          <button
-            key={option.value}
-            className={`select-row ${option.value === value ? "active" : ""}`}
-            onClick={() => {
-              const shouldClose = onSelect(option.value);
-              if (shouldClose !== false) onClose();
-            }}
-          >
-            <span className="select-check">{option.value === value ? <Check size={17} /> : null}</span>
-            <span>
-              <strong>{option.label}</strong>
-              {option.description ? <em>{option.description}</em> : null}
-            </span>
-          </button>
-        ))}
-      </div>
     </BottomSheet>
   );
 }
@@ -312,7 +202,7 @@ function ElectrolyteSelectSheet({
   onClose: () => void;
 }) {
   return (
-    <BottomSheet title="选择电解液" onClose={onClose}>
+    <BottomSheet title="选择电解液" onClose={onClose} variant={templates.length ? "list" : "compact"}>
       <p className="sheet-section-label">常用母版</p>
       <div className="select-list electrolyte-template-select-list">
         {templates.map((template) => {
@@ -403,7 +293,6 @@ function ReplicateSheet({
   const validValues = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   const stats = signalStatistics(validValues);
   const label = signalLabel ?? signalInputLabel(template);
-  const rsdLimit = template.replicateRsdWarningPercent ?? 5;
 
   function updateAt(index: number, value: number | null) {
     setValues((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
@@ -426,16 +315,7 @@ function ReplicateSheet({
   }
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true">
-      <button className="sheet-scrim" aria-label="关闭检测平行数据" onClick={onClose} />
-      <div className="bottom-sheet replicate-sheet">
-        <div className="sheet-handle" />
-        <div className="section-heading center-title">
-          <h2>{title}</h2>
-          <button className="icon-button small" onClick={onClose} aria-label="关闭">
-            <X size={19} />
-          </button>
-        </div>
+    <BottomSheet title={title} onClose={onClose} bodyClassName="replicate-sheet" closeLabel="关闭检测平行数据">
         <div className="replicate-list">
           {values.map((value, index) => (
             <label className="replicate-row" key={index}>
@@ -472,12 +352,7 @@ function ReplicateSheet({
             <strong>{stats.rsdPercent === null ? "—" : `${formatNumber(stats.rsdPercent, 2)}%`}</strong>
           </div>
         </div>
-        {stats.rsdPercent !== null && stats.rsdPercent > rsdLimit ? (
-          <div className="warning">
-            <AlertTriangle size={15} />
-            <span>RSD 超过 {formatNumber(rsdLimit, 1)}%，保存前建议复核检测重复性。</span>
-          </div>
-        ) : null}
+<p className="muted-copy">RSD 仅作信号统计。结果可靠性以完成计算后的检测平行 FE 极差判定。</p>
         <button
           className="primary-button"
           onClick={() => {
@@ -487,8 +362,7 @@ function ReplicateSheet({
         >
           完成
         </button>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }
 
@@ -510,7 +384,7 @@ function AnomalyList({ anomalies }: { anomalies: CalculateAnomalyViewModel[] }) 
   );
 }
 
-function ResultCard({ viewModel }: { viewModel: CalculateViewModel["result"] }) {
+export function ResultCard({ viewModel }: { viewModel: CalculateViewModel["result"] }) {
   if (!viewModel.hasResult) {
     return (
       <section className="card result-card">
@@ -534,7 +408,7 @@ function ResultCard({ viewModel }: { viewModel: CalculateViewModel["result"] }) 
         ) : (
           <span className="status-chip">
             <Check size={14} />
-            正常
+            {viewModel.reliabilityLabel}
           </span>
         )}
       </div>
@@ -549,79 +423,73 @@ function ResultCard({ viewModel }: { viewModel: CalculateViewModel["result"] }) 
           </section>
         ))}
       </div>
-      <AnomalyList anomalies={viewModel.anomalies} />
+      <AnomalyList anomalies={viewModel.anomalies.filter((anomaly) => anomaly.flag !== "PARALLEL_VARIATION")} />
     </section>
   );
 }
 
-function FormulaCard({ template }: { template: ReactionTemplate }) {
-  const isAmmonia = template.product === "ammonia";
-  return (
-    <details className="advanced">
-      <summary>
-        <span>计算公式示意</span>
-        <ChevronDown size={18} />
-      </summary>
-      <div className="formula-list">
-        {isAmmonia ? (
-          <>
-            <code>C0 = (Abs - b) / k</code>
-            <code>Cm = C0 × D</code>
-            <code>Q理论 = (Cm / 14 / 1000) × (V / 1000) × n × F</code>
-            <code>FE = Q理论 / Q × 100%</code>
-            <code>产率 = 质量N / (t / 3600 × 面积)</code>
-            {template.id === "no3-to-nh3" ? <code>可选 NO₂⁻副产物：Q理论,NO2 = molNO2 × 2 × F</code> : null}
-          </>
-        ) : (
-          <>
-            <code>C = (A - B) / K</code>
-            <code>Q理论 = C × V × n × 0.096485</code>
-            <code>FE = Q理论 / Q × 100%</code>
-            <code>质量 = C × V × MW / 1000</code>
-            <code>产率 = 质量 / (t / 3600 × 面积)</code>
-          </>
-        )}
-      </div>
-    </details>
-  );
+export function FormulaCard({ template }: { template: ReactionTemplate }) {
+  const ammonia = template.product === "ammonia";
+  const arrow = <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1v12M3 9l4 4 4-4" fill="none" stroke="currentColor" /></svg>;
+  return <details className="advanced"><summary><span>计算公式示意</span><ChevronDown size={18} /></summary>
+    <div className="formula-flow" aria-label="检测信号到法拉第效率的计算流程">
+      <p>{ammonia ? "吸光度 S" : "相对积分 S"}</p>{arrow}
+      <p>c<sub>0</sub> = (S − b) / k</p>{arrow}
+      <p>{ammonia ? <>c = c<sub>0</sub> × D（mg-N/L）</> : <>c = c<sub>0</sub>（mmol/L；不应用稀释倍数）</>}</p>{arrow}
+      <p>n<sub>product</sub> = {ammonia ? "(c / 14 / 1000) × (V / 1000)" : "c × V / 10⁶"}（mol）</p>{arrow}
+      <p>Q<sub>theory</sub> = n<sub>product</sub> × z × F</p>{arrow}
+      <p>FE = Q<sub>theory</sub> / Q × 100%</p>
+      <p>m = {ammonia ? "c × V / 1000（mg-N）" : "c × V × MW / 1000（mg）"}</p>
+      <p>Yield = m / (t × A)</p>
+    </div>
+    <dl className="formula-symbols"><dt>S</dt><dd>检测信号（{ammonia ? "吸光度 Abs" : "相对积分"}）</dd>
+      <dt>c₀ / c</dt><dd>{ammonia ? "标曲 / 稀释修正浓度，mg-N/L；结果浓度为 c / 14 mmol-N/L" : "标曲 / 电解液浓度，mmol/L"}</dd>
+      {ammonia ? <><dt>D</dt><dd>稀释倍数（无量纲）</dd></> : <><dt>MW</dt><dd>肟分子量，{template.molecularWeight ?? 113.1576} g/mol</dd></>}
+      <dt>V / z</dt><dd>电解液体积 mL / 电子转移数 {template.electronNumber}</dd><dt>F / Q</dt><dd>96485 C·mol⁻¹ / 实际总电荷 C</dd>
+      <dt>t / A</dt><dd>时间 h（输入秒 ÷ 3600）/ 电极面积 cm²</dd>
+    </dl>
+    {template.id === "no3-to-nh3" ? <p className="muted-copy">可选 NO₂⁻检测按其标曲单位转换为 mol，采用 2 电子计算。</p> : null}
+  </details>;
 }
 
-function AdvancedParameterEditorSheet({
+export function AdvancedParameterEditorSheet({
   module,
   title,
-  options,
   draft,
-  fallbackCurveName,
+  curveSummary,
+  showDilution = true,
   onOpenCurveSelector,
   onSetDilution,
   onCancel,
   onSave,
+  peakCurves,
 }: {
   module: CalculateAdvancedModuleKey;
   title: string;
-  options: Array<{ value: string; label: string; description?: string }>;
   draft: CalculateAdvancedDraft;
-  fallbackCurveName: string;
+  curveSummary: string;
+  showDilution?: boolean;
   onOpenCurveSelector: () => void;
   onSetDilution: (value: number | null) => void;
   onCancel: () => void;
   onSave: () => void;
+  peakCurves?: Array<{ peak: OximeNmrPeak; description: string; selected: boolean; onSelect: () => void }>;
 }) {
   return (
     <BottomSheet title={title} onClose={onCancel}>
-      <button className="current-curve-row" onClick={onOpenCurveSelector}>
+      {peakCurves ? peakCurves.map((curve) => <button key={curve.peak} className={`current-curve-row ${curve.selected ? "selected" : ""}`} onClick={curve.onSelect}><span><em>{curve.peak} ppm{curve.selected ? " · 当前" : ""}</em><CurveSummary description={curve.description} /></span><ChevronRight size={18} /></button>) : <button className="current-curve-row" onClick={onOpenCurveSelector}>
         <span>
           <em>当前标曲</em>
-          <strong>{options.find((item) => item.value === draft.curveId)?.label ?? fallbackCurveName}</strong>
+          <CurveSummary description={curveSummary} />
         </span>
         <ChevronRight size={18} />
-      </button>
-      <NumericRow
+      </button>}
+      {showDilution ? <NumericRow
         label={module === "nitrite" ? "NO₂⁻稀释倍数" : module === "ammonia" ? "NH₃ 稀释倍数" : "稀释倍数"}
         value={draft.dilutionFactor}
         placeholder={module === "nitrite" ? "1000" : "500"}
         onChange={onSetDilution}
-      />
+      /> : null}
       <div className="confirm-actions">
         <button className="secondary-button" onClick={onCancel}>取消</button>
         <button className="primary-button" onClick={onSave}>保存</button>
@@ -632,6 +500,7 @@ function AdvancedParameterEditorSheet({
 
 function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateViewModel }) {
   const pageState = useCalculatePageState();
+  const [selectorPeak, setSelectorPeak] = useState<OximeNmrPeak>("1.35");
   const curveType = curveForTemplateType(lab.template.product);
   const curveOptions = lab.curves
     .map(normalizeStandardCurve)
@@ -658,7 +527,7 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
 
   function openPrimaryEditor() {
     pageState.openAdvancedEditor("primary", {
-      curveId: lab.curve.id,
+      curveId: lab.curve?.id ?? "",
       dilutionFactor: lab.template.dilutionFactor,
     });
   }
@@ -689,8 +558,18 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
     pageState.closeAdvancedEditor();
   }
 
-  const editingOptions = editingModule === "nitrite" ? nitriteOptions : editingModule === "ammonia" ? ammoniaOptions : curveOptions;
-  const selectorOptions = selectingModule === "nitrite" ? nitriteOptions : selectingModule === "ammonia" ? ammoniaOptions : curveOptions;
+  const editingCurve = editingDraft ? lab.curves.find((curve) => curve.id === editingDraft.curveId) : undefined;
+  const editingCurveSummary = editingCurve
+    ? `${formatCurveEquation(editingCurve)} · R² ${formatOptional(editingCurve.rSquared, 5)}`
+    : "请选择标曲";
+  const selectorOptions = selectingModule === "nitrite" ? nitriteOptions : selectingModule === "ammonia" ? ammoniaOptions :
+    lab.template.product === "oxime" ? curveOptions.filter((option) => oximeNmrPeakForCurve(lab.curves.find((curve) => curve.id === option.value)!) === selectorPeak) : curveOptions;
+  const peakCurves = lab.template.product === "oxime" && editingModule === "primary" ? (["1.35", "1.95"] as OximeNmrPeak[]).map((peak) => {
+    const curve = editingCurve && oximeNmrPeakForCurve(editingCurve) === peak ? editingCurve : resolveCalculationCurve(lab.curves, "oxime", undefined, peak);
+    return { peak, description: curve ? `${formatCurveEquation(curve)} · R² ${formatOptional(curve.rSquared, 5)}` : "暂无可用标曲",
+      selected: Boolean(editingCurve && oximeNmrPeakForCurve(editingCurve) === peak),
+      onSelect: () => { setSelectorPeak(peak); pageState.openCurveSelector("primary"); } };
+  }) : undefined;
 
   return (
     <details className="advanced">
@@ -698,23 +577,24 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
         <span>本次高级参数</span>
         <ChevronDown size={18} />
       </summary>
-      {viewModel.advancedModules.map((module) => (
+      {[...viewModel.advancedModules.filter((module) => module.key !== "common"), ...viewModel.advancedModules.filter((module) => module.key === "common")].map((module) => (
         <section className="advanced-parameter-section" key={module.key}>
           {module.editable ? (
             <>
               <div className="analyte-parameter-heading"><h3>{module.label}</h3><button className="text-button advanced-edit-action" onClick={() => openEditor(module.key as CalculateAdvancedModuleKey)}>修改</button></div>
-              <button className="current-curve-row compact" onClick={() => openEditor(module.key as CalculateAdvancedModuleKey)}>
-                <span><em>当前标曲</em><strong>{module.curveName}</strong><small>{module.curveDescription}</small></span>
+              {!module.curveSummaries?.length ? <button className="current-curve-row compact" onClick={() => openEditor(module.key as CalculateAdvancedModuleKey)}>
+                <span><em>当前标曲</em><CurveSummary description={module.curveDescription ?? "请选择标曲"} /></span>
                 <ChevronRight size={18} />
-              </button>
+              </button> : null}
             </>
           ) : <h3>{module.label}</h3>}
           {module.curveSummaries?.length ? (
             <div className="curve-summary-list" aria-label="环己酮肟双积分区域标曲">
               {module.curveSummaries.map((curve) => (
-                <div className="current-curve-row compact" key={curve.peakLabel}>
-                  <span><em>{curve.peakLabel}</em><strong>{curve.curveName}</strong><small>{curve.curveDescription}</small></span>
-                </div>
+                <button type="button" className={`current-curve-row compact ${lab.curve && curve.peakLabel.startsWith(oximeNmrPeakForCurve(lab.curve) ?? "") ? "selected" : ""}`} key={curve.peakLabel} onClick={openPrimaryEditor}>
+                  <span><em>{curve.peakLabel}</em><CurveSummary description={curve.curveDescription} /></span>
+                  <ChevronRight size={18} />
+                </button>
               ))}
             </div>
           ) : null}
@@ -727,9 +607,10 @@ function AdvancedCard({ lab, viewModel }: { lab: LabApi; viewModel: CalculateVie
         <AdvancedParameterEditorSheet
           module={editingModule}
           title={editingModule === "nitrite" ? "NO₂⁻ 高级参数" : editingModule === "ammonia" ? "NH₃ 高级参数" : `${viewModel.productLabel} 高级参数`}
-          options={editingOptions}
           draft={editingDraft}
-          fallbackCurveName={editingModule === "nitrite" ? lab.nitriteCurve?.name ?? "尚未设置标曲" : editingModule === "ammonia" ? lab.ammoniaCurve?.name ?? "尚未设置标曲" : lab.curve.name}
+          showDilution={editingModule !== "primary" || lab.template.product !== "oxime"}
+          curveSummary={editingCurveSummary}
+          peakCurves={peakCurves}
           onOpenCurveSelector={() => pageState.openCurveSelector(editingModule)}
           onSetDilution={(value) => pageState.setDilution(editingModule, value)}
           onCancel={pageState.closeAdvancedEditor}
@@ -768,11 +649,19 @@ function mergeNitriteInput(current: NitriteByproductInput | undefined, patch: Pa
   };
 }
 
-function DetectionInputPanel({
+export function AdditionalDetectionAction({ viewModel, lab }: { viewModel: Pick<CalculateViewModel, "canAddAmmoniaDetection" | "canAddNitriteDetection">; lab: LabApi }) {
+  if (viewModel.canAddAmmoniaDetection) return <button type="button" className="detection-action" onClick={() => lab.updateInput({ additionalAnalytes: enableAdditionalAnalyteInput({ current: lab.input.additionalAnalytes, analyte: "ammonia", standardCurveId: lab.ammoniaCurve?.id, dilutionFactor: lab.ammoniaTemplate.dilutionFactor }) })}>＋NH₃ 检测</button>;
+  if (viewModel.canAddNitriteDetection) return <button type="button" className="detection-action" onClick={() => lab.updateInput({ nitriteByproduct: enableNitriteByproductInput(lab.input.nitriteByproduct, lab.nitriteCurve?.id) })}>＋NO₂⁻ 检测</button>;
+  return null;
+}
+
+export function DetectionInputPanel({
   section,
   lab,
   onToast,
+  additionalAction,
 }: {
+  additionalAction?: React.ReactNode;
   section: CalculateDetectionSectionViewModel;
   lab: LabApi;
   onToast: (message: string) => void;
@@ -836,14 +725,16 @@ function DetectionInputPanel({
           <span className="form-label">定量峰</span>
           <div className="segmented-control oxime-peak-selector" role="group" aria-label="环己酮肟 NMR 定量峰">
             {(["1.35", "1.95"] as OximeNmrPeak[]).map((peak) => {
-              const selected = oximeNmrPeakForCurve(lab.curve) === peak;
+              const peakCurve = resolveCalculationCurve(lab.curves, "oxime", undefined, peak);
+              const selected = lab.curve ? oximeNmrPeakForCurve(lab.curve) === peak : false;
               return (
                 <button
                   key={peak}
                   type="button"
                   className={selected ? "active" : ""}
                   aria-pressed={selected}
-                  onClick={() => lab.updateInput({ standardCurveId: oximeCalibrationForPeak(lab.curves, peak).id })}
+                  disabled={!peakCurve}
+                  onClick={() => lab.updateInput({ standardCurveId: peakCurve?.id })}
                 >
                   {peak} ppm
                 </button>
@@ -861,27 +752,9 @@ function DetectionInputPanel({
           if (section.hasReplicates && (event.key === "Enter" || event.key === " ")) setShowReplicates(true);
         }}
       >
-        <span className="form-label signal-label">
-          <span>
-            {section.signalLabel}
-            {section.removable ? <button className="text-button danger inline-remove" onClick={() => lab.updateInput(isNitrite ? { nitriteByproduct: undefined } : { additionalAnalytes: removeAdditionalAnalyteInput(lab.input.additionalAnalytes, "ammonia") })}>移除</button> : null}
-          </span>
-          <button
-            type="button"
-            className="inline-link"
-            onClick={(event) => {
-              event.stopPropagation();
-              setShowReplicates(true);
-            }}
-          >
-            ＋检测平行
-          </button>
-        </span>
+        <span className="form-label">{section.signalLabel}</span>
         {section.hasReplicates ? (
           <span className="form-control signal-summary">
-            <button type="button" className="replicate-count" onClick={() => setShowReplicates(true)}>
-              {section.replicateCount}个平行样 <ChevronRight size={14} />
-            </button>
             <strong>{section.summary}</strong>
           </span>
         ) : (
@@ -897,6 +770,11 @@ function DetectionInputPanel({
             />
           </span>
         )}
+      </div>
+      <div className="detection-input-actions">
+        <button type="button" className="detection-action" onClick={() => setShowReplicates(true)}>{section.hasReplicates ? `${section.replicateCount} 个平行样` : "＋平行检测"}</button>
+        {additionalAction}
+        {section.removable ? <button className="detection-action danger" onClick={() => lab.updateInput(isNitrite ? { nitriteByproduct: undefined } : { additionalAnalytes: removeAdditionalAnalyteInput(lab.input.additionalAnalytes, "ammonia") })}>移除</button> : null}
       </div>
       {section.errorMessage ? <p className="empty-state">{section.errorMessage}</p> : null}
       <AnomalyList anomalies={section.anomalies} />
@@ -994,6 +872,7 @@ export function CalculatePage({
     result: lab.result,
     calculationError: lab.calculationError,
     resultSummary: lab.replicateCalculation?.resultSummary ?? null,
+    primaryFeValues: lab.replicateCalculation?.replicateResults.map((item) => item.result.faradaicEfficiencyPercent),
     nitrite: lab.nitriteByproductCalculation,
     ammoniaAdditional: lab.ammoniaAdditionalCalculation,
     curve: lab.curve,
@@ -1018,7 +897,7 @@ export function CalculatePage({
       setPendingTemplateId(templateId);
       return;
     }
-    if (hasAmmoniaData && nextTemplate?.id !== "no3-to-oxime") {
+    if (hasAmmoniaData && nextTemplate?.product !== "oxime") {
       setPendingTemplateMessage("切换反应类型后，NH₃ 副产物数据将被移除。");
       setPendingTemplateId(templateId);
       return;
@@ -1052,10 +931,7 @@ export function CalculatePage({
         </button>
       </div>
 
-      <section className="card input-card">
-        <div className="section-heading data-heading">
-          <h2>实验数据</h2>
-        </div>
+      <section className="card input-card compact-input-card">
         <div className="form-list">
           <CatalystRow
             label="催化剂名称"
@@ -1103,40 +979,12 @@ export function CalculatePage({
         </div>
         <div className="input-section-divider" role="separator" />
         <section className="detection-section">
-        <div className="section-heading data-heading">
-          <h2>检测数据</h2>
-        </div>
         <div className="form-list">
           {viewModel.detectionSections.map((section) => (
-            <DetectionInputPanel key={section.key} section={section} lab={lab} onToast={onToast} />
+            <DetectionInputPanel key={section.key} section={section} lab={lab} onToast={onToast}
+              additionalAction={section.key === "primary" ? <AdditionalDetectionAction viewModel={viewModel} lab={lab} /> : undefined} />
           ))}
-          {viewModel.canAddNitriteDetection ? (
-            <button
-              type="button"
-              className="inline-add-row"
-              onClick={() => lab.updateInput({ nitriteByproduct: enableNitriteByproductInput(lab.input.nitriteByproduct, lab.nitriteCurve?.id) })}
-            >
-              <Plus size={16} />
-              添加 NO₂⁻检测
-            </button>
-          ) : null}
-          {viewModel.canAddAmmoniaDetection ? (
-            <button
-              type="button"
-              className="inline-add-row"
-              onClick={() => lab.updateInput({
-                additionalAnalytes: enableAdditionalAnalyteInput({
-                  current: lab.input.additionalAnalytes,
-                  analyte: "ammonia",
-                  standardCurveId: lab.ammoniaCurve?.id,
-                  dilutionFactor: lab.ammoniaTemplate.dilutionFactor,
-                }),
-              })}
-            >
-              <Plus size={16} />
-              添加 NH₃ 检测
-            </button>
-          ) : null}
+
         </div>
       </section>
         <div className="quick-action-row single-action">
@@ -1154,7 +1002,7 @@ export function CalculatePage({
       <ResultCard viewModel={viewModel.result} />
 
       <div className="save-dock">
-        <button className="primary-button" onClick={save}>
+        <button className="primary-button" onClick={save} disabled={!lab.curve}>
           保存实验记录
         </button>
       </div>

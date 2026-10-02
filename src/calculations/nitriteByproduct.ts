@@ -1,6 +1,8 @@
+import { evaluateFeReliability } from "@/src/features/experiments/reliability";
 import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
 import { FARADAY_CONSTANT, NITROGEN_MOLAR_MASS, assertFiniteNumber, assertPositive, secondsToHours } from "@/src/calculations/units";
 import { buildStandardCurveSnapshot } from "@/src/features/standardCurves/curves";
+import { mean, sampleStandardDeviation } from "@/src/statistics";
 import type {
   AnomalyFlag,
   NitriteByproductReplicateResult,
@@ -100,16 +102,6 @@ export function calculateDetectedProductsTotalFE(nh3FaradaicEfficiencyPercent: n
   return nh3FaradaicEfficiencyPercent + nitriteFaradaicEfficiencyPercent;
 }
 
-function mean(values: number[]): number {
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
-function sampleStandardDeviation(values: number[]): number | null {
-  if (values.length < 2) return null;
-  const average = mean(values);
-  return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / (values.length - 1));
-}
-
 function summarizeNitriteResults(
   replicates: NitriteByproductReplicateResult[],
   nh3FaradaicEfficiencyPercent: number | null | undefined,
@@ -123,21 +115,21 @@ function summarizeNitriteResults(
   const charges = replicates.map((item) => item.theoreticalChargeC);
   const efficiencies = replicates.map((item) => item.faradaicEfficiencyPercent);
   const yields = replicates.map((item) => item.yieldRate);
-  const nitriteFeMean = mean(efficiencies);
+  const nitriteFeMean = mean(efficiencies) ?? Number.NaN;
 
   return {
     replicateCount: replicates.length,
-    concentrationMean: mean(concentrations),
-    concentrationSD: sampleStandardDeviation(concentrations),
-    amountMolMean: mean(amountMols),
-    amountMicromolMean: mean(amountMicromols),
-    amountMassMgMean: amountMassValues.length ? mean(amountMassValues) : null,
+    concentrationMean: mean(concentrations) ?? Number.NaN,
+    concentrationSD: sampleStandardDeviation(concentrations) ?? null,
+    amountMolMean: mean(amountMols) ?? Number.NaN,
+    amountMicromolMean: mean(amountMicromols) ?? Number.NaN,
+    amountMassMgMean: amountMassValues.length ? mean(amountMassValues) ?? null : null,
     amountMassUnit: replicates[0]?.amountMassUnit ?? null,
-    theoreticalChargeCMean: mean(charges),
+    theoreticalChargeCMean: mean(charges) ?? Number.NaN,
     faradaicEfficiencyMean: nitriteFeMean,
-    faradaicEfficiencySD: sampleStandardDeviation(efficiencies),
-    yieldRateMean: mean(yields),
-    yieldRateSD: sampleStandardDeviation(yields),
+    faradaicEfficiencySD: sampleStandardDeviation(efficiencies) ?? null,
+    yieldRateMean: mean(yields) ?? Number.NaN,
+    yieldRateSD: sampleStandardDeviation(yields) ?? null,
     yieldUnit: replicates[0]?.yieldUnit ?? "mg·h⁻¹·cm⁻²",
     detectedProductsTotalFE:
       typeof nh3FaradaicEfficiencyPercent === "number" && Number.isFinite(nh3FaradaicEfficiencyPercent)
@@ -154,9 +146,8 @@ function collectNitriteAnomalies(params: {
   signalStatistics: SignalStatistics;
   replicateResults: NitriteByproductReplicateResult[];
   resultSummary: NitriteByproductSummary;
-  rsdLimit: number;
 }): AnomalyFlag[] {
-  const { curve, curveConcentrations, concentrations, signalStatistics, replicateResults, resultSummary, rsdLimit } = params;
+  const { curve, curveConcentrations, concentrations, replicateResults, resultSummary } = params;
   const flags: AnomalyFlag[] = [];
   if (Math.abs(curve.slope) <= 1e-12 || curve.qualityStatus === "invalid") flags.push("NO2_CURVE_INVALID");
   if (
@@ -169,7 +160,8 @@ function collectNitriteAnomalies(params: {
     flags.push("NO2_SIGNAL_OUT_OF_RANGE");
   }
   if (concentrations.some((value) => value < 0)) flags.push("NO2_NEGATIVE_CONCENTRATION");
-  if (signalStatistics.rsdPercent !== null && signalStatistics.rsdPercent > rsdLimit) flags.push("NO2_HIGH_DETECTION_RSD");
+  const reliability = evaluateFeReliability(replicateResults.map((item) => item.faradaicEfficiencyPercent));
+  if (reliability.exceeded) flags.push("PARALLEL_VARIATION");
   if (replicateResults.some((item) => item.faradaicEfficiencyPercent > 100)) flags.push("NO2_FE_ABOVE_100");
   if (resultSummary.detectedProductsTotalFE !== null && resultSummary.detectedProductsTotalFE > 100) flags.push("TOTAL_FE_ABOVE_100");
   if (
@@ -284,7 +276,6 @@ export function calculateNitriteByproduct(params: {
         signalStatistics,
         replicateResults,
         resultSummary,
-        rsdLimit: template.replicateRsdWarningPercent ?? 5,
       }),
     };
   } catch (error) {

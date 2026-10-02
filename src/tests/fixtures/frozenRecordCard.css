@@ -1,0 +1,141 @@
+.record-card {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sheet);
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  box-shadow: var(--soft-shadow);
+}
+
+.record-top,
+.record-bottom {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.record-identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.record-top strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 900;
+}
+
+.record-reaction {
+  display: block;
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 850;
+  color: var(--record-template-color);
+}
+
+.record-status-stack {
+  flex: 0 0 auto;
+}
+
+.record-condition,
+.record-bottom {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 720;
+}
+
+.record-condition {
+  color: var(--text);
+  font-weight: 820;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.record-electrolyte {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 720;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.record-detection {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.record-detection span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-detection strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 850;
+}
+
+.record-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.record-result-metric {
+  min-width: 0;
+}
+
+.record-result-metric span,
+.record-result-metric em {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+  font-style: normal;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-result-metric strong {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--record-template-color) 80%, var(--text));
+  font-size: clamp(14px, 4.2vw, 18px);
+  line-height: 1.15;
+  font-weight: 940;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-result-metric em {
+  margin-top: 2px;
+}

@@ -5,15 +5,17 @@ import {
   BarChart3,
   BookOpen,
   Calculator,
-  Plus,
   Settings,
 } from "lucide-react";
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
-import { Capacitor } from "@capacitor/core";
+import { registerWebServiceWorker } from "@/src/platform/runtime";
+import { startAndroidBackListener } from "@/src/platform/androidBack";
+import { appBackController } from "@/src/navigation/backController";
 import { CalculatePage } from "@/src/ui/pages/CalculatePage";
 import { RecordsPage } from "@/src/ui/pages/RecordsPage";
 import { InsightsPage } from "@/src/ui/pages/InsightsPage";
 import { SettingsPage } from "@/src/ui/pages/SettingsPage";
+import { subscribePersistenceNotice } from "@/src/platform/preferences";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 
 type TabKey = "calculate" | "records" | "insights" | "settings";
@@ -106,9 +108,12 @@ class ElectroLabErrorBoundary extends Component<{ children: ReactNode }, { messa
 }
 
 function ElectroCatalysisAppInner() {
+  useEffect(() => startAndroidBackListener(appBackController.handle), []);
   const lab = useElectroLab();
   const [tab, setTab] = useState<TabKey>("calculate");
+
   const [toast, setToast] = useState("");
+  useEffect(() => subscribePersistenceNotice(setToast), []);
   const [installPrompt, setInstallPrompt] = useState<AppInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -120,11 +125,7 @@ function ElectroCatalysisAppInner() {
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
 
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() && "serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js").catch((error) => {
-        console.warn("PWA service worker registration failed", error);
-      });
-    }
+    registerWebServiceWorker();
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as AppInstallPromptEvent);
@@ -217,11 +218,7 @@ function ElectroCatalysisAppInner() {
       ) : null}
       {toast ? <div className="toast">{toast}</div> : null}
       <BottomNav active={tab} onChange={setTab} />
-      {tab !== "calculate" ? (
-        <button className="floating-add" onClick={() => setTab("calculate")} aria-label="新建实验">
-          <Plus size={30} />
-        </button>
-      ) : null}
+
     </div>
   );
 }

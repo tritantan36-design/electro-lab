@@ -87,24 +87,22 @@ export function curveForTemplateType(templateProduct: "ammonia" | "oxime"): Stan
 }
 
 export function defaultCurveForType(curves: StandardCurve[], type: StandardCurveType): StandardCurve {
-  const normalized = curves.map(normalizeStandardCurve).filter((curve) => curve.type === type);
-  return (
-    normalized.find((curve) => curve.isDefault && curve.isActive && curve.status !== "archived") ??
-    normalized.find((curve) => curve.isActive && curve.status !== "archived") ??
-    defaultStandardCurves.find((curve) => curve.type === type) ??
-    defaultStandardCurves[0]
-  );
+  const curve = resolveCalculationCurve(curves, type);
+  if (!curve) throw new Error("NO_ACTIVE_CALIBRATION：请先设置或启用当前标曲");
+  return curve;
 }
 
 export function oximeCalibrationForPeak(curves: StandardCurve[], peak: OximeNmrPeak): StandardCurve {
-  const matching = curves
-    .map(normalizeStandardCurve)
-    .filter((curve) => curve.type === "oxime" && oximeNmrPeakForCurve(curve) === peak);
-  return (
-    matching.find((curve) => curve.isDefault && curve.isActive && curve.status !== "archived") ??
-    matching.find((curve) => curve.isActive && curve.status !== "archived") ??
-    defaultStandardCurves.find((curve) => oximeNmrPeakForCurve(curve) === peak)!
-  );
+  const curve = resolveCalculationCurve(curves, "oxime", undefined, peak);
+  if (!curve) throw new Error(`NO_ACTIVE_CALIBRATION：请先设置 ${peak} ppm 当前标曲`);
+  return curve;
+}
+
+/** Explicit IDs are exact selections; absence of ID means current calibration, never a hidden builtin. */
+export function resolveCalculationCurve(curves: StandardCurve[], type: StandardCurveType, curveId?: string, peak: OximeNmrPeak = DEFAULT_OXIME_NMR_PEAK): StandardCurve | null {
+  const available = curves.filter((curve) => curve.isActive !== false && curve.status !== "archived" && curve.status !== "draft").map(normalizeStandardCurve).filter((curve) => curve.type === type && curve.isActive && curve.status !== "archived" && curve.qualityStatus !== "invalid" && (type !== "oxime" || oximeNmrPeakForCurve(curve) !== null));
+  if (curveId) return available.find((curve) => curve.id === curveId) ?? null;
+  return available.find((curve) => curve.isDefault && (type !== "oxime" || oximeNmrPeakForCurve(curve) === peak)) ?? null;
 }
 
 export function resolveSelectedOximeNmrPeak(curves: StandardCurve[], curveId?: string): OximeNmrPeak {

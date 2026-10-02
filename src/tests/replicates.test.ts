@@ -92,14 +92,14 @@ describe("replicate experiment calculations", () => {
     );
   });
 
-  it("adds a soft warning when replicate RSD exceeds the template threshold", () => {
+  it("adds a soft warning when final parallel FE range exceeds the independent threshold", () => {
     const calculation = calculateExperimentReplicates({
       input: baseInput({ signalValues: [0.1, 0.6, 1.1] }),
       template: { ...template, replicateRsdWarningPercent: 5 },
       standardCurve: curve,
     });
 
-    expect(calculation?.result.anomalyFlags).toContain("RSD_OVER_THRESHOLD");
+    expect(calculation?.result.anomalyFlags).not.toContain("RSD_OVER_THRESHOLD");
     expect(calculation?.result.anomalyFlags).toContain("PARALLEL_VARIATION");
   });
 
@@ -119,7 +119,10 @@ describe("replicate experiment calculations", () => {
     expect(normalized.signalValues).toEqual([0.426]);
     expect(normalized.signalStatistics.count).toBe(1);
     expect(normalized.replicateResults[0].signalValue).toBe(0.426);
-    expect(normalized.resultSummary.faradaicEfficiencyMean).toBe(modern.resultSnapshot.faradaicEfficiencyPercent);
+    const resultSummary = normalized.resultSummary;
+    const resultSnapshot = modern.resultSnapshot;
+    if (!resultSummary || !resultSnapshot) throw new Error("Expected normalized summary and calculated result fixture");
+    expect(resultSummary.faradaicEfficiencyMean).toBe(resultSnapshot.faradaicEfficiencyPercent);
   });
 
   it("exports dynamic replicate columns to CSV", () => {

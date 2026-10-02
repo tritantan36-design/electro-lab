@@ -1,4 +1,4 @@
-import { normalizeLegacyRecord } from "@/src/calculations/replicates";
+import { createRecordNormalizer } from "@/src/utils/recordDerivation";
 import type { ExperimentRecord } from "@/src/types/domain";
 
 export type RecordTimeFilter =
@@ -88,6 +88,7 @@ export function applyRecordFilters(
   records: ExperimentRecord[],
   state: RecordFilterState,
   now = new Date(),
+  normalize = createRecordNormalizer(),
 ): ExperimentRecord[] {
   const query = state.query.trim().toLowerCase();
   const dateRange = buildRecordDateRange(state.timeFilter, now, {
@@ -112,7 +113,7 @@ export function applyRecordFilters(
       return created >= dateRange.start && created <= dateRange.end;
     })
     .sort((a, b) => {
-      const resultSummary = (record: ExperimentRecord) => normalizeLegacyRecord(record).resultSummary;
+      const resultSummary = (record: ExperimentRecord) => normalize(record).resultSummary;
       const sortableValue = (value: number | undefined, direction: "asc" | "desc") => {
         if (value === undefined || !Number.isFinite(value)) return direction === "asc" ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
         return value;

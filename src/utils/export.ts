@@ -46,7 +46,7 @@ function recordRows(records: ExperimentRecord[], maxReplicateCount: number, maxN
       template.voltageReference,
       record.durationSeconds,
       record.chargeC,
-      template.product === "oxime" ? recordElectrolyte(record) ?? "" : "",
+      recordElectrolyte(record) ?? "",
       record.signalType,
       primaryDetected ? "yes" : "",
       record.signalValues[0] ?? "",
