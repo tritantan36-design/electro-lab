@@ -1,0 +1,17 @@
+# First Stable Release Baseline Decision
+
+Status: DRAFT / PENDING OWNER APPROVAL. No first-release exception is active.
+
+Scoped inspection found only Debug evidence in `docs/PHASE_7F_DEBUG_BUILD_MANIFEST.json`, `docs/releases/1.0.56-vc57-2026-09-30-MANIFEST.md` and the matching ignored output manifest. A file named Release Manifest is not proof of a Stable release: the 1.0.56 document explicitly identifies a dirty Debug artifact and Debug certificate. No authoritative owner-reviewed previous Stable manifest has been identified. This does not establish that none exists elsewhere.
+
+Proposal, conditional on owner confirmation that no previous Stable exists:
+
+- Historical Debug artifacts are never previous Stable lineage and are not reclassified.
+- Current candidate would become the first Stable release.
+- Application lineage baseline remains 1.0.58 / vc59; proposed first Stable target is 1.0.59 / vc60.
+- `previousStable=NONE` and `firstStable=true` become allowable only after explicit `FIRST STABLE RELEASE BASELINE APPROVED` approval.
+- Clean known Git, increasing both version identities, genuine signed non-debuggable Release, certificate verification, complete provenance and both audit exit-zero gates still apply.
+
+If an actual historical Stable exists instead, the owner must provide its authoritative manifest and artifact for validation; do not approve this proposal.
+
+Owner approval: NOT RECEIVED. Generic authorization to execute Phase 8B-R is not approval of this decision. Release/firstStable tooling changes (R3) remain deferred, and existing Stable preflight still requires a verified previous manifest. No bump, signing, archive, tag or publication is authorized by this draft.
