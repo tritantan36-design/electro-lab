@@ -1,5 +1,7 @@
 # 数据流与核心业务链
 
+> CURRENT · 源码核对：2026-10-01（Phase 7G）。文档索引见 [CURRENT_DOCUMENTATION_INDEX](CURRENT_DOCUMENTATION_INDEX.md)，发布规则唯一入口为 [RELEASE_GOVERNANCE](RELEASE_GOVERNANCE.md)。
+
 ## 1. 快速计算
 
 ```mermaid
@@ -45,6 +47,7 @@ flowchart TD
 用户点击保存
 → CalculatePage 的处理函数
 → useElectroLab.saveRecord
+→ application.saveExperiment
 → validateCompleteInput
 → calculateExperimentReplicates
 → buildParameterSnapshot
@@ -52,8 +55,7 @@ flowchart TD
 → Dexie rw transaction
    → experimentRecords.add
    → experimentRevisions.add
-   → 删除 active 草稿
-→ refreshRecords
+→ Hook 在正式记录保存成功后删除 active 草稿并刷新；草稿清理失败不得重复保存正式记录
 ```
 
 保存的是当前结果和当时的模板/标曲快照，不是仅保存一个信号或一个可变的默认标曲引用。
@@ -70,7 +72,7 @@ flowchart TD
 恢复revision 1 → 以revision 1快照生成当前状态 → revision 3
 ```
 
-`records.ts` 中的 `changedExperimentFields`、`requiresRevisionReason`、`buildRevision` 和 `buildUpdatedRecord` 负责生成变更信息。`useElectroLab.updateRecord` 和 `restoreRevision` 用 Dexie事务同时更新实验与历史。`revisionBelongsToExperiment` 防止拿实验B的revision恢复实验A。洞察只从 `experimentRecords` 读取，因此一个实验有多个revision仍只算一条。
+`records.ts` 中的 `changedExperimentFields`、`requiresRevisionReason`、`buildRevision` 和 `buildUpdatedRecord` 负责生成变更信息。`application.restoreExperimentRevision` 用 Dexie事务同时更新实验与历史，`useElectroLab.restoreRevision` 只刷新 UI 状态。`revisionBelongsToExperiment` 防止拿实验B的revision恢复实验A。洞察只从 `experimentRecords` 读取，因此一个实验有多个revision仍只算一条。
 
 ## 6. 标准曲线数据流
 
@@ -86,19 +88,19 @@ flowchart TD
 → filteredRecords
 → assessInsightComparability
 → buildMaterialInsight
-→ aggregateExperimentCountByDate
-→ aggregateAmmoniaFeByPotential
-→ aggregateYieldByPotential
-→ 图表、原始点、详情列表
+→ 完整条件组 Mean FE / 样本 SD / n
+→ 单材料各电位最佳完整条件 / 全材料最佳条件排名
+→ coreAnalysis 与组内实验行；满足条件时电解液比较
+→ 真实 recordId 的共享详情；Back 保持筛选与展开
 ```
 
-未完成具体材料、反应类型和时间范围时不聚合。已完成但无记录时显示专门空状态。缺少FE或产率的记录不会按0计入，只进入排除诊断。电位聚合使用数值规范化键，因此 `-1.40`、`-1.4` 和数值 `-1.4` 同组，`-1.45` 不会错误合并。
+未完成具体反应和合法时间范围时不聚合；材料为空表示全部材料模式，不是未完成筛选。已完成但无记录时显示专门空状态。缺少FE或产率的记录不会按0计入，只进入排除诊断。完整条件键包括反应/产物、材料、电位/参比、电解液全文、体积、面积、模式及实际控制量；旧无模式记录使用保存时间，不回写字段。电位部分使用数值规范化键，因此 `-1.40`、`-1.4` 和数值 `-1.4` 同组，`-1.45` 不会错误合并。
 
 ## 8. 备份与恢复
 
 ```mermaid
 flowchart TD
-  Export[读取模板/标曲/实验/revision/设置]
+  Export[readDatabaseSnapshot只读事务读取五张表\n设置捕获与业务写入互斥]
   Payload[createBackupPayload\nformat + schemaVersion + data]
   Download[下载JSON]
   Read[读取文件]

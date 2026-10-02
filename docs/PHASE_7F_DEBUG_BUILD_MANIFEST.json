@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 1,
+  "appVersion": "1.0.58",
+  "versionCode": 59,
+  "formulaVersion": "electrocatalysis-core-v1",
+  "gitCommit": "2a0916408c491b61c56ae74da5985911d13274fb",
+  "gitDirty": true,
+  "gitAvailable": true,
+  "sourceSha256": "3a8ff4da9af398934a45b6d4b4f2695ffbab39ad3994d93b01b8c48a370d4421",
+  "buildTime": "2026-10-01T09:18:21.420Z",
+  "platform": "mobile",
+  "buildId": "1.0.58-vc59-2a0916408c49-dirty-3a8ff4da9af39893-mobile-20261001091821420",
+  "databaseVersion": 6,
+  "backupSchemaVersion": 1,
+  "backupVersion": 1,
+  "recordSchemaVersion": 1,
+  "calculationVersion": {
+    "ammonia": "ammonia-v1",
+    "oxime": "oxime-v1"
+  },
+  "buildType": "debug",
+  "apkFile": "D:\\GPT\\projects\\electrocatalysis-lab\\android\\app\\build\\outputs\\apk\\debug\\app-debug.apk",
+  "apkSize": 4979427,
+  "apkSha256": "c973105ec2250d44e63f0b769378e29fd153f4987e09aa3bdb4cd47951b30eff",
+  "applicationId": "cn.minc.electrocatalysislab",
+  "apkDebuggable": true
+}

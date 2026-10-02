@@ -1,34 +1,53 @@
 # 全局 UI 冻结规格
 
+> CURRENT · 源码核对：2026-10-01（Phase 7G）。文档索引见 [CURRENT_DOCUMENTATION_INDEX](../CURRENT_DOCUMENTATION_INDEX.md)，发布规则唯一入口为 [RELEASE_GOVERNANCE](../RELEASE_GOVERNANCE.md)。
+
 > Status: **FROZEN**
-> Last Updated: **2026-08-22**
+> Last Updated: **2026-10-01**
 > 适用范围：所有现有页面与后续 UI 修改。与本文件冲突的视觉改动必须先更新本规格和审计。
 
 ## 实现入口
 
 - 页面外壳与全局变量：`app/globals.css` 的 `:root`、`.app-shell`、`.bottom-nav`。
 - 页面切换与顶栏：`src/app/ElectroCatalysisApp.tsx`。
-- Android 原生安全区变量：`android/app/src/main/java/cn/minc/electrocatalysislab/MainActivity.java`。
+- Android 由应用 `AndroidImeViewport` 唯一提供 `--safe-area-inset-*`（持久 systemBars/navigationBars + cutout 的 CSS px）；`SystemBars.insetsHandling: disable` 防止第二次 parent padding。MainActivity 启用 edge-to-edge / adjustNothing，全窗口 WebView 保持原尺寸。`src/mobile/main.tsx` 首次渲染前设置 runtime 并安装全局 Android 输入 reveal。IME 独立提供 `--app-ime-bottom`，不能写入安全区。
 
 ## 冻结契约
 
-- 页面 MUST 使用 `.app-shell` 作为唯一主内容安全区所有者；顶部固定为 `--app-top-safe-space: 32px`，不得再为主内容叠加原生顶部 inset。
-- Page Header 垂直节奏 MUST 由共享 `.page-header` 单独拥有：`--page-header-top-offset: 10px`，Header 边界到 First Content 为 `--page-header-content-gap: 22px`；允许范围分别为 8–12px 与 20–24px。
+- 页面 MUST 使用 `.app-shell` 作为唯一主内容顶部 inset 消费者。Web保留现有32px视觉留白；Android的 `--app-top-safe-space` MUST 为 `var(--safe-area-inset-top, env(safe-area-inset-top, 0px))`：应用 provider 提供真实持久系统栏 inset，显式0有效。显式0优先，不叠加原始WindowInsets、固定状态栏高度或Web视觉留白。Header仅保留10px普通视觉间距。
+- Page Header 垂直节奏 MUST 由共享 `.page-header` 单独拥有：`--page-header-top-offset: 10px`，Header 边界到 First Content 为 `--page-header-content-gap: 14px`（本轮缩短8px）；允许范围分别为8–12px与12–16px。一级 `.app-topbar` MUST 使用48px最低高度及flex center对齐标题/操作；无右侧操作也保持此高度，不修改安全区或标题字号。
+- Records/Insights 的筛选入口 MUST 复用共享 `FilterChip`，材料选择由 `MaterialFilter` 使用同一入口；默认状态统一44px中性胶囊，已限定用accent-soft及清除X，无独立材料亮白底或记录方框覆盖。
 - 页面正文 MUST NOT 再为 Header 到 First Content 叠加 `padding-top` 或 `margin-top`；不得用负 margin、`translateY` 或页面级独立数值修正标题位置。
-- 主内容 MUST 保留底部导航高度与原生底部 inset：`--nav-height + 28px + --native-safe-area-bottom`。
-- 底部导航 MUST 固定于可视区域底部；主内容、保存区、弹层不得被其遮挡。
+- 主内容 MUST 保留底部导航高度与原生底部 inset：`--nav-height + 28px + --app-bottom-safe-space`。Android token 为 `var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))`，显式0优先；Web token为env fallback，不再引用原生物理px或用max叠加第二provider。
+- 底部导航 MUST 固定于完整物理窗口底部，仅消费真实 bottom safe area；Android IME 可以覆盖导航，不得隐藏或上移导航。IME 只改变内容可见边界并触发输入 reveal，不得 translate AppShell。键盘关闭时保留当前滚动所需最小正文尾部空间，避免 scroll clamp 跳动。
 - 色彩 MUST 使用 `--bg`、`--card`、`--text`、`--muted`、`--accent` 等语义变量；新增硬编码色值仅可用于图表数据色或明确的状态色。
 - 字体 MUST 维持系统无衬线栈，正文可读优先；页面标题使用重字重，数值使用清晰的层级。
 - 常规卡片 SHOULD 使用克制圆角、细边框和轻阴影；禁止把每个信息行再次包成独立胶囊卡。
 - 交互控件 MUST 有明确的正常、禁用和危险状态；危险操作不得只依赖颜色表达。
 - UI 文案 MUST 使用已有术语：`实验记录`、`高级参数`、`标曲`、`FE`、`产率`、`NO₂⁻`。不得同页混用同义命名。
-- Insights MUST 遵守 `INSIGHTS_PAGE_SPEC.md`：单材料保留电位分析与日历；全部材料使用最佳主产物 FE 排名且不渲染日历。
+- Insights MUST 遵守 `INSIGHTS_PAGE_SPEC.md`：单材料保留电位分析及组内实验入口；全部材料按最佳完整条件 Mean FE 直接排名并可展开实验。所有模式删除日历及独立原始实验卡。
 - Settings MUST 遵守 `SETTINGS_PAGE_SPEC.md`：首页使用分组列表；模板电子数只读；标准曲线内部布局与流程保持冻结。
 
 ## 禁止项
 
+- 所有Bottom/Select/Filter/Confirm Sheet MUST 复用 `BottomSheet` 外壳：compact默认随内容（上限82dvh/760px），list随内容且上限78dvh/760px；不得指定固定大高度（Android IME 输入期间可临时增高至安全顶部下的可用窗口高度）。拖动条与居中Header在滚动正文外，正文独立纵向滚动，末尾22px加统一 `--app-bottom-safe-space`；Android IME 时改为22px + max(safe bottom, 实测 body 遮挡量)，不得 safe + IME 重复累计。关闭按钮视觉圈32px、触控44px，不改变关闭/确认逻辑。保留既有白底、大圆角、阴影。
+- 电解液选择行 MUST 无左侧勾/radio，仅背景表达选中；13px/650字重、最低56px。配方单行，真实溢出仅该文字区域横向滚动并隐藏滚动条；不得让整个Sheet、列表或页面横向滚动。非选择器的电解液正文继续自然换行。
+- Calculate 顶部紧凑布局是明确例外：仅 `.calculate-page` 将共享 `--page-header-content-gap` 覆盖为8px；不新增定位补偿，其他页面保持14px，Safe Area不变。
 - MUST NOT 在各页面自行处理顶部安全区或为同一区域重复添加 padding。
-- MUST NOT 修改 `--app-top-safe-space`、原生 inset 或 App Shell ownership 来移动 Page Header。
+- MUST NOT 用页面级固定补偿修改 `--app-top-safe-space` 或原生 inset；sticky二级Header仅复用外壳安全位置，不新增布局padding。安全区职责变更须先审计并同步本规格。
 - MUST NOT 以 `position: sticky` 将保存操作压在内容、结果或底部导航之上。
 - MUST NOT 用虚构的计算结果填充空态；无结果时必须显示空态或输入引导。
 - MUST NOT 在未更新本规格、页面规格及审计的情况下改变已冻结的信息层级。
+
+## 弹层键盘与焦点
+
+- 共享BottomSheet负责显式initialFocusRef/首个正文控件/关闭/容器回退焦点、Tab/Shift+Tab循环、焦点containment、关闭后返回trigger及trigger卸载后的安全回退。
+- Escape按现有DOM Overlay顺序只调用最上层onClose；busy确认沿用不可中途关闭规则，不改Back Controller。
+- FilterChip使用同一视觉胶囊，打开与清除为兄弟button；清除44px热区、明确aria-label、键盘可激活，不冒泡触发打开。
+
+## Android系统返回
+
+- 仅原生Android启用App层的单一Capacitor backButton监听；Web/iOS不注册，不改浏览器history。
+- 优先级：最上层Overlay → Editor → Secondary Page → Internal State → Root Exit。一次事件仅调用一个既有关闭/返回回调；根Tab不强制切回Calculate。
+- BottomSheet统一注册onClose，Confirm/Select复用同一外壳；设置Header、标曲编辑/详情及实验详情注册既有onBack。未保存输入处理与可见X/返回按钮一致，不另造保存规则。
+- React状态提交前150ms内重复Back不重入；监听及UI注册卸载时清理，包括异步注册晚于卸载的情况。不改浮层视觉或添加双击退出、侧滑模拟和Predictive动画。

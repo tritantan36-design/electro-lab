@@ -1,0 +1,66 @@
+# Dependency & Release Governance
+
+## Canonical version and identities
+
+`src/config/appMeta.ts` is the only app SemVer/versionCode authority. Android Gradle reads it during configuration and fails on invalid values. package.json version `0.1.0` is the existing private tooling/scaffolding version, not the Android app version; package.electrocatalysisRelease points to appMeta, and the lock tooling version must match package.json. Do not auto-bump either version.
+
+Stable: both app SemVer and Android versionCode must increase from the supplied previous manifest; versionCode must be positive and <=2100000000. A versionCode cannot identify two Stable source states. Current dirty 1.0.58/vc59 outputs are Debug verification builds, not Stable. Suggested next app values: 1.0.59/vc60, only after explicit user authorization.
+
+Build ID format:
+
+`SemVer-vcCODE-COMMIT12-clean|dirty|unknown-dirty-SOURCE16-mobile|web-UTCtimestamp`
+
+Full commit and SHA256 executable source digest are retained in provenance. Timestamp is fixed once per build config, not computed separately for each field. Different source/timestamps get different IDs; missing Git is conservatively unknown-dirty, never clean. Source digest includes tracked and nonignored untracked inputs; excludes docs and APK archives. Git dirty still includes documentation. Ignored generated outputs/cache/signing material are not executable source inputs.
+
+## Build outputs and manifest
+
+Mobile build emits `build-provenance.json` into dist-mobile; Capacitor packages it at assets/public/build-provenance.json. It includes versions, formula/calculation identifiers, database/backup/record schemas, Git/source identity and build time. Never reconstruct provenance from the current checkout after building an older APK.
+
+`npm run release:manifest -- APK_PATH NEW_OUTPUT_PATH` records a Debug manifest from the embedded snapshot, aapt-inspected Android manifest and actual APK bytes. Output must not already exist. Default output: ignored `.release-work/DEBUG_MANIFEST.json`; build-inventory plugin creates that scratch directory. This helper does not sign, publish, archive or change version. Only debuggable artifacts are accepted by this helper. `manifestVersion=1` is the release-sidecar format, not database or backup schema.
+
+Required manifest identities: appVersion, versionCode, buildId, gitCommit, gitDirty, gitAvailable, buildTime, sourceSha256, apkSha256, apkFile, apkSize, applicationId, apkDebuggable, databaseVersion, backupSchemaVersion, backupVersion, recordSchemaVersion, calculationVersion (ammonia/oxime), formulaVersion, platform and buildType.
+
+The verifier compares fields with embedded provenance and with aapt version/debuggable status, current source digest and actual APK SHA256. Missing/forged identity or source/APK drift fails. Stable additionally requires non-debuggable release APK and passing apksigner verification. A Debug signature or successful assembleDebug cannot certify Stable.
+
+## Preflight and quality gates
+
+- `npm run release:check`: read-only metadata/dirty policy check; permits dirty Debug, explicitly does not certify an APK without --manifest.
+- `npm run release:check -- --manifest PATH`: verifies a specific existing artifact; fails if it no longer matches current executable source. Does not rebuild or archive.
+- `npm run release:check -- --full`: runs existing test/lint/typecheck/build/build:mobile/android:debug scripts, diff-check and both audits; captures each exit code independently. Audit findings are evidence in Debug mode, not silently relabeled PASS.
+- `npm run release:check -- --stable --full --manifest PATH --previous PREVIOUS_MANIFEST`: blocks dirty/unknown source before expensive gates, demands both versions increase, verifies release identity/signature, runs all gates and requires both audits to succeed. The supplied previous manifest is an owner-reviewed version baseline; historical Debug evidence is not retroactively Stable. No implicit first-release bypass. Source/Git drift during gates fails; supplying a Debug manifest to --full may invalidate it because android:debug rebuilds that APK—verify the newly produced Debug manifest separately.
+
+Scripts do not commit, push, tag, bump, upload or create GitHub Release. Full mode builds verification outputs, but does not publish anything. CI reuses existing quality steps and adds mobile build + inexpensive metadata policy; Android compilation remains a documented local gate until the CI Android SDK/keystore environment is provisioned. Never infer CI Android PASS from local build PASS.
+
+Worker: current global typecheck includes worker/index.ts, db and Cloudflare declarations; web build compiles the configured Cloudflare rsc/ssr environments. There is no separate Worker deploy/typecheck script. No cloud deployment is performed. Bundle package inventories are diagnostic records, not a proof of absence for dynamically externalized imports.
+
+## Stable archive policy
+
+Build output `android/app/build/outputs/apk/debug/app-debug.apk` is mutable and is not an archive. New Stable archives require separate explicit authorization and a clean committed source snapshot. Suggested owner-controlled structure (not created by this phase):
+
+```
+docs/releases/1.0.59/
+  ElectrocatalysisLab-1.0.59-vc60-release.apk
+  RELEASE_MANIFEST.json
+  RELEASE_NOTES.md
+  BUILD_REPORT.md
+```
+
+Use version/versionCode/build type in archive names; do not archive generic app-debug.apk as Stable. Debug copies should additionally include Build ID when the same versionCode is reused. An existing archive is immutable; choose a distinct build identity, never overwrite. Hash every archived APK and keep its manifest. Reproducible inputs/lock and traceability do not mean byte-identical Android builds across timestamps, SDKs or signing environments; record those environment details in BUILD_REPORT.
+
+## Dependency policy
+
+Audit full and --omit=dev against the actual lockfile before/after. Preserve raw package-entry vs advisory distinctions. DevDependency does not automatically mean absent from Worker/SSR runtime. Classify compile/type/runtime exposures, inspect parent paths and emitted module graphs. workers-types is type-only, not runtime code. Never use npm audit fix/--force or unrelated broad upgrades. Scoped patch overrides require explicit rationale and regression evidence; retain owners’ review for unsafe 0.x minor/major transitions. High/Critical without accepted, verified risk means Stable blocked.
+
+## Release checklist (owner actions)
+
+- [ ] Review [Phase 7G closeout](PHASE_7G_LOW_RISK_CLEANUP_REPORT.md) and current audit; Phase 7F remains historical evidence.
+- [ ] Review/save all earlier source changes; authorize and make appropriate commits yourself.
+- [ ] Explicitly authorize new SemVer/versionCode; update canonical appMeta only.
+- [ ] Obtain clean known commit; do not conceal dirty or unknown Git state.
+- [ ] Run all gates and audit; resolve/approve risk before Stable.
+- [ ] Build and verify signed release separately; do not promote debug as stable.
+- [ ] Generate/verify artifact manifest, actual APK hash, embedded snapshot and environment report.
+- [ ] Authorize archive, notes, tag/push/GitHub Release separately.
+- [ ] Retain historical APK conflicts and duplicates until explicit cleanup approval.
+
+Use `node scripts/apk-audit.mjs ROOT...` for a read-only inventory of names, aapt version/versionCode, size/SHA, conflict groups and exact duplicates. Same versionCode plus different hash is TRACEABILITY CONFLICT, not proof of which source was used. An unknown historical source remains unknown. Never delete APKs based only on names or duplication.

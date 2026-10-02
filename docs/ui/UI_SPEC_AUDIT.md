@@ -1,7 +1,78 @@
 # 冻结 UI 规格审计
 
+## 2026-09-30 数据概览上下文自适应（当前契约）
+
+- PASS：全部材料最高FE/材料数/有效实验、总数/条件数/异常；单材料最高FE/平均FE/平均产率、总数/有效实验/平行实验组；统一3列×2行，无内部分割线。
+- PASS：完整条件计数复用最佳条件键，n>=2计一重复组；有效/异常、FE/产率、可比性门控保持原定义，真实产率单位不错误补%。
+- PASS：393px原卡254.42px→全部材料169.22px（缩33.5%）、单材料带单位184.72px（缩27.4%）；360/393/412px三列无横向溢出。
+- PASS：38测试文件/319测试、lint/typecheck/Web/mobile构建、diff检查。详细统计来源、边界、测试和截图见 `../INSIGHTS_CONTEXTUAL_OVERVIEW_REPORT_2026-09-30.md`。
+
+## 2026-09-30 Bottom Sheet统一优化（当前契约）
+
+- 共享外壳：所有实际dialog均归入BottomSheet；compact内容自适应、list上限78dvh，正文独立滚动、Header固定，末尾22px+safe-area，关闭触控44px/视觉32px。
+- 电解液：13px/650、56px行高；浅绿背景选中，无勾；单行overflow-x只作用于文字。极窄240px压力测试第二行文字scrollLeft=98，其他行/正文/外壳均0，行高仍56px。
+- 浏览器：393px电解液列表约488.73px，compact编辑器约357.35px；360×360压力测试正文滚动208px，Header top仍84.875px。检测平行、材料、Insights电解液弹层打开/关闭正常。
+- 质量门结果及影响清单见 `../BOTTOM_SHEET_UI_OPTIMIZATION_REPORT_2026-09-30.md`；不改业务/版本，无commit/push，无APK产出。
+
+## 2026-09-30 Calculate顶部与材料排名简化（当前契约）
+
+- PASS：主卡顶部padding18→4px，Calculate共享Header间距14→8px；DOM实测首标签距卡顶36.17→22.17px，基础行仍56px，安全区和内部间距不变。
+- PASS：排名仅排名/材料/最佳FE，第一名浅绿、其他浅灰，统一20px圆角；展开仅电位及真实保存电解液/反应物，缺失显示未记录。
+- PASS：360/393/412px浏览器检查，长文本换行；第二名展开不变绿；单材料仍显示原FE图、最佳电位、真实记录及日历。
+- PASS：38测试文件/310测试、lint、typecheck、Web/mobile构建、diff检查；不改算法、版本或数据结构，未commit/push，未生成APK。
+- 详细对比与截图见 `../TOP_SPACING_MATERIAL_RANKING_UI_REPORT_2026-09-30.md`；浏览器测试来源保留两条明确命名UI验收的合成样本。
+
+## 2026-09-30 UI 一致性优化（当前契约）
+
+本节覆盖下方历史审计中旧Header间距/筛选形状/检测卡结构：本轮明确授权视觉变更，不改变业务、数据结构及版本。
+
+- PASS：Records、Insights及MaterialFilter使用同一FilterChip；360px浏览器默认四项均44px、中性背景rgb(247,247,245)、999px圆角、无阴影。Records限定反应后显示accent-soft和X，点击X恢复默认。
+- PASS：四一级页面共享app-topbar，48px最低高度、center对齐，Header正文间距14px（原22px），安全区32px不变。Calculate标题/操作中心偏差0；Settings实测48px/14px。
+- PASS：NH₃/NO₂⁻/Oxime共享主信息行及第二行操作；操作44px，Oxime标签“相对积分”，peak下单线（signalTop=0）；公共参数在高级参数最后。
+- PASS：所有当前标曲摘要及修改弹层共用CurveSummary，公式14px最多两行，R²独立12px不可断行；标曲选择列表和计算参数未改变。
+- PASS：38文件/308测试、lint、typecheck、Web/Mobile build、diff-check。360/393/412px无横向溢出；浏览器error日志为空。
+- NOT VERIFIED：Android真机；未生成新APK，既有1.0.57 APK尚不包含本轮UI一致性改动。
+
+逐文件报告与前后对比：`docs/UI_CONSISTENCY_OPTIMIZATION_REPORT_2026-09-30.md`。
+
+## 2026-09-30 四项 UI 跟进
+
+- 电解液筛选在所有反应及全部反应下默认展示；候选生成不再排除氨历史记录，切换反应清空旧条件筛选。NH₃筛选/全部反应候选新增回归通过；电解液比较卡本轮仍维持原Oxime显示条件。
+- 输入电解液行同为56px且无额外纵向padding，长文本可增高；分隔线下方从8px增至12px，总组间距20px。浏览器实测五个输入行均56px。
+- 所有反应主产物均可复用现有修改弹层，公共参数仍只读；“修改”与分析物标题均15px（浏览器实测）。肟两个峰区摘要保留，移除标曲名称，只显示公式和R²；NO₂⁻摘要也补齐已有R²展示，未引入新的统计计算。
+- 质量门：37测试文件、304测试PASS，lint/typecheck/Web build/Mobile build/diff-check PASS。浏览器验证肟修改打开/取消正常，无参数提交。未更改版号、未构建APK、未commit/push。
+- 截图：`outputs/ui-checks/four-ui-fixes-2026-09-30/advanced-summary.jpg`。Android真机未验证。
+
+## 2026-09-30 计算页紧凑输入变更
+
+按本轮要求删除“实验数据”“检测数据”标题，只修改输入主卡 JSX 与 `.compact-input-card` 专属间距，不修改业务逻辑或其他页面。
+
+- PASS：37 个测试文件、302 项测试；lint、typecheck、Web/Mobile 构建及 diff-check 均通过。
+- PASS：360px 实测四个基础参数行 56px、最后参数行到检测卡 16px、NH₃ 检测卡 74.33px、检测平行/添加检测/清空按钮 44px；标签和数值字号保持原样。
+- PASS：360/393/412px 无横向溢出；检测平行弹层输入、平行摘要、添加 NO₂⁻检测、清空、切换肟模板均正常，浏览器错误日志为空。
+- NOT VERIFIED：Android 真机；本轮没有生成 APK 或改变版号。
+
+报告及截图：`docs/CALCULATE_COMPACT_INPUT_UI_REPORT_2026-09-30.md`。
+
+## 2026-09-30 最佳条件 / 分反应母版变更
+
+本节按本次功能要求更新历史冻结契约：四种反应均启用独立母版；默认可恢复删除/custom 真正删除；全材料使用最佳完整条件 Mean FE；单材料日历移至页尾。下方旧版本审计为历史证据，不代表这些旧限制继续有效。
+
+| 验收项 | 状态 | 证据 |
+| --- | --- | --- |
+| 全材料最佳条件 | PASS | A1–A5 回归与补充分组测试；最佳条件展开显示实际条件和相应支撑实验，n=1 不显示 SD。 |
+| 单材料顺序 | PASS | 原统计入口保留；浏览器实测原始实验在实验日历之前，源码契约保证电解液对比在原始实验之前。 |
+| 反应隔离 | PASS | 四个 owner-keyed 独立有序列表；浏览器 NH₃ 新增/复制/排序/恢复未改变两组肟的四项默认与另一氨空列表。 |
+| 桌面 / 触屏排序 | PASS | 浏览器拖动排序、菜单上移均成功；刷新后顺序持久化。 |
+| 氨选择与快照 | PASS | 浏览器选择本反应母版并保存，最佳条件详情显示保存文本；B8 覆盖后续母版编辑不改变记录/输入/计算快照。 |
+| 删除 / 默认 / 备份 | PASS | B1–B8、四组备份往返、旧两组兼容、settings 失败回滚测试。 |
+| 360px 紧凑布局 | PASS | 卡片为拖动提示 / 名称条件 / 菜单三列；浏览器页面 scrollWidth=clientWidth=345（360px viewport 带滚动条），无横向溢出。 |
+| 真机 | NOT VERIFIED | 本轮未构建 APK 或执行真机安装；验证来自自动测试与浏览器生产构建。 |
+
+截图与完整修改清单见 `docs/INSIGHTS_BEST_CONDITION_REACTION_TEMPLATES_REPORT_2026-09-30.md`。
+
 > Status: **FROZEN**
-> Last Updated: **2026-08-24**
+> Last Updated: **2026-09-30**
 > 审计基线：源码版本 `1.0.37`（`versionCode 38`）；本审计包含源码、自动测试、浏览器交互与 Android debug 构建验证，未连接 Android 真机。
 
 状态说明：**PASS** = 源码已满足且有相应证据；**PARTIAL** = 部分实现或缺少必要的实际界面验证；**FAIL** = 与冻结规格明确不符；**NOT VERIFIED** = 当前环境无法验证。
@@ -458,3 +529,20 @@ Status: **PASS**
 | 共享布局 | PASS | Calculation 母版选择与 Insights 筛选共用 `electrolyte-option-row` / `select-row-copy`；未选中项不保留勾选列。 |
 | 紧凑 accessory | PASS | 选中项勾选区固定为 24px，其他项为 0px；不再为普通项保留无效左边距。 |
 | 响应式 | PASS | 360/393/412px 实测无横向溢出；Calculation 首条母版 360px 单行，真正超长文本自然换行，主文本与副标题左对齐。 |
+
+## Phase 7E 授权覆盖（2026-10-01）
+
+本节覆盖旧规格中与 Phase 7E 冲突的信息层级冻结约束；其余颜色、间距、数据及交互规则继续有效。
+
+- 本轮授权移除日历、独立原始实验卡和深层 FAB；新增组内实验入口及详情新层级。
+- 数据/科学冻结继续有效，仅可靠性判定改为 FE 极差。记录卡内部样式冻结；详见 PHASE_7E_PRODUCT_INFORMATION_ARCHITECTURE_REPORT.md。
+
+## Phase 7E UI 一致性补充（2026-10-01，覆盖冲突旧约定）
+
+执行依据：`docs/DESIGN.md` 的 Phase 7E Supplement。共享展开行默认卡片底色，仅展开高亮，分隔线由容器唯一负责；单材料主层只展示最佳完整条件 Mean FE，其他条件下沉展开；所有检测卡平行数和附加操作在底部同一动作区；详情单次结果与聚合结果只隔一条线，不重复产物标题；计算主卡不展示 FE 极差说明，但判断及深层明细保留。Records 数量上下外部间距为 10.5 px，内部卡片冻结。
+
+回归证据：`src/tests/phase7eConsistency.test.tsx`、`src/tests/phase7eWorkflow.test.ts`；阶段记录见 `docs/PHASE_7E_UI_CONSISTENCY_REFINEMENT_REPORT.md`。
+
+## Phase 7D IME 授权补充（2026-10-01）
+
+覆盖旧 SystemBars sole-provider 与可视 viewport 底部锚点约定：应用 AndroidImeViewport 唯一提供持久 safe area，SystemBars inset handling 禁用，全窗口 adjustNothing。IME 仅作用于内容 reveal；底部导航 computed bottom/y 在模拟 IME 前后不变。短 Sheet 临时增高、长 Sheet body 独立滚动；safe token 不变，不重复叠加安全区。Web/iOS installer 无操作。自动化依据 androidIme.test.ts、phase7dInteraction.test.ts；真机保持 NOT VERIFIED，详见 PHASE_7D_ANDROID_IME_BOTTOM_NAV_REPORT.md。

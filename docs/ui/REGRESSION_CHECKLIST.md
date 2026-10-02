@@ -1,7 +1,8 @@
 # UI 回归检查清单
 
 > Status: **FROZEN**
-> Last Updated: **2026-08-24**
+> Last Updated: **2026-10-01**
+> CURRENT；发布规则见 [RELEASE_GOVERNANCE](../RELEASE_GOVERNANCE.md)，当前文档入口见 [CURRENT_DOCUMENTATION_INDEX](../CURRENT_DOCUMENTATION_INDEX.md)。
 
 每次涉及 UI、计算展示、记录详情或 Android 打包的变更，必须执行相关项；未执行项标记为 **NOT VERIFIED**，不得写为通过。
 
@@ -14,8 +15,8 @@
 
 ## 代码侧冻结契约
 
-- [ ] Safe Area 仍由 `.app-shell` 单独拥有且 `--app-top-safe-space` 保持 32px；Header 调整未改原生 inset 或滚动保护层。
-- [ ] Calculate、Records、Insights、Settings、Record Detail 均使用共享 `.page-header`，Header top offset 为 10px，Header 边界到 First Content 为 22px。
+- [ ] `.app-shell` 为唯一顶部 inset 消费者；Web视觉32px，Android为provider持久systemBars/cutout CSS px，显式0有效；IME不写安全区。
+- [ ] Calculate、Records、Insights、Settings、Record Detail 均使用共享 `.page-header`，Header top offset 为 10px，Header gap为默认14px、Calculate8px、Records12px；不叠加页面补偿。
 - [ ] Header 与正文间距只有 `.page-header` 一个 owner；无页面级重复 top spacing、负 margin 或 `translateY`。
 - [ ] Record Detail 不存在 legacy result rendering path；所有模板只有一个可见的“检测数据与计算结果”区。
 - [ ] Source traceback 使用正确的详情返回栈：普通详情返回列表，来源详情逐级返回。
@@ -24,7 +25,7 @@
 
 ## 计算页人工检查（Android 真机优先）
 
-- [ ] 顶部内容从固定 32px 安全区开始，未被状态栏遮挡。
+- [ ] 顶部内容使用真实原生安全区，Web仍32px视觉留白；状态栏不遮挡。键盘覆盖底部导航但不移动/隐藏它，仅reveal正文输入。
 - [ ] 实验数据和检测输入只处于一个输入外卡；分隔线清晰。
 - [ ] 测试时间只显示输入秒数与单位 `s`；5400 秒不再额外显示 `1 h 30 min` 或小时提示。
 - [ ] Calculate 主页面不存在“下一电位”；“清空”位于全部检测输入之后。
@@ -33,7 +34,7 @@
 - [ ] 保存后的 Sheet 显示“继续实验”，提供恒时间、恒库伦、查看记录、清空四项，不再出现“下一个电位”。
 - [ ] 恒时间继承反应/材料/适用电解液/时间，清空电位、电荷和全部检测值；恒库伦继承反应/材料/适用电解液/电荷，清空电位、时间和全部检测值。
 - [ ] 两种模式的新草稿不含旧浓度、FE、Yield、结果快照、分析数据或来源记录引用；保存后 Record 与输入快照包含对应 `testMode`。
-- [ ] 旧 Record 缺少 `testMode` 时仍可查看、备份和恢复，且不会被迁移补写；Record Detail、Insights、Export UI 不新增模式展示。
+- [ ] 旧 Record 缺少 `testMode` 时仍可查看、备份和恢复，且不会被迁移补写；详情只显示实际保存模式，完整条件聚合不得推断回写。
 - [ ] 保存区不遮挡任何输入、结果或底部导航。
 - [ ] 计算结果只有一个外卡；每个分析物使用小标题，标题下以小标签显示“法拉第效率”和“产率”，无嵌套分析物结果卡。
 - [ ] NO₃⁻→NH₃ 开启 NO₂⁻ 后，同一结果外卡同时显示 NH₃ 与 NO₂⁻ 的真实 FE、产率和单位。
@@ -46,13 +47,13 @@
 - [ ] NO₃⁻→肟启用 NH₃ 后，可输入“NH₃ 吸光度”，使用 NH₃ 标曲和独立稀释倍数，并在同一 ResultCard 显示 Oxime + NH₃ 的真实 FE/产率。
 - [ ] Settings → 实验与计算包含电解液母版；一级页依次显示 NO₂⁻→肟、NO₃⁻→肟、NO₂⁻→氨、NO₃⁻→氨四张反应模板大卡，不平铺任何子母版。
 - [ ] 前两张肟卡可进入二级 Sheet；每张独立管理四个可编辑母版并可单独恢复默认，任一组编辑不得影响另一组或历史记录。
-- [ ] 后两张制氨卡显示“暂未启用”，无二级入口、编辑、恢复、持久化、备份或 Calculate 电解液控件。
-- [ ] Oxime “恢复默认”为紧凑次级按钮，每条“编辑”为 44px 圆形图标按钮；360px 下不出现操作文字拆行或横向溢出。
+- [ ] 后两张制氨卡启用独立母版管理和Calculate选择；分别1条NO₂⁻/5条NO₃⁻默认配方，不借用肟母版。
+- [ ] 恢复默认为紧凑次级按钮，母版主体直接进入正式编辑；拖动把手44px热区。复制/删除在编辑器底部，不恢复独立操作菜单。
 - [ ] 长母版名称和电解液文本在 360/393/412px 下完整换行，编辑按钮不遮挡正文，末项不被浮动“新建实验”按钮或底部导航遮挡。
-- [ ] 仅 NO₂⁻→肟、NO₃⁻→肟显示电解液输入，读取各自所属的四个母版；默认第二母版，选中后可快速修改字符串，自定义输入可保存完整自由文本；两个 NH₃ 模板不显示且计算结果不受元数据影响。
+- [ ] 四种反应都显示电解液，读取各自所属母版并可自定义实际字符串；母版编辑不改变历史记录，电解液文本不进入科学计算。
 - [ ] Oxime 主表单仅有一个当前电解液选择行；Sheet 显示“常用母版”四项及“修改当前电解液/自定义输入”，页面不常驻第二个文本输入框。
 - [ ] 修改当前电解液预填当前文本，自定义输入从空白开始；取消不写回，确认只更新本次实际条件且不改变 Settings 母版。
-- [ ] 完整 JSON Backup 往返保留两组肟电解液母版；旧备份缺少母版设置时恢复两组默认，旧单组备份迁移时复制到两组。
+- [ ] 完整 JSON Backup 往返保留四组反应所属母版；旧缺失/共享肟母版保持兼容normalize，氨配方遵守既有兼容默认。
 
 ## 记录页与详情人工检查
 
@@ -67,7 +68,7 @@
 - [ ] 不同 Reaction Template 的卡片颜色来源不同且自动跟随模板；没有独立 FE/Yield 颜色表或按反应名称硬编码。
 - [ ] Record Detail 的结果颜色和布局完全不受 `--record-template-color` 影响，Calculate 与 Insights 也不消费该变量。
 - [ ] 长名称不挤出状态；360/393/412px 下 FE/Yield 两列稳定，页面与卡片无横向溢出。
-- [ ] 点击 collapsed Record 后，详情的原始数据、完整结果、追溯、修订、操作和返回 Records 路径与 Phase 4C 前一致。
+- [ ] 点击collapsed Record进入当前详情IA：概览/条件/检测结果/折叠平行/计算追溯/折叠修订/操作；来源栈与返回Records保留。
 - [ ] 详情仅有一个可见的“检测数据与计算结果”主区。
 - [ ] 详情内 NH₃、NO₂⁻ 与环己酮肟使用与计算结果一致的紧凑分析物标题样式，无新增徽章。
 - [ ] 重复数据为分隔行，无独立圆角胶囊外框。
@@ -92,21 +93,21 @@
 - [ ] 单一“数据概览”Card 使用 2×3 轻量 cells 展示六项既有指标，单材料/全部材料共用；不存在 Card 套 Card。
 - [ ] 页面层级固定为筛选 → 比较范围 → 数据概览 → 核心分析 → 条件满足时的电解液对比 → 原始实验；范围为轻量两行摘要且不重复 Summary。
 - [ ] 实验数量图表、月度明细、平行实验建议和重复统计模块均不再渲染；FE 电位图、Error Bar 与材料排名仍存在。
-- [ ] 单材料模式显示 ViewModel 最佳电位结论、主产物 FE 电位图、Error Bar、实验日历与默认收起的最佳电位 Raw Records。
+- [ ] 单材料模式显示coreAnalysis、最佳完整条件FE电位图/ErrorBar及嵌入实验入口；不显示日历或独立Raw大卡。
 - [ ] 全部材料模式不渲染实验日历和单材料电位曲线，显示材料最佳主产物 FE 排名。
-- [ ] 排名先按材料与电位聚合 mean / sample SD，再取最高 mean FE；未使用最高单条 FE。
+- [ ] 排名先按材料→完整已保存条件聚合Mean FE/样本SD/n，再取最高条件Mean，禁止仅按电位混池或使用最高单条FE。
 - [ ] 排名显示最佳电位与 n；仅 n > 1 显示 SD，n = 1 不显示 `±0`。
-- [ ] All Materials 显示 ViewModel 最佳材料结论；展开材料时只显示其最佳电位 Raw Records，同一时间最多展开一项。
+- [ ] All Materials使用coreAnalysis和材料直接排名，展开准确最佳完整条件及其真实实验；无重复最佳材料结论卡。
 - [ ] Raw Record 整行可点击并打开真实 Record Detail；Insights → 来源栈 → Back 恢复筛选、模式、展开状态与可用时的滚动位置。
 - [ ] Records → Detail → Back 仍返回 Records，来源实验逐级返回逻辑未改变。
 - [ ] 四种反应模板均使用主产物 FE，NO₂⁻ 等副产物不参与排名。
-- [ ] Insights 筛选保持 Reaction | Material、Date Range | Electrolyte 两排；Electrolyte 仅 Oxime 显示并按 normalized key 去重和匹配，历史原文不改写。
+- [ ] Insights 筛选保持 Reaction | Material、Date Range | Electrolyte 两排；Electrolyte在所有反应/全部反应均显示，按normalized key去重匹配，历史原文不改写。
 - [ ] Oxime Comparison Context 显示电解液条件数量与有效记录数；NH₃ 不显示电解液范围。
-- [ ] “电解液对比”只在 Oxime + 单材料 + 全部电解液 + 至少一个同电位有两种有效电解液时显示，并位于核心分析之后、原始实验之前。
+- [ ] “电解液对比”只在 Oxime + 单材料 + 全部电解液 + 至少一个同电位有两种有效电解液时显示，并位于核心分析之后；实验行嵌入比较项，无独立原始实验卡。
 - [ ] 多个可比较电位可通过轻量 chip 切换；默认选择电解液组最多的电位，并列时选择稳定升序第一项，不按最高 FE 选择。
 - [ ] 电解液行复用保存的主产物 FE 与既有同电位 mean / sample SD / n，按 FE 降序；normalized 等价历史文本只形成一行，缺失 FE 不参与。
 - [ ] 360/393/412px 下长电解液最多自然换行、FE 右侧稳定、Potential selector 不溢出，模块不遮挡 Raw Records。
-- [ ] 360/393/412px 下长电解液在 Calculate、collapsed Record、Record Detail 和 Insights 筛选自然换行，无横向溢出。
+- [ ] 360/393/412px 下长电解液正文在Calculate/Record/Detail自然换行；筛选Sheet仅配方文字横向滑动，无左侧勾选，整个页面不横向溢出。
 
 ## Settings 人工检查
 
