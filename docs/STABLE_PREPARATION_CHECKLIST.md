@@ -1,5 +1,22 @@
 # Stable preparation checklist
 
+## Current Phase 8B-R3 status — 2026-10-02
+
+Signing blocker CLOSED; legacy signing continuity VERIFIED; independent Release configuration READY; overlay upgrade and data retention VERIFIED **as owner acceptance**, with granular device evidence NOT RECORDED. New-key rotation DEFERRED; new key/proof preserved and inactive. Version remains 1.0.59/vc60, first-Stable progression baseline 1.0.58/vc59, `ownerApproved=true`, `previousStable=null`.
+
+This is not an overall READY FOR PHASE 8B declaration. Dependency governance is not remediated or waived in this signing-only phase. The document's historical Drizzle/esbuild Moderate finding is not reproduced by the 2026-10-02 readonly audits: root/tooling full/omit-dev each exit 0 with zero findings. That evidence does not retroactively change historical reports or close separate compatibility/prerelease risk review. Future RC still needs clean committed source, current full gates/audits, separately authorized Release build, exact embedded provenance, approved certificate, offline recovery readiness and per-RC owner smoke acceptance. No new Release APK is created here.
+
+- [x] Actual legacy private-key entry, alias/password and approved fingerprint verified.
+- [x] Release uses independent signingConfigs.release with explicit debuggable=false; no Debug fallback.
+- [x] Existing non-debuggable legacy verification APK inspected; certificate continuity confirmed.
+- [x] Owner reports overlay without uninstall, existing data retained and functions normal.
+- [x] Inactive RSA identity and existing lineage/proof verified read-only; never activated.
+- [x] Test/lint/typecheck/Web/mobile/Android Debug, images, package tree and Release dry-run verified; see [8B-R3 closeout](PHASE_8BR3_LEGACY_SIGNING_CONTINUITY_CLOSEOUT.md).
+- [ ] Separate dependency/RC governance closeout and authorized current clean-source Release artifact.
+- [ ] Per-RC detailed true-device smoke/data acceptance and owner-controlled offline recovery verification.
+
+## Historical Phase 8A-C checklist — retained, not current release readiness
+
 2026-10-02 · **SOURCE BASELINE COMMITTED AND VERIFIED / READY FOR PHASE 8B**。
 
 7J最新状态：预先固定五轮fresh-process、每链3warmups/20samples，5/5全部原预算PASS；135指纹一致。F7H-02 CLOSED — TARGETED PERFORMANCE REMEDIATION VERIFIED，A17 CLOSED WITH PERFORMANCE BUDGET。日期/normalize仅局部复用，科学/历史/schema不变；604测试、完整工程门、Debug来源验证通过，audit High/Critical=0（1 Low/7 Moderate仍需审查）。见 [7J report](PHASE_7J_TARGETED_PERFORMANCE_REMEDIATION_REPORT.md) / [optimization evidence](PHASE_7J_OPTIMIZATION_EVIDENCE.md)。

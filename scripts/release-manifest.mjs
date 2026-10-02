@@ -23,7 +23,7 @@ if (!apk.debuggable) {
   const baseline = approved?.decision.baseline ?? previous;
   const versionErrors = checkStable({ versions, git, previous: baseline });
   if (!baseline || versionErrors.length) throw new Error('Stable version/lineage baseline missing or not increased');
-  release = { ...inspectReleaseSignature(root, apkPath), firstStable, previousStable: previous ? { appVersion: previous.appVersion, versionCode: previous.versionCode, gitCommit: previous.gitCommit, apkSha256: previous.apkSha256 } : null, ...(approved ? { firstStableDecisionSha256: approved.sha256 } : {}) };
+  release = { ...inspectReleaseSignature(root, apkPath), firstStable, previousStable: previous ? { appVersion: previous.appVersion, versionCode: previous.versionCode, gitCommit: previous.gitCommit, apkSha256: previous.apkSha256 } : null, ...(approved ? { ownerApproved: true, firstStableDecisionSha256: approved.sha256 } : {}) };
   const lineageErrors = validateReleaseLineage({ ...identity, ...release }, root, firstStable, previous);
   if (lineageErrors.length) throw new Error(lineageErrors.join('; '));
 } else if (args.length) throw new Error('Debug manifest cannot declare Stable lineage');

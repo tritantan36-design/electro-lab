@@ -7,19 +7,20 @@ import { runPreflight } from '../../scripts/release-preflight.mjs';
 const root = process.cwd(), policy = signingPolicy(root), approved = firstStableDecision(root);
 const certificates = [
   { certificateSha256: policy.legacyCertificateSha256, installedData: true, rollback: false },
-  { certificateSha256: policy.certificateSha256, installedData: true, rollback: false },
+  { certificateSha256: policy.newRotationCertificateSha256, installedData: true, rollback: false },
 ];
 const identity = makeBuildIdentity({ appVersion: '1.0.59', versionCode: 60, formulaVersion: 'electrocatalysis-core-v1' }, { gitCommit: 'a'.repeat(40), gitDirty: false, gitAvailable: true }, 'b'.repeat(64), '2026-10-02T00:00:00Z', 'mobile');
 const release = {
   ...makeManifest(identity, { path: '/fixture.apk', appVersion: '1.0.59', versionCode: 60, debuggable: false, sha256: 'c'.repeat(64), size: 100, applicationId: 'cn.minc.electrocatalysislab' }, readSchemas(root), 'release'),
-  signatureVerified: true, certificateSha256: policy.certificateSha256, signingSdkVersion: 36, rotationMinSdkVersion: 33,
-  signingLineage: certificates, firstStable: true, previousStable: null, firstStableDecisionSha256: approved.sha256,
+  signatureVerified: true, signingMode: 'legacy-continuity', rotationStatus: 'deferred', certificateSha256: policy.certificateSha256, signingSdkVersion: 36, rotationMinSdkVersion: null,
+  signingLineage: [], firstStable: true, ownerApproved: true, previousStable: null, firstStableDecisionSha256: approved.sha256,
 };
 
 describe('Owner-approved first Stable and data-preserving signing rotation', () => {
-  it('selects the Android 16 certificate from actual apksigner SDK-range output', () => {
-    const output = `Number of signers: 1\nSigner (minSdkVersion=33, maxSdkVersion=2147483647) certificate SHA-256 digest: ${policy.certificateSha256}\nSigner (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: ${policy.legacyCertificateSha256}\n`;
-    expect(verifiedTargetCertificate(output, policy)).toBe(policy.certificateSha256);
+  it('rejects rotated SDK ranges and the inactive new identity for current Release', () => {
+    const output = `Number of signers: 1\nSigner (minSdkVersion=33, maxSdkVersion=2147483647) certificate SHA-256 digest: ${policy.newRotationCertificateSha256}\nSigner (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: ${policy.legacyCertificateSha256}\n`;
+    expect(() => verifiedTargetCertificate(output, policy)).toThrow();
+    expect(() => verifiedTargetCertificate(`Number of signers: 1\nSigner #1 certificate SHA-256 digest: ${policy.newRotationCertificateSha256}\n`, policy)).toThrow();
     expect(() => verifiedTargetCertificate(output.replace('maxSdkVersion=32', 'maxSdkVersion=36'), policy)).toThrow();
     expect(() => verifiedTargetCertificate(output.replace(policy.certificateSha256, policy.legacyCertificateSha256), policy)).toThrow();
     expect(() => verifiedTargetCertificate(output.replace('minSdkVersion=33', 'minSdkVersion=37'), policy)).toThrow();
@@ -46,6 +47,7 @@ describe('Owner-approved first Stable and data-preserving signing rotation', () 
     expect(validateFirstStableDecision({ ...approved.decision, status: 'DRAFT' }).length).toBeGreaterThan(0);
     expect(validateFirstStableDecision({ ...approved.decision, baseline: { appVersion: '1.0.58', versionCode: 58 } }).length).toBeGreaterThan(0);
     expect(validateFirstStableDecision(null).length).toBeGreaterThan(0);
+    expect(validateFirstStableDecision({ ...approved.decision, ownerApproved: false }).length).toBeGreaterThan(0);
     expect(validateReleaseLineage(release, root, true, null)).toEqual([]);
     expect(validateReleaseLineage({ ...release, firstStableDecisionSha256: 'd'.repeat(64) }, root, true, null).length).toBeGreaterThan(0);
   });
@@ -62,7 +64,11 @@ describe('Owner-approved first Stable and data-preserving signing rotation', () 
     const debug = JSON.parse(readFileSync('docs/PHASE_7F_DEBUG_BUILD_MANIFEST.json', 'utf8'));
     expect(validateManifest(debug)).toEqual([]);
     expect(validateManifest({ ...release, certificateSha256: null }).length).toBeGreaterThan(0);
-    expect(validateManifest({ ...release, signingLineage: [] }).length).toBeGreaterThan(0);
+    expect(validateManifest({ ...release, ownerApproved: false }).length).toBeGreaterThan(0);
+    expect(validateManifest({ ...release, signingLineage: certificates }).length).toBeGreaterThan(0);
+    expect(validateManifest({ ...release, certificateSha256: policy.newRotationCertificateSha256 }).length).toBeGreaterThan(0);
+    expect(validateManifest({ ...release, signingMode: 'debug' }).length).toBeGreaterThan(0);
+    expect(validateManifest({ ...release, rotationStatus: 'active' }).length).toBeGreaterThan(0);
     expect(validateManifest({ ...release, apkDebuggable: true }).length).toBeGreaterThan(0);
     expect(validateManifest({ ...release, signatureVerified: false }).length).toBeGreaterThan(0);
   });
@@ -78,6 +84,7 @@ describe('Owner-approved first Stable and data-preserving signing rotation', () 
   it('guarded signing rejects Debug and overwrite; credentials never appear inline', () => {
     const script = readFileSync('scripts/sign-rotated-release.mjs', 'utf8');
     expect(script).toContain('apk.debuggable');
+    expect(script).toContain("rotationStatus === 'deferred'");
     expect(script).toContain('COPYFILE_EXCL');
     expect(script).toContain('env:ELECTRO_RELEASE_STORE_PASSWORD');
     expect(script).toContain("'--debuggable-apk-permitted', 'false'");

@@ -1,6 +1,8 @@
 # First Stable Release Baseline Decision
 
-Current status (2026-10-02): FIRST STABLE RELEASE BASELINE APPROVED. Owner explicitly confirmed the request to create a new Release key, configure signing rotation and approve the first Stable baseline. Machine-readable decision: FIRST_STABLE_RELEASE_BASELINE_DECISION.json. No version bump or Release build is performed by approval alone.
+Current status (2026-10-02): FIRST STABLE RELEASE BASELINE APPROVED. Machine-readable decision: FIRST_STABLE_RELEASE_BASELINE_DECISION.json; `ownerApproved=true`, `firstStable=true`, `previousStable=null`, version baseline 1.0.58/vc59, target 1.0.59/vc60. The baseline is not a previous Stable artifact. Current source already uses 1.0.59/vc60 and is unchanged in Phase 8B-R3. No build/distribution is authorized by approval alone.
+
+Current signing decision supersedes the earlier rotation plan: the Release variant uses the approved legacy existing certificate with `debuggable=false`; generated new RSA key remains preserved/inactive and rotation is deferred. Owner acceptance describes same-certificate overlay, data retention and functions PASS, not new-key rotation PASS. See [acceptance](LEGACY_SIGNING_OVERLAY_UPGRADE_ACCEPTANCE.md). Clean source, correct artifact identity and all FOUR root/tooling full/omit-dev audit exit-zero gates remain mandatory. Old Debug reports below are historical evidence only, not Stable ancestry.
 
 ## Historical draft before owner approval
 

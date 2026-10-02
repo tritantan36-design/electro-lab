@@ -8,6 +8,7 @@ import { checkReleaseSigningReadiness } from './check-release-signing-readiness.
 const root = process.cwd(), input = resolve(process.argv[2] || ''), output = resolve(process.argv[3] || '');
 let scratch;
 try {
+  if (signingPolicy(root).rotationStatus === 'deferred') throw new Error('New-key rotation is deferred; current Release uses legacy continuity');
   if (!process.argv[2] || !process.argv[3] || input === output || existsSync(output)) throw new Error('Require existing input and distinct new output; no overwrite');
   const outputRelative = relative(resolve(root, '.release-work'), output);
   if (!outputRelative || isAbsolute(outputRelative) || outputRelative === '..' || outputRelative.startsWith('../') || outputRelative.startsWith('..\\')) throw new Error('Signing output must stay in ignored .release-work; archive separately');

@@ -1,5 +1,23 @@
 # Release signing setup
 
+## Current policy — Phase 8B-R3, 2026-10-02
+
+LEGACY SIGNING CONTINUITY VERIFIED. Release variant signed with the legacy existing signing certificate; not a Debug build or promotion of historical Debug APKs.
+
+Mapping: `buildTypes.release → signingConfigs.release → .release-signing/legacy-debug.keystore`, existing alias and unchanged identity; `debuggable=false`. Approved fingerprint: `3660dfb189306e49d973a7f91c9cbc1cb35cc93921f0292e8db28b3fa10b4094`. Public policy: `scripts/release-signing-policy.json`. Current source version remains 1.0.59/vc60.
+
+Default local gate: `pwsh -NoProfile -File scripts/with-release-signing.ps1 node scripts/check-release-signing-readiness.mjs`. The wrapper loads existing legacy credentials locally into child environment variables, never prints them and restores the caller environment. No new tracked password is added; the existing historical Debug configuration is not rewritten. The checker now performs keytool verification of fingerprint, PrivateKeyEntry, alias, store password and private-key password, in addition to ignored/untracked reference and independent Release wiring checks. Child errors/CSR bytes are captured and never printed. Gradle Release tasks invoke this gate and fail closed. CI still needs protected credential injection; no CI setup is claimed.
+
+New RSA-3072 identity `0e3cee2c81b020584cbcb820521d193c95d0d7dc51258beba1c5ac0be4e4a018`: GENERATED, PRESERVED, INACTIVE for the current package. Rotation DEFERRED. Private material, DPAPI envelope, public proof and lineage are unchanged. Optional read-only preservation gate: `pwsh -NoProfile -File scripts/with-release-signing.ps1 -RotationCandidate node scripts/check-release-rotation-readiness.mjs`. This flag permits only that proof checker; it is not Release signing authorization. Use PowerShell 7 (`pwsh`) for the existing DPAPI implementation. The old rotation-signing helper refuses deferred rotation before creating output.
+
+Keep restricted ACLs and owner-controlled encrypted offline backups of both identities plus recoverable passwords/proof. DPAPI LocalMachine is not a portable password backup. No key/credential regeneration, export, deletion or ACL change is part of this phase. Future rotation requires a dedicated authorized phase with target-version/multi-device overlay/data verification and rollback/recovery planning.
+
+Future authorized RC: clean committed actual source → Release build using the default legacy wrapper → aapt confirms package/version/non-debuggable → apksigner verifies approved legacy fingerprint → embedded source identity/manifest/full audits → fresh owner overlay/data/function acceptance. A previous verification APK is not evidence for today's modified source. This phase runs only Debug compilation and Release configuration dry-run, not assembleRelease or publication.
+
+Owner-provided same-certificate overlay acceptance: [record](LEGACY_SIGNING_OVERLAY_UPGRADE_ACCEPTANCE.md). This is not agent-tested device evidence or proof of new-key rotation. Dependency governance remains independent; a signing PASS never waives the four audit gates.
+
+## Historical Phase 8B-R signing-rotation setup — superseded, not current instructions
+
 Status (2026-10-02): LOCAL SIGNING IDENTITY AND ROTATION READY; DEVICE INSTALL UNVERIFIED.
 
 After explicit owner confirmation, a new RSA-3072 Release identity and Debug-to-Release signing lineage were created. The original Debug key is preserved unchanged. Never send credentials in chat or commit them. Historical Debug signing is not a historical Stable Release identity.

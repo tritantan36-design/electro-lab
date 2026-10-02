@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { signingPolicy, validateLegacySignatureMetadata } from './release-signing-policy.mjs';
 
 export const VERSION_SOURCE = 'src/config/appMeta.ts';
 export const QUALITY_GATES = ['test', 'lint', 'typecheck', 'build', 'build:mobile', 'android:debug'];
@@ -132,8 +133,8 @@ export function validateManifest(m) {
   if (m.buildType === 'release' && (m.gitDirty || !m.gitAvailable)) errors.push('Dirty/unknown release forbidden');
   if (m.buildType === 'release' && m.apkDebuggable !== false) errors.push('Debuggable/unknown APK cannot be Stable');
   if (m.buildType === 'release') {
-    if (m.signatureVerified !== true || !/^[a-f0-9]{64}$/.test(m.certificateSha256 ?? '') || m.signingSdkVersion !== 36 || m.rotationMinSdkVersion !== 33) errors.push('Verified target-SDK Release signature required');
-    if (!Array.isArray(m.signingLineage) || m.signingLineage.length !== 2 || !m.signingLineage[0]?.installedData || m.signingLineage.some((entry) => entry.rollback || !/^[a-f0-9]{64}$/.test(entry.certificateSha256 ?? '')) || m.signingLineage[0]?.certificateSha256 === m.certificateSha256 || m.signingLineage[1]?.certificateSha256 !== m.certificateSha256) errors.push('Verified data-preserving signing rotation required');
+    errors.push(...validateLegacySignatureMetadata(m, signingPolicy()));
+    if (m.firstStable === true && m.ownerApproved !== true) errors.push('Explicit first Stable owner approval required');
     if (typeof m.firstStable !== 'boolean' || m.firstStable && (m.previousStable !== null || !/^[a-f0-9]{64}$/.test(m.firstStableDecisionSha256 ?? '')) || m.firstStable === false && !m.previousStable) errors.push('Explicit Stable release lineage required');
   }
   return errors;

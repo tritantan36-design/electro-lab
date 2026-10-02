@@ -64,6 +64,7 @@ android {
         }
         release {
             signingConfig signingConfigs.release
+            debuggable false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -75,7 +76,7 @@ gradle.taskGraph.whenReady { graph ->
     if (graph.allTasks.any { it.project == project && it.name.toLowerCase(Locale.ROOT).contains('release') }) {
         def result = project.exec {
             workingDir rootProject.projectDir.parentFile
-            commandLine 'node', 'scripts/check-release-rotation-readiness.mjs'
+            commandLine 'node', 'scripts/check-release-signing-readiness.mjs'
             ignoreExitValue true
         }
         if (result.exitValue != 0) throw new GradleException('Release signing readiness failed; see redacted readiness checks')

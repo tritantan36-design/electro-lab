@@ -51,7 +51,7 @@ export function runPreflight(args = [], root = process.cwd()) {
         try {
           const signature = inspectReleaseSignature(root, manifest.apkFile);
           if (previousPath) verifyPreviousStableArtifact(root, readJson(previousPath));
-          for (const key of ['signatureVerified', 'certificateSha256', 'signingSdkVersion', 'rotationMinSdkVersion', 'signingLineage']) if (JSON.stringify(manifest[key]) !== JSON.stringify(signature[key])) errors.push(`Manifest/verified ${key} mismatch`);
+          for (const key of ['signatureVerified', 'certificateSha256', 'signingMode', 'rotationStatus', 'signingSdkVersion', 'rotationMinSdkVersion', 'signingLineage']) if (JSON.stringify(manifest[key]) !== JSON.stringify(signature[key])) errors.push(`Manifest/verified ${key} mismatch`);
           errors.push(...validateReleaseLineage(manifest, root, stable ? firstStable : manifest.firstStable, previousPath ? readJson(previousPath) : null));
         } catch { errors.push('Stable APK signature/rotation/lineage verification failed'); }
       }

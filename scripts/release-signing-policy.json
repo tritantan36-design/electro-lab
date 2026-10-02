@@ -1,6 +1,16 @@
 {
-  "certificateSha256": "0e3cee2c81b020584cbcb820521d193c95d0d7dc51258beba1c5ac0be4e4a018",
+  "policyVersion": 1,
+  "package": "cn.minc.electrocatalysislab",
+  "activeSigningMode": "legacy-continuity",
+  "approvedLegacyCertificateSha256": "3660dfb189306e49d973a7f91c9cbc1cb35cc93921f0292e8db28b3fa10b4094",
+  "certificateSha256": "3660dfb189306e49d973a7f91c9cbc1cb35cc93921f0292e8db28b3fa10b4094",
   "legacyCertificateSha256": "3660dfb189306e49d973a7f91c9cbc1cb35cc93921f0292e8db28b3fa10b4094",
+  "newRotationCertificateSha256": "0e3cee2c81b020584cbcb820521d193c95d0d7dc51258beba1c5ac0be4e4a018",
+  "newRotationKeyStatus": "inactive",
+  "rotationStatus": "deferred",
+  "ownerApproved": true,
+  "ownerDecision": "Phase 8B-R3 owner-supplied acceptance: Release variant keeps the existing package certificate; same-certificate overlay/data/functions PASS, not new-key rotation.",
+  "decisionDate": "2026-10-02",
   "lineageSha256": "4ca92d5a5ff2d3d6d5c55b51b30cdab51d291c72d70925c8d04d31c70a8e84d4",
   "rotationMinSdkVersion": 33,
   "validationSdkVersion": 36

@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { sha256, findAapt, validateManifest, inspectApk } from './release-metadata.mjs';
+import { signingPolicy, validateSigningPolicy } from './release-signing-policy.mjs';
+export { signingPolicy } from './release-signing-policy.mjs';
 
-export function signingPolicy(root = process.cwd()) {
-  return JSON.parse(readFileSync(join(root, 'scripts/release-signing-policy.json'), 'utf8'));
-}
 
 // Never accept passwords as CLI arguments; invoke the SDK jar without a shell.
 export function runSigner(root, args, env = process.env) {
@@ -23,7 +22,8 @@ export function parseLineage(text) {
 }
 
 export function validateRotationCertificates(certificates, policy) {
-  if (certificates.length !== 2 || certificates[0].certificateSha256 !== policy.legacyCertificateSha256 || certificates[1].certificateSha256 !== policy.certificateSha256 || policy.certificateSha256 === policy.legacyCertificateSha256 || !certificates[0].installedData || certificates.some((entry) => entry.rollback)) return ['Signing rotation identity/capability mismatch'];
+  const candidate = policy.newRotationCertificateSha256 ?? policy.certificateSha256;
+  if (certificates.length !== 2 || certificates[0].certificateSha256 !== policy.legacyCertificateSha256 || certificates[1].certificateSha256 !== candidate || candidate === policy.legacyCertificateSha256 || !certificates[0].installedData || certificates.some((entry) => entry.rollback)) return ['Signing rotation identity/capability mismatch'];
   return [];
 }
 
@@ -38,30 +38,22 @@ export function inspectLineage(root, path) {
 
 export function inspectReleaseSignature(root, apkPath) {
   const policy = signingPolicy(root);
+  if (validateSigningPolicy(policy).length) throw new Error('Approved signing policy required');
   const verification = runSigner(root, ['verify', '--verbose', '--print-certs', '--min-sdk-version', String(policy.validationSdkVersion), '--max-sdk-version', String(policy.validationSdkVersion), resolve(apkPath)]);
   if (verification.status !== 0) throw new Error('Release APK signature verification failed for target SDK');
   const fingerprint = verifiedTargetCertificate(verification.stdout, policy);
-  const certificates = inspectLineage(root, apkPath);
-  return { signatureVerified: true, certificateSha256: fingerprint, signingSdkVersion: policy.validationSdkVersion, rotationMinSdkVersion: policy.rotationMinSdkVersion, signingLineage: certificates };
+  return { signatureVerified: true, signingMode: 'legacy-continuity', rotationStatus: 'deferred', certificateSha256: fingerprint, signingSdkVersion: policy.validationSdkVersion, rotationMinSdkVersion: null, signingLineage: [] };
 }
 
 export function verifiedTargetCertificate(text, policy) {
   if (!/^Number of signers:\s*1\s*$/m.test(text)) throw new Error('Exactly one Release signer required');
-  // apksigner 36 prints each rotated SDK range, even with --min/max-sdk-version 36.
-  const ranges = [...text.matchAll(/^Signer \(minSdkVersion=(\d+), maxSdkVersion=(\d+)\) certificate SHA-256 digest:\s*([a-f0-9]{64})\s*$/gmi)].map((match) => ({ min: Number(match[1]), max: Number(match[2]), fingerprint: match[3].toLowerCase() }));
-  if (ranges.length) {
-    const active = ranges.filter((entry) => entry.min <= policy.validationSdkVersion && entry.max >= policy.validationSdkVersion);
-    const invalid = ranges.some((entry) => entry.min > entry.max || (entry.fingerprint === policy.certificateSha256 ? entry.min !== policy.rotationMinSdkVersion : entry.fingerprint !== policy.legacyCertificateSha256 || entry.max >= policy.rotationMinSdkVersion));
-    if (invalid || active.length !== 1 || active[0].fingerprint !== policy.certificateSha256) throw new Error('Release SDK-range signer is not the approved new identity');
-    return active[0].fingerprint;
-  }
   const fingerprints = [...text.matchAll(/^Signer #\d+ certificate SHA-256 digest:\s*([a-f0-9]{64})\s*$/gmi)].map((match) => match[1].toLowerCase());
-  if (fingerprints.length !== 1 || fingerprints[0] !== policy.certificateSha256) throw new Error('Release signer is not the approved new identity');
+  if (validateSigningPolicy(policy).length || /Signer \(minSdkVersion=/.test(text) || fingerprints.length !== 1 || fingerprints[0] !== policy.approvedLegacyCertificateSha256) throw new Error('Release signer is not the approved legacy identity');
   return fingerprints[0];
 }
 
 export function validateFirstStableDecision(decision) {
-  return decision?.decisionVersion === 1 && decision.status === 'FIRST STABLE RELEASE BASELINE APPROVED' && decision.firstStable === true && decision.previousStable === null && decision.applicationId === 'cn.minc.electrocatalysislab' && decision.baseline?.appVersion === '1.0.58' && decision.baseline.versionCode === 59 && decision.target?.appVersion === '1.0.59' && decision.target.versionCode === 60 && decision.approvedAt === '2026-10-02' && typeof decision.approvalEvidence === 'string' && decision.approvalEvidence.length > 0 ? [] : ['Owner-approved first Stable decision missing or changed'];
+  return decision?.decisionVersion === 1 && decision.ownerApproved === true && decision.status === 'FIRST STABLE RELEASE BASELINE APPROVED' && decision.firstStable === true && decision.previousStable === null && decision.applicationId === 'cn.minc.electrocatalysislab' && decision.baseline?.appVersion === '1.0.58' && decision.baseline.versionCode === 59 && decision.target?.appVersion === '1.0.59' && decision.target.versionCode === 60 && decision.approvedAt === '2026-10-02' && typeof decision.approvalEvidence === 'string' && decision.approvalEvidence.length > 0 ? [] : ['Owner-approved first Stable decision missing or changed'];
 }
 
 export function firstStableDecision(root = process.cwd()) {
@@ -92,7 +84,7 @@ export function verifyPreviousStableArtifact(root, previous) {
     if (JSON.stringify(previous[key]) !== JSON.stringify(embedded[key])) throw new Error('Previous Stable embedded provenance mismatch');
   }
   const signature = inspectReleaseSignature(root, previous.apkFile);
-  for (const key of ['signatureVerified', 'certificateSha256', 'signingSdkVersion', 'rotationMinSdkVersion', 'signingLineage']) {
+  for (const key of ['signatureVerified', 'certificateSha256', 'signingMode', 'rotationStatus', 'signingSdkVersion', 'rotationMinSdkVersion', 'signingLineage']) {
     if (JSON.stringify(signature[key]) !== JSON.stringify(previous[key])) throw new Error('Previous Stable verified signature mismatch');
   }
 }
