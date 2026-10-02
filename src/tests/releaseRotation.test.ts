@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseLineage, signingPolicy, validateRotationCertificates, validateFirstStableDecision, firstStableDecision, validateReleaseLineage } from '../../scripts/release-rotation.mjs';
+import { parseLineage, signingPolicy, validateRotationCertificates, validateFirstStableDecision, firstStableDecision, validateReleaseLineage, verifiedTargetCertificate } from '../../scripts/release-rotation.mjs';
 import { makeBuildIdentity, makeManifest, readSchemas, readVersions, validateManifest, checkStable } from '../../scripts/release-metadata.mjs';
 import { runPreflight } from '../../scripts/release-preflight.mjs';
 
@@ -17,6 +17,16 @@ const release = {
 };
 
 describe('Owner-approved first Stable and data-preserving signing rotation', () => {
+  it('selects the Android 16 certificate from actual apksigner SDK-range output', () => {
+    const output = `Number of signers: 1\nSigner (minSdkVersion=33, maxSdkVersion=2147483647) certificate SHA-256 digest: ${policy.certificateSha256}\nSigner (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: ${policy.legacyCertificateSha256}\n`;
+    expect(verifiedTargetCertificate(output, policy)).toBe(policy.certificateSha256);
+    expect(() => verifiedTargetCertificate(output.replace('maxSdkVersion=32', 'maxSdkVersion=36'), policy)).toThrow();
+    expect(() => verifiedTargetCertificate(output.replace(policy.certificateSha256, policy.legacyCertificateSha256), policy)).toThrow();
+    expect(() => verifiedTargetCertificate(output.replace('minSdkVersion=33', 'minSdkVersion=37'), policy)).toThrow();
+    expect(() => verifiedTargetCertificate(output.replace('Number of signers: 1', 'Number of signers: 2'), policy)).toThrow();
+    expect(() => verifiedTargetCertificate(output.replace(policy.legacyCertificateSha256, 'f'.repeat(64)), policy)).toThrow();
+    expect(verifiedTargetCertificate(`Number of signers: 1\nSigner #1 certificate SHA-256 digest: ${policy.certificateSha256}\n`, policy)).toBe(policy.certificateSha256);
+  });
   it('parses ordered certificates and data/rollback capabilities from public SDK output', () => {
     const text = certificates.map((cert, i) => `Signer #${i + 1} in lineage certificate DN: CN=Fixture\nSigner #${i + 1} in lineage certificate SHA-256 digest: ${cert.certificateSha256}\nHas installed data capability: true\nHas rollback capability      : false`).join('\n');
     expect(parseLineage(text)).toEqual(certificates);

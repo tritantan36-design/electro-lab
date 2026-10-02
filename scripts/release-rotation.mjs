@@ -40,10 +40,24 @@ export function inspectReleaseSignature(root, apkPath) {
   const policy = signingPolicy(root);
   const verification = runSigner(root, ['verify', '--verbose', '--print-certs', '--min-sdk-version', String(policy.validationSdkVersion), '--max-sdk-version', String(policy.validationSdkVersion), resolve(apkPath)]);
   if (verification.status !== 0) throw new Error('Release APK signature verification failed for target SDK');
-  const fingerprints = [...verification.stdout.matchAll(/Signer #\d+ certificate SHA-256 digest:\s*([a-f0-9]{64})/gi)].map((match) => match[1].toLowerCase());
-  if (fingerprints.length !== 1 || fingerprints[0] !== policy.certificateSha256) throw new Error('Release signer is not the approved new identity');
+  const fingerprint = verifiedTargetCertificate(verification.stdout, policy);
   const certificates = inspectLineage(root, apkPath);
-  return { signatureVerified: true, certificateSha256: fingerprints[0], signingSdkVersion: policy.validationSdkVersion, rotationMinSdkVersion: policy.rotationMinSdkVersion, signingLineage: certificates };
+  return { signatureVerified: true, certificateSha256: fingerprint, signingSdkVersion: policy.validationSdkVersion, rotationMinSdkVersion: policy.rotationMinSdkVersion, signingLineage: certificates };
+}
+
+export function verifiedTargetCertificate(text, policy) {
+  if (!/^Number of signers:\s*1\s*$/m.test(text)) throw new Error('Exactly one Release signer required');
+  // apksigner 36 prints each rotated SDK range, even with --min/max-sdk-version 36.
+  const ranges = [...text.matchAll(/^Signer \(minSdkVersion=(\d+), maxSdkVersion=(\d+)\) certificate SHA-256 digest:\s*([a-f0-9]{64})\s*$/gmi)].map((match) => ({ min: Number(match[1]), max: Number(match[2]), fingerprint: match[3].toLowerCase() }));
+  if (ranges.length) {
+    const active = ranges.filter((entry) => entry.min <= policy.validationSdkVersion && entry.max >= policy.validationSdkVersion);
+    const invalid = ranges.some((entry) => entry.min > entry.max || (entry.fingerprint === policy.certificateSha256 ? entry.min !== policy.rotationMinSdkVersion : entry.fingerprint !== policy.legacyCertificateSha256 || entry.max >= policy.rotationMinSdkVersion));
+    if (invalid || active.length !== 1 || active[0].fingerprint !== policy.certificateSha256) throw new Error('Release SDK-range signer is not the approved new identity');
+    return active[0].fingerprint;
+  }
+  const fingerprints = [...text.matchAll(/^Signer #\d+ certificate SHA-256 digest:\s*([a-f0-9]{64})\s*$/gmi)].map((match) => match[1].toLowerCase());
+  if (fingerprints.length !== 1 || fingerprints[0] !== policy.certificateSha256) throw new Error('Release signer is not the approved new identity');
+  return fingerprints[0];
 }
 
 export function validateFirstStableDecision(decision) {
