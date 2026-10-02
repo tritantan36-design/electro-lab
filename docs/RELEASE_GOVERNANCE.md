@@ -35,6 +35,10 @@ Scripts do not commit, push, tag, bump, upload or create GitHub Release. Full mo
 
 Worker: current global typecheck includes worker/index.ts, db and Cloudflare declarations; web build compiles the configured Cloudflare rsc/ssr environments. There is no separate Worker deploy/typecheck script. No cloud deployment is performed. Bundle package inventories are diagnostic records, not a proof of absence for dynamically externalized imports.
 
+## Release signing prerequisite
+
+Release uses `signingConfigs.release`, never Debug fallback. Credentials are owner-managed environment variables or ignored local properties; see [Release signing setup](RELEASE_SIGNING_SETUP.md). The redacted checker validates references and Git exclusion before Release tasks. It is not a certificate/password validator or permission to build/publish. Owner-provided key material and later cryptographic identity verification remain mandatory. Stable lineage rules and both zero-exit audit gates are unchanged.
+
 ## Stable archive policy
 
 Build output `android/app/build/outputs/apk/debug/app-debug.apk` is mutable and is not an archive. New Stable archives require separate explicit authorization and a clean committed source snapshot. Suggested owner-controlled structure (not created by this phase):

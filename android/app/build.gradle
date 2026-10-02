@@ -13,6 +13,21 @@ if (appMetaVersionCode <= 0 || appMetaVersionCode > 2100000000) {
     throw new GradleException('Invalid canonical Android versionCode')
 }
 
+// Owner-managed credentials: environment wins over ignored local properties.
+def releaseProperties = new Properties()
+def releasePropertiesFile = rootProject.file('signing.properties')
+if (releasePropertiesFile.exists()) {
+    releasePropertiesFile.withInputStream { releaseProperties.load(it) }
+}
+def releaseValue = { envName, propertyName ->
+    def value = System.getenv(envName)
+    value != null && !value.isEmpty() ? value : releaseProperties.getProperty(propertyName)
+}
+def releaseStorePath = releaseValue('ELECTRO_RELEASE_STORE_FILE', 'storeFile')
+def releaseStorePassword = releaseValue('ELECTRO_RELEASE_STORE_PASSWORD', 'storePassword')
+def releaseKeyAlias = releaseValue('ELECTRO_RELEASE_KEY_ALIAS', 'keyAlias')
+def releaseKeyPassword = releaseValue('ELECTRO_RELEASE_KEY_PASSWORD', 'keyPassword')
+
 android {
     namespace = "cn.minc.electrocatalysislab"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -30,6 +45,12 @@ android {
         }
     }
     signingConfigs {
+        release {
+            if (releaseStorePath) storeFile rootProject.file(releaseStorePath)
+            storePassword releaseStorePassword
+            keyAlias releaseKeyAlias
+            keyPassword releaseKeyPassword
+        }
         debug {
             storeFile file('C:/Users/minc/.android/debug.keystore')
             storePassword 'android'
@@ -42,9 +63,22 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+// Fail closed before any Release task executes; Debug tasks need no credentials.
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.project == project && it.name.toLowerCase(Locale.ROOT).contains('release') }) {
+        def result = project.exec {
+            workingDir rootProject.projectDir.parentFile
+            commandLine 'node', 'scripts/check-release-signing-readiness.mjs'
+            ignoreExitValue true
+        }
+        if (result.exitValue != 0) throw new GradleException('Release signing readiness failed; see redacted readiness checks')
     }
 }
 

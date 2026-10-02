@@ -31,6 +31,9 @@
 *.keystore
 *.p12
 *.key
+/android/signing.properties
+/signing.properties
+/keystore.properties
 
 # debug
 npm-debug.log*
