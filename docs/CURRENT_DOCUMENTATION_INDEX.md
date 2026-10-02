@@ -1,5 +1,9 @@
 # Current documentation index
 
+2026-10-02 / Phase 8B-R3 当前签名状态：Release variant 已收口为沿用既有 legacy certificate，new RSA key preserved/inactive、rotation deferred；历史策略覆盖验收为 owner acceptance PASS，当前新 RC 仍需逐 artifact 验证。以 [8B-R3 closeout](PHASE_8BR3_LEGACY_SIGNING_CONTINUITY_CLOSEOUT.md) 和 [覆盖验收](LEGACY_SIGNING_OVERLAY_UPGRADE_ACCEPTANCE.md) 为准。下方清理增补和 Phase 7J 内容保留为各阶段快照，不代表后续签名或新 RC 验收状态。
+
+2026-10-02 增补：已生成 1.0.59 / vc60 本地验证包，签名轮换候选包安装失败原因未定位；另外交付旧签名覆盖验证包，尚未收到真机结果。首次 Stable 基线已获批准，但不等于实际真机验收或对外发布。项目文件分类及 APK 保留边界以 [PROJECT_FILE_RETENTION_POLICY](PROJECT_FILE_RETENTION_POLICY.md) 为准；下方 Phase 7J 状态为当时快照，不改写历史结论。
+
 最后源码核对：2026-10-01 / Phase 7J。CURRENT 文档描述当前源码；阶段报告记录当时事实，不等价于当前验收，也不能被追溯改写。7J定向日期/normalize优化后5/5完整原预算PASS、135指纹一致、604测试及完整门通过，A17/F7H-02 CLOSED；READY FOR STABLE PREPARATION / AWAITING USER AUTHORIZATION。未执行提交/版本升级/Stable发布。7H/7I当时失败报告原样保留。
 
 | 文档 | 状态 | 用途 | Current / historical | 替代/优先于 | 最后核对 |

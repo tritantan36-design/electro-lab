@@ -1,5 +1,13 @@
 # Android 打包准备
 
+## 当前环境（2026-10-02）
+
+项目现位于 `D:/GPT/projects/electrocatalysis-lab`。当前使用系统 Temurin JDK 21（`JAVA_HOME` 指向 `C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot`），SDK 为项目外 `D:/GPT/tools/android-sdk`，由忽略的 `android/local.properties` 指定。已核对不再使用的项目内 `.jdk` / `.android-sdk` 副本在清理中删除；不要照下方历史示例设置旧路径。
+
+日常构建命令仍是 `npm run android:sync`、`npm run android:debug`。生成目录可以清理，下次构建会重新产生。供安装的 APK 在 `outputs/releases/`，而非永久依赖 `android/app/build`。1.0.59 / vc60 的旧签名覆盖测试包与签名轮换候选包分开保存，详见 [文件保留规则](PROJECT_FILE_RETENTION_POLICY.md) 和 `outputs/releases/INDEX.md`。
+
+## 历史准备记录（以下为当时环境，不代表现状）
+
 当前阶段已加入 `capacitor.config.json`，用于后续将 PWA 包装为 Android App。
 
 ## 当前状态
