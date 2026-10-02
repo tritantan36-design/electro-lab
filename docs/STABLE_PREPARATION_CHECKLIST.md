@@ -1,10 +1,10 @@
 # Stable preparation checklist
 
-2026-10-01 · **READY TO START / AWAITING USER AUTHORIZATION — NOT STARTED**。
+2026-10-02 · **SOURCE BASELINE COMMITTED AND VERIFIED / READY FOR PHASE 8B**。
 
 7J最新状态：预先固定五轮fresh-process、每链3warmups/20samples，5/5全部原预算PASS；135指纹一致。F7H-02 CLOSED — TARGETED PERFORMANCE REMEDIATION VERIFIED，A17 CLOSED WITH PERFORMANCE BUDGET。日期/normalize仅局部复用，科学/历史/schema不变；604测试、完整工程门、Debug来源验证通过，audit High/Critical=0（1 Low/7 Moderate仍需审查）。见 [7J report](PHASE_7J_TARGETED_PERFORMANCE_REMEDIATION_REPORT.md) / [optimization evidence](PHASE_7J_OPTIMIZATION_EVIDENCE.md)。
 
-本清单未获执行授权。当前1.0.58 / vc59，dirty，Debug only，没有Stable Release。7H/7I当时NOT READY的历史报告保留，不追溯改写。7J的READY只解除Preparation性能前置阻断，不能跳过clean commit、版本递增、签名和风险门。
+用户已授权8A-C源码基线提交、定向换行/source identity修复和全新checkout验证。当前仍1.0.58 / vc59，Debug only，没有Stable Release。新checkout独立npm ci、611测试/58文件、工程门、完整debug preflight及APK来源验证通过；main/fresh v2 source digest一致且gitDirty=false。见 [8A-C报告](PHASE_8AC_COMMIT_EXECUTION_REPORT.md)。7H/7I旧NOT READY及首轮8A-C失败保留，不追溯改写；READY只代表源码基线就绪，不授权自动版本递增、签名、风险处置或发布。
 
 ## Prerequisite — 7J前置性能验收已完成
 
@@ -13,16 +13,16 @@
 - [x] 全部链满足原7G预算，5/5 PASS；无阈值或容量策略变更。
 - [x] 当前矩阵A17/F7H-02及readiness已更新；7H/7I历史不改。
 - [x] F7H-01原始审计污染仍保留，A15/A18边界不隐藏。
-- [ ] **取得用户Stable Preparation执行授权**；以下工作尚未执行。
+- [x] 取得用户8A-C源码基线及定向修复执行授权；后续版本/签名/发布仍需单独授权。
 
-## Source baseline — 未执行
+## Source baseline — 已提交并独立验证
 
-- [ ] Review complete dirty worktree，包含untracked源文件/测试/native assets及发布脚本，不只看tracked diff。
-- [ ] 复核merge markers、secrets、generated files、意外删除；不要批量删除历史APK。
-- [ ] Decide commit grouping，确认用户已有修改的归属/内容。
-- [ ] 获得用户提交授权后create commits；本轮未stage/commit。
-- [ ] Confirm clean working tree与known完整commit，验证source digest。
-- [ ] 审查A15/A18接受边界、Low/Moderate依赖及实际Stable audit门，不绕过治理。
+- [x] Review complete dirty worktree，包含untracked源文件/测试/native assets及发布脚本；8A完整逐路径审计。
+- [x] 复核merge markers、secrets、generated files、意外删除；没有删除历史APK。
+- [x] 批准169源码/工具路径与77文档路径的整文件提交；仅定向格式/来源修复追加提交。
+- [x] 用户授权后执行两组commit、5文件来源修复commit及docs-only closeout；具体hash见报告/最终receipt。
+- [x] Confirm clean known commit；fresh npm ci与全部工程门、clean APK身份及main/fresh v2 digest一致。
+- [x] 审查并保留A15/A18边界；audit仍1 Low/7 Moderate/0 High/0 Critical，生产audit0。不是零漏洞Stable认证，正式Stable风险门仍保留。
 
 ## Version and signed artifact — 未执行
 
