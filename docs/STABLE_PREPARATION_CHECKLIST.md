@@ -1,5 +1,18 @@
 # Stable preparation checklist
 
+## Current repaired Phase 8B-RC v2 status — 2026-10-03
+
+**VERIFIED SIGNED RELEASE CANDIDATE / PATCHED-DEPENDENCY EXCEPTION VALID / READY FOR PHASE 8C DEVICE ACCEPTANCE.** User-authorized embedded format repair committed at `c393565`, new clean source digest b913...; main/fresh full engineering each 731 tests/64 files and all gates PASS. Genuine legacy-signed non-debuggable 1.0.59/vc60 Release original/frozen copy **SHA256 18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc**, 3598239 bytes. New manifest/independent cross-check/artifact-aware Stable full preflight PASS, exact current live/fresh exception CONDITIONAL PASS. Root full remains **exit 1 / 8 High / one GHSA**, other three zero; not audit clean. No version/formula/schema/signing rotation change. See [final RC v2 report](PHASE_8B_RC_V2_CLEAN_RELEASE_CANDIDATE_REPORT.md).
+
+- [x] Missing embedded sourceDigestFormat repaired, regression gates and new clean source commit verified.
+- [x] New current/fresh/npm ci/hash/security/full engineering and actual audits/live governance verified.
+- [x] Genuine approved legacy Release, exact frozen bytes, new truthful manifest, independent comparisons and artifact-aware full Stable preflight.
+- [ ] Exact-SHA overlay/data-retention/functional device acceptance; no adb available, do not infer PASS from historical strategy acceptance.
+- [ ] Owner-controlled recoverable encrypted offline signing backup; **PUBLIC/IMMUTABLE STABLE DISTRIBUTION BLOCKED BY OFFLINE RECOVERY**.
+- [ ] Any archive/tag/push/GitHub Release/public distribution requires separate authorization; none performed.
+
+## Prior RC v2 blocked snapshot — preserved before authorized repair
+
 ## Current Phase 8B-RC v2 status — 2026-10-03
 
 **BLOCKED — REQUIRED EMBEDDED sourceDigestFormat MISSING / NOT READY FOR PHASE 8C.** New clean baseline `1a5e511`, actual v2 source digest unchanged. Main and independent fresh npm ci/full engineering gates pass (723 tests/64 files each), actual root full audit remains exit 1 / 8 High / one approved advisory; other three audits zero. Main formal live/fresh exception validator returns CONDITIONAL PASS; legacy readiness verified. Actual new Debug APK extraction confirms required embedded format field absent. No Release/frozen RC/manifest/artifact-aware Stable preflight/device acceptance. Narrow source-provenance repair and new clean baseline authorization required; no success closeout commit. Recovery PENDING independently blocks public/immutable Stable distribution. See [RC v2 execution report](PHASE_8B_RC_V2_CLEAN_RELEASE_CANDIDATE_REPORT.md). Older snapshots below remain unchanged.

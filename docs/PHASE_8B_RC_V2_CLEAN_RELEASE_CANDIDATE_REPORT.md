@@ -1,5 +1,85 @@
 # Phase 8B-RC v2 — Clean Release Candidate execution report
 
+## Final repaired RC verdict — 2026-10-03
+
+**VERIFIED SIGNED RELEASE CANDIDATE / PATCHED-DEPENDENCY EXCEPTION VALID / READY FOR PHASE 8C DEVICE ACCEPTANCE.** Technical artifact-aware verification PASS. **Device acceptance PENDING. Offline recovery PENDING / NOT VERIFIED; PUBLIC/IMMUTABLE STABLE DISTRIBUTION BLOCKED BY OFFLINE RECOVERY.** No Stable publication/immutable archive is performed or authorized by this verdict.
+
+RCV2-P01 CLOSED: owner explicitly authorized the narrow source-format repair, tests and clean baseline commit. Implementation/source baseline `c39356504202042ad1deca59e056ec76ecf0a64a` (`fix: embed and validate source digest format for release candidates`), exactly four source/test and three checkpoint-document paths staged, cached diff-check passed. Clean working tree/index after commit and throughout main/fresh/artifact checks. New actual executable digest **`b91319187c18126e61a9619b7b82e52c8426de0162a0d43d8a2e1a68c26e58f7`**, `electrocatalysis-source-v2-lf`. The old f733... digest remains correct only for the earlier blocked snapshot below; no silent repinning.
+
+### Repaired main and fresh gates
+
+All nine specified engineering gates rerun serially in main and independently in a **new** detached RC checkout `D:/GPT/phase8b-rc-v2-fixed-fresh-20261003`, both exact c393565 and clean before/after. Each: npm test **731 tests / 64 files, exit 0**; lint/typecheck/Web/mobile/Android Debug/diff-check/npm ls/local images each exit 0. Separate braces suite **32 tests exit 0** and exact five installed-postimage check exit 0 in each. New eight provenance regressions verify mobile/Web serialization, missing/null/empty/unsupported rejection, historical missing-field readability and formal generator/preflight embedded guards. Targeted suite 27 tests; source-format validation does not modify calculations, schemas, UI or app versions.
+
+Main run 07:23:15–07:24:50 UTC, fresh full run 07:30:38–07:32:34 UTC. Fresh actual `npm ci --include=dev --cache D:/GPT/.npm-cache --fetch-timeout=30000 --fetch-retries=1 --no-fund`, 07:28:58–07:30:15 UTC, exit 0; normal deterministic postinstall applies guards and installs locked isolated tooling. No copied/symlinked node_modules or inherited old build assets. Fresh Git/digest/version/schema/patch all match main. Ignored local.properties references approved existing SDK only. Node v24.18.0, npm 11.16.0, Gradle 8.14.3, JDK `C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot`, SDK `D:/GPT/tools/android-sdk`, verifier build-tools 36.0.0.
+
+New receipts under `.release-work/phase8b-rc-v2-fixed-20261003/`: main-gates/GATES.json, fresh-install.log/json, fresh-gates/GATES.json and each raw gate/audit log. Prior blocked receipts were not reused. Existing bundle/Gradle/deprecation/install-script warnings remain in logs, not fixed by unrelated changes or skipped gates.
+
+### Audit truth and current conditional governance
+
+In **every newly executed main/fresh/generator/preflight audit**: root full **actual exit 1 / 8 High affected entries / only GHSA-vfj7-8cjw-p6xm**; root omit-dev, isolated tooling full and isolated tooling omit-dev **each exit 0 / zero**. Affected eight entries and all eight canonical security identities in the earlier identity table below remain exact; no policy/spec/script/suite/advisory/graph/mapping/postimage baseline changed. Base braces@3.0.3/npm integrity unchanged. This is **not npm audit clean**.
+
+Actual standalone formal main validator exit 0 **CONDITIONAL PASS**, `.release-work/security-exception-bknnjU/`; actual formal fresh validator exit 0 **CONDITIONAL PASS**, fresh `.release-work/security-exception-BwyYOl/`. Each fetched official live GitHub/npm metadata anew, ran 32 current regressions and made a separate new clean detached npm ci/32-test/source/hash proof. Evidence dates/commit/source and successful install are newly generated, not copied from the blocked run. Their disposable security checkouts were removed by the official validated cleanup after preserving receipts. The same live/new-fresh validation was independently repeated by both full preflights and generator.
+
+### Signing, first Stable and pre-build preflight
+
+Official legacy signing readiness rerun on the repaired baseline: exit 0, **LEGACY SIGNING CONTINUITY VERIFIED**; `signing-readiness.log/json`. Release task graph independently executes readiness in fresh. Actual key entry/alias/password/fingerprint/wiring checked through the official redacted wrapper, no credentials/private bytes exported or printed. Independent release signingConfigs.release, explicit debuggable=false, no Debug fallback. Approved active certificate stays `3660dfb189306e49d973a7f91c9cbc1cb35cc93921f0292e8db28b3fa10b4094`; preserved RSA candidate remains inactive, rotation deferred, no key/ACL change.
+
+Canonical first-Stable decision re-read and independently compared to the artifact: firstStable=true, ownerApproved=true, previousStable=null; baseline **1.0.58/vc59**, target **1.0.59/vc60**; normalized SHA `4a1cf17ef65bd2cfbdb0570c283007615c69de6d3584e0e0e4cca93213cebc24`. Version remains frozen; historical Debug is not previous Stable.
+
+Actual `node scripts/release-preflight.mjs --full` in fresh, 07:36:34–07:39:57 UTC, exit 0, all six quality gates/diff passed and security governance **CONDITIONAL PASS** with real root audit exit 1 retained. This pre-build run was debug-governance/no manifest, not artifact certification. Repaired main Stable-without-manifest negative guard actually exit 1 / `Stable requires --manifest`, expensive gates empty. Guard was not bypassed.
+
+### Genuine Release, exact frozen copy and actual APK identity
+
+Actual command from fresh cwd, through PowerShell 7 and the existing official main wrapper:
+
+```powershell
+& 'D:/GPT/projects/electrocatalysis-lab/scripts/with-release-signing.ps1' -Command './android/gradlew.bat' -CommandArgs @('-p','android',':app:assembleRelease')
+```
+
+The wrapper references existing main protected signing material, not copied keys or dependencies. Source/wrapper policies are identical at c393565. Release build 07:40:41–07:42:30 UTC, **exit 0 / BUILD SUCCESSFUL** (225 tasks; 220 executed, 5 up-to-date), genuine Release variant; release-build.log/json retained.
+
+Original actual build output: `D:/GPT/phase8b-rc-v2-fixed-fresh-20261003/android/app/build/outputs/apk/release/app-release.apk`, **3598239 bytes**, mtime **2026-10-03T07:42:29.381Z**. Frozen without overwrite at 07:43:07 UTC into:
+
+`D:/GPT/projects/electrocatalysis-lab/.release-work/phase8b-rc-v2-fixed-20261003/electrocatalysis-lab-1.0.59-vc60-release-rc.apk`
+
+**Exact SHA256 (original and frozen copy): `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`.** Size/mtime/hash receipt FROZEN.json. This is ignored local RC evidence, not a formal Stable archive. All subsequent checks use this exact frozen path; no APK rebuild/replacement for manifest or acceptance.
+
+Independent aapt: `cn.minc.electrocatalysislab`, **1.0.59 / vc60**, **debuggable=false**. Actual `java -jar .../36.0.0/lib/apksigner.jar verify --verbose --print-certs --min-sdk-version 36 --max-sdk-version 36 APK`, exit 0, Verifies/v2, **exactly one signer**, approved legacy certificate SHA above; apksigner.log/json retained. Certificate DN's historical Android Debug label is not the APK buildType: independently inspected app is non-debuggable Release. signatureVerified=true, signingMode=legacy-continuity, signingSdkVersion=36, rotationStatus=deferred, rotationMinSdkVersion=null, signingLineage=[]. New candidate is not active.
+
+Actual tar-extracted embedded snapshot: gitAvailable=true, gitDirty=false, **gitCommit=c39356504202042ad1deca59e056ec76ecf0a64a**, sourceSha256=b913... full digest above, **sourceDigestFormat=electrocatalysis-source-v2-lf**. Build time **2026-10-03T07:37:51.995Z** is the mobile snapshot time, not invented native signing time. Build ID:
+
+`1.0.59-vc60-c39356504202-clean-b91319187c18126e-mobile-20261003073751995`
+
+Embedded scientific/schema identities unchanged and matched to source: formula electrocatalysis-core-v1; databaseVersion=6, backupSchemaVersion=1, backupVersion=1, recordSchemaVersion=1; ammonia-v1/oxime-v1; platform mobile. Missing-format issue fixed in the genuine APK, not only in its sidecar.
+
+### New manifest and independent comparisons
+
+Official `scripts/release-manifest.mjs FROZEN_APK D:/GPT/projects/electrocatalysis-lab/.release-work/PHASE8B_RC_V2_MANIFEST.json --first-stable`, exit 0, 07:43:14–07:45:13 UTC. Fresh live/security proof `.release-work/security-exception-TNf5Vr/` in fresh. No historical sidecar overwritten/reused. Only factual top-level RC/package/version/baseline aliases and canonical policy reference were then added to the new ignored sidecar; embedded identity, real audit results and exception evidence unchanged.
+
+Manifest artifactRole=release-candidate, buildType=release; package/version aliases and baseline 1.0.58/vc59 from actual APK/approved decision; firstStable=true/ownerApproved=true/previousStable=null. Actual SHA/size, signature, clean provenance/format, Build ID/time and schema/formula included. securityAudit.rootFull.exitCode=1/highAffectedEntries=8/advisories=[GHSA-vfj7-8cjw-p6xm]; three other exits/findings zero. securityException.applied=true/id/type/owner approval/current line retained. releaseLine uses the **existing canonical object schema**, not a competing string schema. Spec/script/postimage/suite/policy/advisory/graph fingerprints match actual installed bytes; `securityPolicyFile=scripts/security-exceptions.json` plus pinned policySha256 references the canonical auditMappingSha256 d26eb... full value in the identity table below. No alternate approval schema.
+
+Independent verification reads the separately frozen APK path (not sidecar self-report), invokes actual aapt/apksigner/tar/hash, recomputes current Git/source/patch, re-reads first-Stable/signing policy and actual raw audit JSON/real process exits. **INDEPENDENT_VERIFICATION.json PASS** before Stable full; **FINAL_VERIFICATION.json PASS** after Stable full against that preflight's new raw audits. No mismatch in package/version/debuggable/signature/SHA/size/embedded/commit/digest/format/schema/lineage/security. A post-preflight diagnostic initially looked for audit JSON in the exception directory; official preflight writes these in a separate preflight-audits directory. Corrected ignored diagnostic lookup to the actual directory/process receipt and reran successfully; no gate/output/policy/audit content altered.
+
+### Artifact-aware Stable full preflight — actual PASS
+
+Actual fresh command:
+
+```text
+node scripts/release-preflight.mjs --stable --full --manifest D:/GPT/projects/electrocatalysis-lab/.release-work/PHASE8B_RC_V2_MANIFEST.json --first-stable
+```
+
+07:46:02–07:49:30 UTC, **exit 0 / mode stable / ok=true / errors=[]**. Re-executed 731 tests/64 files, lint/typecheck/Web/mobile/Android Debug/diff gates, four real audits, live exact exception and a **new independent fresh install/32-test/hash/source proof**. Full clean source, version progression, first-Stable, approved legacy signer, exact APK/embedded/format/SHA/manifest comparisons pass. Security governance CONDITIONAL PASS; root full gate still recorded **exit 1**, three others 0. Source/Git and frozen SHA unchanged after gates. Actual final independent cross-check 07:50:36 UTC PASS.
+
+Evidence stable-artifact-full.log/json; raw fresh `.release-work/preflight-audits-eGJUZ6/`; live/fresh proof `.release-work/security-exception-FUFKBf/`. Build-time source remains pinned c393565; later docs-only HEAD is **not** substituted into APK/manifest. Original and frozen copy persist; RC fresh checkout and earlier blocked checkout retained, unrelated older worktrees untouched.
+
+### Device, recovery, closeout and boundaries
+
+No adb on PATH or configured SDK, no agent-run Android device installation. **Exact-artifact overlay/data retention/smoke PENDING**. Owner should use only the frozen SHA above without uninstall/data clear, check launch/displayed version, existing records/curves/electrolytes/reaction templates/settings, calculate/new save/records/insights. Record PASS/FAIL only, no private-data export or byte-identical-database claim. Earlier owner strategy acceptance is not this SHA's device PASS.
+
+Offline recovery remains **PENDING / NOT VERIFIED** under scoped read-only evidence described below. Local keys/DPAPI alone do not prove owner-controlled portable encrypted recovery. Technical RC is verified for local owner acceptance, but irreversible/public/immutable Stable distribution remains BLOCKED even if future device checks pass.
+
+Authorized final closeout is docs-only report/index/checklist, precisely staged with cached diff-check; no executable source change after c393565. Final clean Git and unchanged b913... executable digest are rechecked after that commit. No bump, formula/data/schema/UI change, candidate rotation, audit fix/force/new waiver, formal Stable archive/tag/push/GitHub Release or public distribution. **READY FOR PHASE 8C DEVICE ACCEPTANCE only; not public Stable release readiness.** All earlier blocked evidence below remains historical, not overwritten.
+
 ## Authorized continuation — source format repair
 
 Owner explicitly answered “是的” to the narrow provenance-field repair, regression tests and new clean baseline commit request. Four executable paths only: release-metadata emits the canonical field and validates new/optional historical formats; Release manifest generator requires it in the embedded snapshot; artifact-aware Stable preflight requires it in both snapshot and sidecar and compares them; releaseGovernance tests add eight cases. Old missing-format Debug manifests remain readable, unsupported supplied formats fail, new Release cannot pass via sidecar-only fields. Targeted 27 tests, typecheck and lint passed; an unused import warning in the ignored diagnostic helper was removed, not a production change. Version/formula/schema/signing/security policy unchanged. Repaired executable digest `b91319187c18126e61a9619b7b82e52c8426de0162a0d43d8a2e1a68c26e58f7`, deliberately different from the prior blocked source.
