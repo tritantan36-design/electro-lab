@@ -38,6 +38,7 @@ import {
 } from "@/src/viewmodels/insightsViewModel";
 import { formatCompact, formatNumber } from "@/src/utils/format";
 import type { MaterialBestPerformance } from "@/src/viewmodels/insightsViewModel";
+import type { ExperimentRecord } from "@/src/types/domain";
 
 type LabApi = ReturnType<typeof useElectroLab>;
 
@@ -92,11 +93,13 @@ export function MaterialPerformanceRanking({
   expandedMaterial,
   onToggle,
   onOpenRecord,
+  sourceRecords = [],
 }: {
   items: MaterialBestPerformance[];
   expandedMaterial: string | null;
   onToggle: (material: string) => void;
   onOpenRecord: (recordId: string) => void;
+  sourceRecords?: ExperimentRecord[];
 }) {
   return (
     <section className="card material-ranking-card">
@@ -115,10 +118,7 @@ export function MaterialPerformanceRanking({
               </button>
               {expanded ? (
                 <div className="material-best-condition-details">
-                  <p className="representative-result">Mean FE {formatNumber(item.meanFE, 2)}% · n={item.replicateCount}</p>
-                  {item.conditionRows
-                    .filter((row) => row.label === "电位" || row.label === "电解液 / 反应物条件")
-                    .map((row) => <div className="material-best-condition-row" key={row.label}><span>{row.label === "电解液 / 反应物条件" ? "电解液" : row.label}</span><strong>{row.value}</strong></div>)}
+                  <ExpandedConditionRows rows={item.conditionRows} records={sourceRecords.filter((record) => item.recordIds.includes(record.id))} />
                   <ExperimentRows records={item.rawRecords} onOpenRecord={onOpenRecord} />
                 </div>
               ) : null}
@@ -157,13 +157,14 @@ function ElectrolyteComparisonPanel({
   accentColor,
   selectedPotential,
   onSelectPotential,
-  records, onOpenRecord, expanded, onToggle,
+  records, sourceRecords, onOpenRecord, expanded, onToggle,
 }: {
   insight: ElectrolyteComparisonInsight;
   accentColor: string;
   selectedPotential: number | null;
   onSelectPotential: (potential: number) => void;
   records: InsightRawRecordRow[];
+  sourceRecords: ExperimentRecord[];
   onOpenRecord: (id: string) => void;
   expanded: Record<string, boolean>;
   onToggle: (key: string, open: boolean) => void;
@@ -206,10 +207,9 @@ function ElectrolyteComparisonPanel({
               {formatNumber(row.meanFe, 2)}%
               {row.n > 1 && row.sd !== null ? <em> ± {formatNumber(row.sd, 2)}% · n={row.n}</em> : null}
             </strong></span>}>
-            <p className="representative-result">Mean FE {formatNumber(row.meanFe, 2)}% · n={row.n}</p>
-            <ConditionRows rows={row.conditionRows} />
+            <ExpandedConditionRows rows={row.conditionRows} records={sourceRecords.filter((record) => row.recordIds.includes(record.id))} />
             <ExperimentRows records={records.filter((record) => row.recordIds.includes(record.id))} onOpenRecord={onOpenRecord} />
-            {row.allRecordIds.length > row.recordIds.length ? <ExpandableListRow open={Boolean(expanded[`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`, open)} summary={<>全部对应实验（{row.allRecordIds.length}）<ChevronRight size={16} /></>}><ExperimentRows records={records.filter((record) => row.allRecordIds.includes(record.id))} onOpenRecord={onOpenRecord} /></ExpandableListRow> : null}
+            {row.allRecordIds.length > row.recordIds.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expanded[`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`, open)} summary={<>全部对应实验（{row.allRecordIds.length}）<ChevronRight size={16} /></>}><ExperimentRows records={records.filter((record) => row.allRecordIds.includes(record.id))} onOpenRecord={onOpenRecord} /></ExpandableListRow> : null}
           </ExpandableListRow>
         ))}
       </div>
@@ -220,12 +220,30 @@ function ElectrolyteComparisonPanel({
 export function ExperimentRows({ records, onOpenRecord }: { records: InsightRawRecordRow[]; onOpenRecord: (id: string) => void }) {
   return <div className="insight-linked-experiments"><h4>对应实验（{records.length}）</h4>
     <div className="divider-list">{records.map((record) => <button type="button" className="insight-raw-record-row" key={record.id} data-record-id={record.id} onClick={() => onOpenRecord(record.id)}>
-      <span>{record.dateLabel}</span><span>{record.potentialLabel}</span><strong>{record.valueLabel}</strong><ChevronRight size={17} />
+      <span>{record.dateLabel}</span><strong>{record.valueLabel}</strong><ChevronRight size={17} />
     </button>)}</div></div>;
 }
-function ConditionRows({ rows }: { rows: MaterialBestPerformance["conditionRows"] }) {
-  return <div>{rows.filter((row) => !["材料", "反应"].includes(row.label)).map((row) =>
-    <div className="material-best-condition-row" key={row.label}><span>{row.label === "电解液 / 反应物条件" ? "电解液" : row.label}</span><strong>{row.value}</strong></div>)}</div>;
+export function ExpandedConditionRows({ rows, records }: {
+  rows: MaterialBestPerformance["conditionRows"];
+  records: ExperimentRecord[];
+}) {
+  // Read saved fields only. A complete-condition group can contain different measured
+  // charges/times: show each distinct value, never infer or average them for display.
+  const savedValues = (field: "chargeC" | "durationSeconds", unit: string) => {
+    const values = records.map((record) => {
+      const value = record[field];
+      return typeof value === "number" && Number.isFinite(value) && value > 0 ? `${formatCompact(value, 3)} ${unit}` : "—";
+    });
+    return [...new Set(values)].join(" / ") || "—";
+  };
+  const displayed = [
+    { label: "电位", value: rows.find((row) => row.label === "电位")?.value ?? "—" },
+    { label: "电解液", value: rows.find((row) => row.label === "电解液 / 反应物条件" || row.label === "电解液")?.value ?? "—" },
+    { label: "库伦量", value: savedValues("chargeC", "C") },
+    { label: "测试时间", value: savedValues("durationSeconds", "s") },
+  ];
+  return <div className="insight-expanded-conditions">{displayed.map((row) =>
+    <div className="material-best-condition-row" key={row.label}><span>{row.label}</span><strong>{row.value}</strong></div>)}</div>;
 }
 
 function InsightsSummary({ metrics }: { metrics: Array<{ key: string; label: string; value: string; unit?: string }> }) {
@@ -469,20 +487,12 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
               </div>
             ) : <p className="empty-state">当前筛选记录中没有可用的{viewModel.selectedFeLabel}数据。</p>}
             <h3 className="subsection-title">各电位实验</h3>
-            <div className="divider-list">{viewModel.potentialExperiments.map(({ potential, best, otherConditions, allRecords }) => {
+            <div className="divider-list">{viewModel.potentialExperiments.map(({ potential, best, allRecords }) => {
               const key = `potential-${potential}`;
               return <ExpandableListRow className="insight-condition-disclosure" key={key} open={Boolean(expandedExperiments[key])} onToggle={(open) => toggleExperiments(key, open)} summary={<><strong>{formatCompact(potential, 3)} V</strong><span>最佳 FE {formatNumber(best.mean, 2)}% <ChevronRight size={16} /></span></>}>
-                <p className="representative-result">Mean FE {formatNumber(best.mean, 2)}% · n={best.count}</p>
-                <ConditionRows rows={best.conditionRows ?? []} />
+                <ExpandedConditionRows rows={best.conditionRows ?? []} records={lab.records.filter((record) => best.recordIds.includes(record.id))} />
                 <ExperimentRows records={best.rawRecords} onOpenRecord={openInsightRecord} />
-                {otherConditions.length ? <ExpandableListRow open={Boolean(expandedExperiments[`${key}-others`])} onToggle={(open) => toggleExperiments(`${key}-others`, open)} summary={<>其他条件（{otherConditions.length}）<ChevronRight size={16} /></>}>
-                  <div className="divider-list">{otherConditions.map((condition) => <div className="other-condition" key={condition.key}>
-                    <ConditionRows rows={condition.conditionRows ?? []} />
-                    <p className="representative-result">Mean FE {formatNumber(condition.mean, 2)}% · n={condition.count}</p>
-                    <ExperimentRows records={condition.rawRecords} onOpenRecord={openInsightRecord} />
-                  </div>)}</div>
-                </ExpandableListRow> : null}
-                {allRecords.length > best.rawRecords.length ? <ExpandableListRow open={Boolean(expandedExperiments[`${key}-all`])} onToggle={(open) => toggleExperiments(`${key}-all`, open)} summary={<>该电位全部实验（{allRecords.length}）<ChevronRight size={16} /></>}>
+                {allRecords.length > best.rawRecords.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expandedExperiments[`${key}-all`])} onToggle={(open) => toggleExperiments(`${key}-all`, open)} summary={<>该电位全部实验（{allRecords.length}）<ChevronRight size={16} /></>}>
                   <ExperimentRows records={allRecords} onOpenRecord={openInsightRecord} />
                 </ExpandableListRow> : null}
               </ExpandableListRow>;
@@ -498,6 +508,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           </div>
           <MaterialPerformanceRanking
             items={viewModel.materialRanking}
+            sourceRecords={lab.records}
             expandedMaterial={expandedMaterial}
             onToggle={(material) => setExpandedMaterial((current) => current === material ? null : material)}
             onOpenRecord={openInsightRecord}
@@ -512,6 +523,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           selectedPotential={electrolyteComparisonPotential}
           onSelectPotential={setElectrolyteComparisonPotential}
           records={viewModel.filteredRecords.map(insightRecordRow)}
+          sourceRecords={lab.records}
           onOpenRecord={openInsightRecord}
           expanded={expandedExperiments}
           onToggle={toggleExperiments}

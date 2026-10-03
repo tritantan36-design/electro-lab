@@ -4,12 +4,21 @@ import { ElectroCatalysisApp } from "@/src/app/ElectroCatalysisApp";
 import { db, ensureSeedData } from "@/src/database/db";
 import { writePreference } from "@/src/platform/preferences";
 import { defaultStandardCurves } from "@/src/features/templates/templates";
-import { experimentInput, insightFixtures } from "./phase7eData";
+import { experimentInput, insightFixture, insightFixtures } from "./phase7eData";
 import "@/app/globals.css";
 await db.delete();
 await db.open();
 await ensureSeedData();
 await db.experimentRecords.bulkPut(insightFixtures());
+if (new URLSearchParams(location.search).has("expandedUi")) {
+  const long = insightFixture("long-ui", 75, "0.5 M NaOH + 0.5 M NaNO₂ + 60 μL CYC + 长电解液条件文本用于窄屏检查，不裁剪保存配方");
+  long.potentialV = -1.3;
+  long.inputSnapshot.potentialV = -1.3;
+  // Synthetic historical missing fields: the UI must not infer snapshot values.
+  delete (long as Partial<ExperimentRecord>).chargeC;
+  delete (long as Partial<ExperimentRecord>).durationSeconds;
+  await db.experimentRecords.put(long);
+}
 const requestedTemplate = new URLSearchParams(location.search).get("template");
 const fixtureTemplate = ["no2-to-oxime", "no3-to-oxime", "no2-to-nh3", "no3-to-nh3"].includes(requestedTemplate ?? "") ? requestedTemplate! : experimentInput.reactionTemplateId;
 await db.experimentDrafts.put({ ...experimentInput, reactionTemplateId: fixtureTemplate, id: "active", updatedAt: new Date().toISOString() });

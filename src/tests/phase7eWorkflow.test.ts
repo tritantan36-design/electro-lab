@@ -32,6 +32,52 @@ describe("Phase 7E real application workflow", () => {
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
+  it("expanded UI remains compact at narrow width and scaled fonts with multiple potentials, missing values and long electrolyte", async () => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.goto(`${url}?expandedUi=1`); await page.waitForSelector(".calculate-page");
+    await page.getByRole("button", { name: "洞察", exact: true }).click();
+    const summaries = page.locator(".insight-analysis-card .insight-condition-disclosure > summary");
+    expect(await summaries.count()).toBe(2);
+    await summaries.filter({ hasText: "-1.3 V" }).click();
+    const expanded = page.locator(".insight-analysis-card .insight-condition-disclosure[open]");
+    const conditions = expanded.locator(":scope > .expandable-list-content > .insight-expanded-conditions");
+    expect(await conditions.textContent()).not.toContain("平行样数量");
+    expect(await conditions.textContent()).toContain("库伦量—测试时间—");
+    expect(await conditions.textContent()).toContain("不裁剪保存配方");
+    expect(await expanded.textContent()).not.toContain("Mean FE");
+    expect(await expanded.textContent()).not.toContain("n=");
+    const row = expanded.locator('[data-record-id="long-ui"]');
+    expect(await row.textContent()).toContain("75.00%");
+    expect(await row.textContent()).not.toContain("-1.3 V");
+    expect(await row.locator("svg").count()).toBe(1);
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    expect(await expanded.locator(":scope > summary").evaluate((el: Element) => getComputedStyle(el).borderRadius)).toBe("8px");
+    await expanded.locator(".material-best-condition-row span, .material-best-condition-row strong, .insight-raw-record-row span, .insight-raw-record-row strong").evaluateAll((els: Element[]) => els.forEach((el) => { (el as HTMLElement).style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * 1.3}px`; }));
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      const boxes = await row.locator("span, strong, svg").evaluateAll((els: Element[]) => els.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
+      expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].left);
+      expect(boxes[1].right).toBeLessThanOrEqual(boxes[2].left);
+      await page.screenshot({ path: `outputs/insights-expanded-ui-${theme}-320.png`, fullPage: true });
+    }
+    await row.click(); await page.waitForSelector(".detail-page");
+    expect(await page.locator(".detail-page").textContent()).toContain("不裁剪保存配方");
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await summaries.filter({ hasText: "-1.2 V" }).click();
+    const best = page.locator(".insight-analysis-card .insight-condition-disclosure").filter({ has: page.locator(":scope > summary").filter({ hasText: "-1.2 V" }) });
+    expect(await best.textContent()).not.toContain("其他条件");
+    expect(await best.locator(":scope > .expandable-list-content > .insight-expanded-conditions").textContent()).not.toContain("平行样数量");
+    await page.screenshot({ path: "outputs/insights-expanded-ui-n2-320.png", fullPage: true });
+    await best.locator("details > summary").filter({ hasText: "该电位全部实验（4）" }).click();
+    expect(await best.locator("details[open] [data-record-id]").count()).toBe(4);
+    const secondary = best.locator(".insight-secondary-disclosure");
+    expect(await secondary.locator(":scope > summary").evaluate((el: Element) => getComputedStyle(el).borderRadius)).toBe("8px");
+    expect(await secondary.locator(":scope > summary").evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe("13px");
+    expect(await secondary.locator(".insight-linked-experiments").evaluate((el: Element) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+    expect(await best.locator(":scope > .expandable-list-content > .insight-linked-experiments").evaluate((el: Element) => getComputedStyle(el).borderTopWidth)).toBe("1px");
+    await page.screenshot({ path: "outputs/insights-expanded-ui-secondary-320.png", fullPage: true });
+  }, 30000);
   it("best potential experiments navigate by exact ID and Back preserves material, reaction, time and expanded group", async () => {
     await page.getByRole("button", { name: "洞察", exact: true }).click();
     expect(await page.locator(".calendar-grid").count()).toBe(0);
@@ -44,9 +90,8 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("button", { name: "返回", exact: true }).click(); await page.waitForSelector(".insights-page");
     expect(await page.locator(".insight-analysis-card .insight-condition-disclosure").getAttribute("open")).not.toBeNull();
     expect(await page.locator(".insight-filter-panel").textContent()).toContain("A");
-    await page.locator(".insight-analysis-card details details > summary").filter({ hasText: "其他条件" }).click();
-    const other = page.locator(".insight-analysis-card details details").filter({ has: page.locator("summary").filter({ hasText: "其他条件" }) });
-    expect(await other.locator("[data-record-id]").evaluateAll((rows: Element[]) => rows.map((row) => row.getAttribute("data-record-id")).sort())).toEqual(["a", "b"]);
+    expect(await group.textContent()).not.toContain("其他条件");
+    expect(await group.locator(":scope > .expandable-list-content > .insight-expanded-conditions").textContent()).not.toContain("平行样数量");
     await page.locator(".insight-analysis-card details details > summary").filter({ hasText: "该电位全部实验" }).click();
     const all = page.locator(".insight-analysis-card details details").filter({ has: page.locator("summary").filter({ hasText: "该电位全部实验" }) });
     expect(await all.locator("[data-record-id]").count()).toBe(4);
@@ -55,6 +100,7 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("button", { name: "洞察", exact: true }).click();
     await page.locator(".electrolyte-comparison .insight-condition-disclosure > summary").first().click();
     expect(await page.locator(".electrolyte-comparison details[open] [data-record-id]").evaluateAll((rows: Element[]) => rows.map((row) => row.getAttribute("data-record-id")).sort())).toEqual(["c", "d"]);
+    expect(await page.locator(".electrolyte-comparison details[open] .insight-expanded-conditions").textContent()).not.toContain("平行样数量");
     const electrolyteRows = page.locator(".electrolyte-comparison .insight-condition-disclosure");
     expect(await electrolyteRows.nth(1).evaluate((row: Element) => getComputedStyle(row).borderTopWidth)).toBe("1px");
     expect(await electrolyteRows.nth(1).locator(":scope > summary > span").evaluate((row: Element) => getComputedStyle(row).borderBottomWidth)).toBe("0px");

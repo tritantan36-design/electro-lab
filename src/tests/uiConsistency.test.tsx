@@ -59,13 +59,12 @@ describe("shared UI consistency", () => {
     const page = source("src/ui/pages/InsightsPage.tsx");
     const ranking = page.slice(page.indexOf("function MaterialPerformanceRanking("), page.indexOf("function ComparisonContext("));
     expect(ranking).not.toContain("当前筛选范围内最佳条件");
-    expect(ranking).toContain("Mean FE");
-    expect(ranking).toContain("replicateCount");
+    expect(ranking).not.toContain("Mean FE");
+    expect(ranking).not.toContain("平行样数量");
     expect(ranking).not.toContain('item.rank === 1 ? "best" : ""');
     expect(ranking).toContain("aria-expanded={expanded}");
     expect(ranking).not.toContain("最佳完整条件");
-    expect(ranking).toContain('row.label === "电位" || row.label === "电解液 / 反应物条件"');
-    expect(ranking).toContain('? "电解液" : row.label');
+    expect(ranking).toContain("ExpandedConditionRows");
     expect(ranking).not.toContain('? "电解液 / 反应物"');
     expect(page).not.toContain("种电解液条件");
     expect(ranking).toContain("formatNumber(item.meanFE, 2)");

@@ -1,5 +1,16 @@
 # 冻结 UI 规格审计
 
+## 2026-10-03 真机反馈四项UI修复
+
+- PASS：展开仅四条件，无平行样数量行；二级8px圆角与一级一致、13px次级字号，无摘要到对应实验的重复横线，一级分隔线/记录间divider保留。底层n/全部实验范围及导航不变。
+- PASS：65文件/737测试、lint/typecheck/mobile构建及diff检查；320px二级展开computed style与截图核对。未构建新APK，本次源码真机验收PENDING。详见 `../INSIGHTS_EXPANDED_EXPERIMENT_UI_REFINEMENT_REPORT.md` 的反馈补充。
+
+## 2026-10-03 Insights 展开实验精简
+
+- PASS：8px分析摘要微圆角，固定四条件+n，完整配方右对齐自然换行；原组n不变，测得库伦量/时间只读保存值，缺失—；浅线、小标题分开对应实验。
+- PASS：记录行日期/FE/箭头、48px热区和原recordId导航；删除“其他条件”UI但保留原范围的“该电位全部实验”。320px浅/深色、目标字体130%、n=1/n>1、缺值及多完整条件已回归；科学统计代码未改。
+- PASS：65文件/737测试、lint/typecheck/Web/mobile/Android Debug构建；NOT VERIFIED：本轮UI的Android真机交互/系统字体缩放。完整证据见 `../INSIGHTS_EXPANDED_EXPERIMENT_UI_REFINEMENT_REPORT.md`。未生成Release、版本及原Stable exact artifact不变。
+
 ## 2026-10-02 Phase 8B-UI Calculate管理快捷入口
 
 - 版本：1.0.59/vc60，未变。PASS：共享44px/21px muted管理按钮、居中标题、原关闭/拖动条/滚动与安全区规则；375px浅/深色三类浮层截图已核对。

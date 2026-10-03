@@ -1,5 +1,11 @@
 # Current documentation index
 
+2026-10-03 / 1.0.60-vc61用户授权Stable准备：本轮Insights源码/测试/文档及canonical版本精确提交后完整验证；旧签名保持，旧braces例外不自动扩展。当前SOURCE PREPARED / VALIDATION PENDING / NOT STABLE，见[版本准备报告](STABLE_1_0_60_VC61_PREPARATION_REPORT.md)。原1.0.59 exact artifact authority不变，离线恢复仍PENDING，未授权tag/push/公开发布。
+
+2026-10-03 / 真机截图反馈追加修复：Insights展开删除平行样数量行、二级摘要统一8px圆角/13px字号、二级列表去重复横线；原统计和导航不变。65文件/737测试、lint/typecheck/mobile构建通过；本次未重新打APK。当前UI以[展开UI报告的真机反馈补充](INSIGHTS_EXPANDED_EXPERIMENT_UI_REFINEMENT_REPORT.md)为准，下方初次UI状态仅为此前执行记录。
+
+2026-10-03 / 当前工作区新增 Insights 展开实验UI开发改动：8px微圆角、四条件+n、轻分隔记录列表、去电压/“其他条件”入口；原完整条件统计与导航不变。65文件/737测试及lint/typecheck/Web/mobile/Android Debug验证通过。报告：[INSIGHTS_EXPANDED_EXPERIMENT_UI_REFINEMENT_REPORT](INSIGHTS_EXPANDED_EXPERIMENT_UI_REFINEMENT_REPORT.md)。以下Phase 8C acceptance/local Stable authority仍仅针对原SHA artifact，不覆盖本轮新源码或Debug包；没有新Release或版本变更。
+
 2026-10-03 / Phase 8C 最新状态：**VERIFIED SIGNED RELEASE CANDIDATE / PATCHED-DEPENDENCY EXCEPTION VALID / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / READY FOR LOCAL STABLE ARCHIVE / RELEASE CLOSEOUT**。用户直接报告对 SHA `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc` 的人工覆盖/数据保留/功能验收 PASS，非历史 APK 替代或 agent adb 测试。现有 1.0.59/vc60 APK 与原 manifest 已逐字节核对并本地归档至 `outputs/releases/1.0.59-vc60-2026-10-03-local-stable-18a53e3a/`；无重构建、重签名、版本/安全例外/科学/schema/UI/数据变更。当前 local Stable authority 只指向该 SHA。**offline recovery=PENDING / NOT VERIFIED；public/immutable Stable distribution 仍阻断**，未 tag/push/公开发布。以 [Phase 8C exact-artifact 验收与本地收尾报告](PHASE_8C_EXACT_ARTIFACT_DEVICE_ACCEPTANCE_LOCAL_STABLE_CLOSEOUT.md) 为最新 authority；下方均为原阶段快照。
 
 2026-10-03 / 修复后的 Phase 8B-RC v2：**VERIFIED SIGNED RELEASE CANDIDATE / READY FOR PHASE 8C DEVICE ACCEPTANCE**。经用户明确授权修复内嵌 sourceDigestFormat，clean 源码提交 `c393565`、摘要 b913...；main/fresh 各 731 测试及完整门通过。1.0.59/vc60 非 Debug Release 已沿用批准旧证书，冻结 APK SHA **18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc**；新 manifest、独立交叉校验和 artifact-aware Stable full preflight 通过。安全治理仅当前批准例外 CONDITIONAL PASS，root full 真实 exit 1 / 8 High，其余三组零。真机验收 PENDING，离线恢复未验证，**对外/不可逆 Stable 发布仍阻断**；未 archive/tag/push/发布。以 [RC v2 最终报告](PHASE_8B_RC_V2_CLEAN_RELEASE_CANDIDATE_REPORT.md) 为最新状态，下面阻断记录及其他阶段均保留为历史快照。

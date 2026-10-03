@@ -2628,7 +2628,7 @@ input::placeholder {
 
 .insight-raw-record-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto 18px;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -2657,6 +2657,32 @@ input::placeholder {
 
 .insight-raw-record-row svg {
   color: var(--muted);
+}
+
+.insights-page .insight-condition-disclosure > summary,
+.insights-page .insight-secondary-disclosure > summary,
+.insights-page .material-ranking-summary {
+  border-radius: 8px;
+}
+
+.insight-linked-experiments {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 2px;
+}
+
+.insight-linked-experiments h4 {
+  font-weight: 650;
+}
+
+.insights-page .insight-secondary-disclosure > summary {
+  font-size: 13px;
+}
+
+.insight-secondary-disclosure > .expandable-list-content > .insight-linked-experiments {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
 }
 
 .material-selector {
