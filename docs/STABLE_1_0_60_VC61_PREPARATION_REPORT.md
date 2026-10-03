@@ -1,5 +1,11 @@
 # 1.0.60 / vc61 Stable preparation
 
+## 用户撤销（2026-10-03）
+
+本次Stable升级已按用户请求取消，canonical版本恢复1.0.59/vc60；此前Insights UI修改、测试及验收APK保留。`9f5de05`历史提交保留，用补偿提交撤销版本升级，不重写Git历史。
+升级验证进程已结束：首次737项测试有2项旧版号断言失败，其余工程门通过；root full真实exit1/8 High，另外三组exit0/零，安全治理FAIL（例外仅1.0.59/vc60）。没有扩大安全例外，也没有构建1.0.60 Release/生成其manifest/归档/tag/push。
+完整历史验证证据保留于 `.release-work/stable-1.0.60-vc61-20261003/FULL_VERIFICATION.json`。以下为撤销前准备记录，不再表示当前执行计划。当前状态：CANCELLED / VERSION RESTORED / NO NEW STABLE RELEASE。
+
 日期：2026-10-03（Asia/Shanghai）。用户明确授权：1.0.60/vc61、精确提交本轮洞察UI修改、沿用旧签名、完整验证和Release构建。没有授权扩大安全例外、tag/push/GitHub Release/公开分发。
 
 ## 源码范围

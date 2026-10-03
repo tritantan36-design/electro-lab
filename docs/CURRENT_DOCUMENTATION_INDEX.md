@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-03 / 用户撤销本次Stable升级：canonical版本恢复1.0.59/vc60，保留此前Insights UI及验收APK。1.0.60/vc61准备已CANCELLED，未构建Release、未扩大安全例外、未公开发布；升级验证已结束，历史结果见[撤销记录](STABLE_1_0_60_VC61_PREPARATION_REPORT.md)。下方1.0.60准备段为撤销前历史状态。
+
 2026-10-03 / 1.0.60-vc61用户授权Stable准备：本轮Insights源码/测试/文档及canonical版本精确提交后完整验证；旧签名保持，旧braces例外不自动扩展。当前SOURCE PREPARED / VALIDATION PENDING / NOT STABLE，见[版本准备报告](STABLE_1_0_60_VC61_PREPARATION_REPORT.md)。原1.0.59 exact artifact authority不变，离线恢复仍PENDING，未授权tag/push/公开发布。
 
 2026-10-03 / 真机截图反馈追加修复：Insights展开删除平行样数量行、二级摘要统一8px圆角/13px字号、二级列表去重复横线；原统计和导航不变。65文件/737测试、lint/typecheck/mobile构建通过；本次未重新打APK。当前UI以[展开UI报告的真机反馈补充](INSIGHTS_EXPANDED_EXPERIMENT_UI_REFINEMENT_REPORT.md)为准，下方初次UI状态仅为此前执行记录。
