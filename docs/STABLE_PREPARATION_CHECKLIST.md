@@ -1,5 +1,18 @@
 # Stable preparation checklist
 
+## Current Phase 8B-RC-G status — 2026-10-03
+
+**SECURITY EXCEPTION GOVERNANCE VERIFIED / BRACES LOCAL BACKPORT ACCEPTED FOR CURRENT RC LINE / READY TO RESTART PHASE 8B-RC.** Only owner-approved braces@3.0.3 / GHSA-vfj7-8cjw-p6xm for 1.0.59/vc60. **Root full audit = EXIT 1 / 8 High entries / one advisory, NOT audit clean.** Exact patched-dependency exception verified; root omit-dev/tooling full/tooling omit-dev still exit 0 / zero. Current 723 tests/64 files and engineering gates pass; live validator and actual full preflight conditionally pass with new independent fresh installations. No Release artifact generated. See [RC-G report](PHASE_8B_RC_G_PATCHED_DEPENDENCY_SECURITY_EXCEPTION_REPORT.md), [owner decision](BRACES_PATCHED_DEPENDENCY_SECURITY_EXCEPTION_DECISION.md) and [governance](RELEASE_GOVERNANCE.md).
+
+- [x] Current-line owner exception decision; exact installed patch/advisory/graph identity verified.
+- [x] Current security/compatibility/governance/full project gates and fresh install integrity verified; honest audit exit/counts retained.
+- [ ] Explicit exception review **before each Stable**, **on every dependency update** and **when advisory metadata changes**; never carry automatically to 1.0.60+.
+- [ ] Restart RC from new clean baseline: repeat full current/fresh gates, live audit/exception and fresh npm ci/hash/security; existing proof is not a future RC waiver.
+- [ ] Evaluate official fixed release when available; remove local patch/exception and rerun all gates/four audits before normal audit-zero governance.
+- [ ] Separately authorized Release/manifest/signature/exact-artifact device/offline-recovery acceptance and distribution decisions remain outstanding.
+
+## Prior Phase 8B-RC-A2 snapshot — retained verdict under its earlier no-exception rule
+
 ## Current Phase 8B-RC-A2 status — 2026-10-03
 
 **PARTIAL: TECHNICAL BACKPORT VERIFIED / REGISTRY AUDIT STILL BLOCKED / PHASE 8B-RC NOT READY.** Maintained five-file braces depth patch, exact pre/postimage checks, 32 security/compatibility tests and two independent clean fresh npm ci runs verified. Full main 687 tests / 63 files and all engineering gates PASS. Root full still exit 1 / 8 High affected-package entries from one advisory; root omit-dev and tooling full/omit-dev each exit 0 / zero. No audit waiver, fake version/name or Release candidate. Version/signing unchanged. See [A2 report](PHASE_8B_RC_A2_BRACES_SECURITY_BACKPORT_REPORT.md) and [patch provenance/maintenance](BRACES_SECURITY_BACKPORT_PROVENANCE.md). Await upstream release or separately authorized owner governance decision; any future RC must restart from a clean baseline.
