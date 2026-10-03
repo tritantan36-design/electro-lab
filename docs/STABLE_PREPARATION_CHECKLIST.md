@@ -1,5 +1,17 @@
 # Stable preparation checklist
 
+## Current Phase 8C exact-artifact device/local closeout — 2026-10-03
+
+**VERIFIED SIGNED RELEASE CANDIDATE / PATCHED-DEPENDENCY EXCEPTION VALID / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / READY FOR LOCAL STABLE ARCHIVE / RELEASE CLOSEOUT.** Owner directly accepted exact SHA `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`, without uninstall/data clear; overlay, retained data and all stated smoke checks PASS. Agent attribution is manual owner evidence, not adb testing. Local archive completed at `outputs/releases/1.0.59-vc60-2026-10-03-local-stable-18a53e3a/`, exact existing APK and byte-identical original manifest; no rebuild/sign/version/source/security-policy change. See [Phase 8C acceptance/local closeout](PHASE_8C_EXACT_ARTIFACT_DEVICE_ACCEPTANCE_LOCAL_STABLE_CLOSEOUT.md).
+
+- [x] Exact-SHA owner device acceptance and user-data retention PASS; no earlier APK acceptance substituted.
+- [x] Read-only existing artifact/manifest/provenance/approved signer/patch identity cross-check; 8B full-gate authority preserved.
+- [x] Existing accepted bytes and necessary manifest/verification/provenance copied to distinct local archive; authority SHA unchanged.
+- [ ] Offline recovery **PENDING / NOT VERIFIED**; **PUBLIC/IMMUTABLE STABLE DISTRIBUTION BLOCKED BY OFFLINE RECOVERY**.
+- [ ] Separate future authorization/readiness for tag/push/GitHub Release/public distribution; none performed.
+
+## Prior Phase 8B-RC v2 snapshot — technical PASS, device then pending
+
 ## Current repaired Phase 8B-RC v2 status — 2026-10-03
 
 **VERIFIED SIGNED RELEASE CANDIDATE / PATCHED-DEPENDENCY EXCEPTION VALID / READY FOR PHASE 8C DEVICE ACCEPTANCE.** User-authorized embedded format repair committed at `c393565`, new clean source digest b913...; main/fresh full engineering each 731 tests/64 files and all gates PASS. Genuine legacy-signed non-debuggable 1.0.59/vc60 Release original/frozen copy **SHA256 18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc**, 3598239 bytes. New manifest/independent cross-check/artifact-aware Stable full preflight PASS, exact current live/fresh exception CONDITIONAL PASS. Root full remains **exit 1 / 8 High / one GHSA**, other three zero; not audit clean. No version/formula/schema/signing rotation change. See [final RC v2 report](PHASE_8B_RC_V2_CLEAN_RELEASE_CANDIDATE_REPORT.md).
