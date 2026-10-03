@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-04 / 1.0.60/vc61实际验证收尾：源码精确提交 `2d67db9`，758测试及六工程门/diff-check PASS，批准旧签名检查PASS；root full exit1/8 High/单GHSA，另三组零。security governance FAIL CLOSED（旧例外仅1.0.59/vc60），因此停止Release，NOT STABLE。验证生成的Debug已收录统一入口，不继承旧验收。见 [实际结果](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md)。原Stable authority/hash不变，后续需安全治理新授权；下方准备段保留为执行前快照。
+
 2026-10-04 / 重新授权1.0.60/vc61：用户允许精确提交现有Insights UI/交付工具及对应测试文档、沿用旧签名执行完整验证与Release构建。当前 SOURCE PREPARATION / VALIDATION PENDING / NOT STABLE；1.0.59安全例外不延伸、新Release需独立验收。见 [本次执行记录](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md)。原Stable authority及10-03撤销历史不变。
 
 2026-10-04 / APK统一交付：现有APK按完整hash收录到 `outputs/apk/INDEX.md`，Debug/历史Release/Stable引用分区，原文件与exact Stable证据不动。后续统一使用 `npm run apk:debug` 生成并核验副本，`npm run apk:collect` 只收录；不自动改版本/签名/晋升Stable/删除。见 [生成规则](APK_DELIVERY_RULES.md) 与 [整理报告](APK_ORGANIZATION_REPORT_2026-10-04.md)。本轮没有重新构建APK，最新入口是最新已生成Debug，不认证当前新增交付工具源码。

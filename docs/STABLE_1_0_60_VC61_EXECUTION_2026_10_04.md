@@ -19,3 +19,25 @@
 ## 初始状态
 
 SOURCE PREPARATION / VALIDATION PENDING / NOT STABLE。现有 Stable authority 仍为 SHA256 `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`，原归档和验收证据不变。本文件记录计划边界；最终实际结果另补执行结果，不能以本段预期认证构建成功。
+
+## 实际执行结果
+
+源码已按上述范围精确提交：`2d67db9e20eb49df8ff7669338f2062f187e148c`，25 文件，提交后工作区 clean。两处测试仅更新当前版本契约，历史 signing/security fixture 保持原 1.0.59 身份。
+
+完整验证证据：`.release-work/stable-1.0.60-vc61-20261004/FULL_VERIFICATION.json`。test（66 文件/758 项）、lint、typecheck、Web build、mobile build、Android Debug build、diff-check 全部 exit 0。Web/mobile 大于 500 kB chunk、Gradle flatDir/deprecation 提醒仍存在，未隐藏或称为已解决。
+
+四组真实审计：root full exit 1，8 个 High 受影响包条目、单一 advisory `GHSA-vfj7-8cjw-p6xm`；root omit-dev、tooling full、tooling omit-dev 均 exit 0 / 零。原始证据在 `.release-work/preflight-audits-BaBXNL/`。实时 advisory/registry、专项安全回归、独立 fresh npm ci/补丁验证及结果在 `.release-work/security-exception-zHuLEg/`。最终治理为 **FAIL CLOSED**：`Exception expired outside 1.0.59/vc60`，`securityException.applied=false`。
+
+FULL_VERIFICATION 的 `mode=debug-governance` / `ok=true` 仅说明工程预检脚本本身没有结构性/工程失败，其 `securityGovernance.ok=false` 明确阻止 Release；调用包装器实际 exit 1。这不是 Stable full artifact preflight PASS，没有以 Debug 模式降低 Release 审计门。
+
+初次直接签名检查未注入本机凭据；按现有 `with-release-signing.ps1` 运行后真实旧私钥身份/密码/证书检查 PASS（`LEGACY SIGNING CONTINUITY VERIFIED`）。未创建 signing.properties、更换私钥或启用新 RSA。
+
+工程验证生成的 1.0.60/vc61 **Debug** 已做当前 clean 来源/批准旧证书/完整哈希检查并收录统一目录。SHA256 `b5423ff7f47d0f03f2be193e61d295f4700d938fbb19d7e337fecb003422e5f2`，文件：
+
+`outputs/apk/debug/1.0.60-vc61-2d67db9e20eb-clean-ac6309c902ac4a68-mobile-20261003164510557--b5423ff7f47d/ElectrocatalysisLab-1.0.60-vc61-debug-b5423ff7f47d.apk`
+
+该 Debug 为验证副产物，真机验收 PENDING，不替代 Release。统一入口现有 11 个独立身份；新版本使清单暂含四个版本，尚未授权清理历史，因此不擅自删除 1.0.57 或任何证据。
+
+**最终状态：SOURCE COMMITTED / ENGINEERING GATES PASS / SECURITY GOVERNANCE BLOCKED / RELEASE NOT BUILT / NOT STABLE。** 没有执行 assembleRelease、生成新 Release manifest、Stable archive、tag/push 或公开分发。完整 fresh 工程验证和 artifact-aware Stable 验证未进入；fresh 安全安装验证不替代它们。
+
+原 accepted Stable APK 实测 SHA256 未变，authority 仍只指向 `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`。offline recovery=PENDING / NOT VERIFIED。后续需用户另行批准定向正式修复调查，或明确授权仅 1.0.60/vc61 的受限 backport 例外审查；仅有构建授权不能扩例外。安全门解除后仍须重启 clean/fresh 完整验证及新 Release exact-artifact 验收。

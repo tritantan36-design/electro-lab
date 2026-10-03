@@ -1,5 +1,9 @@
 # Stable preparation checklist
 
+## 1.0.60/vc61 actual gate result — 2026-10-04
+
+SOURCE COMMITTED (`2d67db9`) / ENGINEERING GATES PASS (758 tests and all six gates) / LEGACY SIGNING VERIFIED / SECURITY GOVERNANCE BLOCKED / RELEASE NOT BUILT / NOT STABLE. Root full remains exit 1 / 8 High / one advisory; other three zero. The 1.0.59/vc60-only exception was not extended. New Debug is only a verification output, not owner-accepted Release; full fresh engineering/artifact-aware Stable verification remains pending after security unblock. See [actual execution result](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md). Old exact Stable authority and offline-recovery pending are unchanged.
+
 ## 1.0.60/vc61 renewed authorization — 2026-10-04
 
 Owner authorizes precise current-change commit, legacy signing, full verification and Release build. SOURCE PREPARATION / VALIDATION PENDING / NOT STABLE; see [execution record](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md). New-version security governance must pass independently; the 1.0.59/vc60 exception cannot be extended implicitly. Existing accepted Debug feedback does not certify a new Release. Prior exact-artifact Stable authority remains unchanged; offline recovery remains pending.
