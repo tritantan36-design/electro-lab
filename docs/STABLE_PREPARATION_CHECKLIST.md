@@ -1,5 +1,11 @@
 # Stable preparation checklist
 
+## Current Phase 8B-RC-A2 status — 2026-10-03
+
+**PARTIAL: TECHNICAL BACKPORT VERIFIED / REGISTRY AUDIT STILL BLOCKED / PHASE 8B-RC NOT READY.** Maintained five-file braces depth patch, exact pre/postimage checks, 32 security/compatibility tests and two independent clean fresh npm ci runs verified. Full main 687 tests / 63 files and all engineering gates PASS. Root full still exit 1 / 8 High affected-package entries from one advisory; root omit-dev and tooling full/omit-dev each exit 0 / zero. No audit waiver, fake version/name or Release candidate. Version/signing unchanged. See [A2 report](PHASE_8B_RC_A2_BRACES_SECURITY_BACKPORT_REPORT.md) and [patch provenance/maintenance](BRACES_SECURITY_BACKPORT_PROVENANCE.md). Await upstream release or separately authorized owner governance decision; any future RC must restart from a clean baseline.
+
+## Prior Phase 8B-RC snapshot — preserved audit stop and investigation
+
 ## Current Phase 8B-RC status — 2026-10-03
 
 Follow-up after owner-authorized targeted remediation investigation: no published compatible braces fix exists in the current registry metadata; upstream PR #72 remains open/unmerged. New readonly audits still show root full 8 High / exit 1, while root omit-dev and tooling full/omit-dev each return zero. Dependencies and audit policy remain unchanged. A maintained patch/fork or broader tooling replacement requires an explicit maintenance/trust decision; see [investigation](BRACES_DEPENDENCY_REMEDIATION_INVESTIGATION.md). This does not close the RC audit blocker or imply a Release was built.

@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-03 / Phase 8B-RC-A2 当前状态：**PARTIAL — TECHNICAL BACKPORT VERIFIED / REGISTRY AUDIT STILL BLOCKED / PHASE 8B-RC NOT READY**。最小 braces 安全回补、32 项专项测试、两次独立 fresh npm ci 和主目录 687 项测试/全部工程门已验证；root full 仍有同一 advisory 对应的 8 High 包条目，其余三组 audit 为零。未构建新 Release APK，未降低发布门槛。以 [A2 report](PHASE_8B_RC_A2_BRACES_SECURITY_BACKPORT_REPORT.md)、[provenance](BRACES_SECURITY_BACKPORT_PROVENANCE.md) 和 [reachability](BRACES_SECURITY_BACKPORT_REACHABILITY.md) 为当前依据；以下内容保留为历史阶段快照。
+
 2026-10-02 / Phase 8B-R3 当前签名状态：Release variant 已收口为沿用既有 legacy certificate，new RSA key preserved/inactive、rotation deferred；历史策略覆盖验收为 owner acceptance PASS，当前新 RC 仍需逐 artifact 验证。以 [8B-R3 closeout](PHASE_8BR3_LEGACY_SIGNING_CONTINUITY_CLOSEOUT.md) 和 [覆盖验收](LEGACY_SIGNING_OVERLAY_UPGRADE_ACCEPTANCE.md) 为准。下方清理增补和 Phase 7J 内容保留为各阶段快照，不代表后续签名或新 RC 验收状态。
 
 2026-10-02 增补：已生成 1.0.59 / vc60 本地验证包，签名轮换候选包安装失败原因未定位；另外交付旧签名覆盖验证包，尚未收到真机结果。首次 Stable 基线已获批准，但不等于实际真机验收或对外发布。项目文件分类及 APK 保留边界以 [PROJECT_FILE_RETENTION_POLICY](PROJECT_FILE_RETENTION_POLICY.md) 为准；下方 Phase 7J 状态为当时快照，不改写历史结论。
