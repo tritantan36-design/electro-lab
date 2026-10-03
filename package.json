@@ -6,7 +6,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "postinstall": "npm ci --prefix tools/drizzle --include=dev --ignore-scripts",
+    "postinstall": "node scripts/patch-braces-security.mjs && npm ci --prefix tools/drizzle --include=dev --ignore-scripts",
     "dev": "vinext dev",
     "build": "vinext build",
     "build:mobile": "vite build --config vite.mobile.config.ts && node scripts/prepare-mobile-build.mjs",

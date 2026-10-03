@@ -1,0 +1,124 @@
+{
+  "revision": "electrolab-braces-depth-v1",
+  "packageName": "braces",
+  "packageVersion": "3.0.3",
+  "advisory": "GHSA-vfj7-8cjw-p6xm",
+  "referenceCommit": "d0d575e55e74a4e0218e5248fafb79efc3e54ebb",
+  "files": [
+    {
+      "path": "lib/constants.js",
+      "beforeSha256": "c18ac5adb57308f1ce42a28552da3a31f5d83709743ebd9a636336813a744d4b",
+      "afterSha256": "f9fb688959232eee3e6ad7906a5b0e3234815db49ee857ef86983d65b917dc7c",
+      "replacements": [
+        {
+          "before": "  MAX_LENGTH: 10000,",
+          "after": "  MAX_DEPTH: 100,\n  MAX_LENGTH: 10000,"
+        }
+      ]
+    },
+    {
+      "path": "lib/compile.js",
+      "beforeSha256": "dc98f22eee3d511785d92a00758d5f0d48efed5f5813bdecc2de430c529b5c9f",
+      "afterSha256": "3db6bbc26d3c62b640f58a5a6708cf6793c4c343199923a19023858274d91b2e",
+      "replacements": [
+        {
+          "before": "const utils = require('./utils');",
+          "after": "const utils = require('./utils');\nconst { MAX_DEPTH } = require('./constants');"
+        },
+        {
+          "before": "  const walk = (node, parent = {}) => {",
+          "after": "  const maxDepth = Number.isFinite(options.maxDepth) ? Math.min(MAX_DEPTH, options.maxDepth) : MAX_DEPTH;\n\n  const walk = (node, parent = {}, depth = 0) => {\n    if (node.nodes && depth > maxDepth) {\n      throw new RangeError(`AST depth (${depth}), exceeds max depth (${maxDepth})`);\n    }\n"
+        },
+        {
+          "before": "walk(child, node)",
+          "after": "walk(child, node, child.nodes ? depth + 1 : depth)"
+        },
+        {
+          "before": "return walk(ast);",
+          "after": "return walk(ast, {}, ast.type === 'root' ? 0 : 1);"
+        }
+      ]
+    },
+    {
+      "path": "lib/expand.js",
+      "beforeSha256": "41ccc196ebfa7b7781a634e721eb744e4e7bcb54cba427a7e3d6806a1b9e58f7",
+      "afterSha256": "228fffe2e78bbe884000cb72fb8fe4b46e9a641f95f39e8920c57aa0a4bbd24e",
+      "replacements": [
+        {
+          "before": "const utils = require('./utils');",
+          "after": "const utils = require('./utils');\nconst { MAX_DEPTH } = require('./constants');"
+        },
+        {
+          "before": "  const walk = (node, parent = {}) => {",
+          "after": "  const maxDepth = Number.isFinite(options.maxDepth) ? Math.min(MAX_DEPTH, options.maxDepth) : MAX_DEPTH;\n\n  const walk = (node, parent = {}, depth = 0) => {\n    if (node.nodes && depth > maxDepth) {\n      throw new RangeError(`AST depth (${depth}), exceeds max depth (${maxDepth})`);\n    }\n"
+        },
+        {
+          "before": "walk(child, node);",
+          "after": "walk(child, node, child.nodes ? depth + 1 : depth);"
+        },
+        {
+          "before": "utils.flatten(walk(ast))",
+          "after": "utils.flatten(walk(ast, {}, ast.type === 'root' ? 0 : 1))"
+        }
+      ]
+    },
+    {
+      "path": "lib/stringify.js",
+      "beforeSha256": "379f22d77bfa1478341ccd49c5e4267464aabcbba03558bab332aac23fc6f23a",
+      "afterSha256": "0b4179f5c608baa48e135a1ecfbffee74faff5fbe8aba4a50301792e256a65c2",
+      "replacements": [
+        {
+          "before": "const utils = require('./utils');",
+          "after": "const utils = require('./utils');\nconst { MAX_DEPTH } = require('./constants');"
+        },
+        {
+          "before": "  const stringify = (node, parent = {}) => {",
+          "after": "  const maxDepth = Number.isFinite(options.maxDepth) ? Math.min(MAX_DEPTH, options.maxDepth) : MAX_DEPTH;\n\n  const stringify = (node, parent = {}, depth = 0) => {\n    if (node.nodes && depth > maxDepth) {\n      throw new RangeError(`AST depth (${depth}), exceeds max depth (${maxDepth})`);\n    }\n"
+        },
+        {
+          "before": "stringify(child);",
+          "after": "stringify(child, {}, child.nodes ? depth + 1 : depth);"
+        },
+        {
+          "before": "return stringify(ast);",
+          "after": "return stringify(ast, {}, ast.type === 'root' ? 0 : 1);"
+        }
+      ]
+    },
+    {
+      "path": "lib/parse.js",
+      "beforeSha256": "e572166565f15fa6ad9865ae49d678218e32aabfd1b3720f6d0d43d39800d310",
+      "afterSha256": "e5d81fde60c0540af55ed6ae55d97704d5fa805f48636d000a3ef8256bb51a51",
+      "replacements": [
+        {
+          "before": "  MAX_LENGTH,",
+          "after": "  MAX_LENGTH,\n  MAX_DEPTH,"
+        },
+        {
+          "before": "  const ast = { type: 'root', input, nodes: [] };",
+          "after": "  const maxDepth = Number.isFinite(opts.maxDepth) ? Math.min(MAX_DEPTH, opts.maxDepth) : MAX_DEPTH;\n  const ast = { type: 'root', input, nodes: [] };"
+        },
+        {
+          "before": "  let depth = 0;",
+          "after": "  let depth = 0;\n  let nesting = 0;"
+        },
+        {
+          "before": "    if (value === CHAR_LEFT_PARENTHESES) {",
+          "after": "    if (value === CHAR_LEFT_PARENTHESES) {\n      if (nesting >= maxDepth) {\n        throw new SyntaxError(`Input depth (${nesting + 1}), exceeds max depth (${maxDepth})`);\n      }\n      nesting++;"
+        },
+        {
+          "before": "    if (value === CHAR_LEFT_CURLY_BRACE) {",
+          "after": "    if (value === CHAR_LEFT_CURLY_BRACE) {\n      if (nesting >= maxDepth) {\n        throw new SyntaxError(`Input depth (${nesting + 1}), exceeds max depth (${maxDepth})`);\n      }\n      nesting++;"
+        },
+        {
+          "before": "      block = stack.pop();\n      push({ type: 'text', value });",
+          "after": "      block = stack.pop();\n      nesting--;\n      push({ type: 'text', value });"
+        },
+        {
+          "before": "      depth--;",
+          "after": "      depth--;\n      nesting--;"
+        }
+      ]
+    }
+  ]
+}
