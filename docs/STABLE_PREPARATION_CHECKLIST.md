@@ -1,5 +1,17 @@
 # Stable preparation checklist
 
+## Current Phase 8B-RC status — 2026-10-03
+
+Follow-up after owner-authorized targeted remediation investigation: no published compatible braces fix exists in the current registry metadata; upstream PR #72 remains open/unmerged. New readonly audits still show root full 8 High / exit 1, while root omit-dev and tooling full/omit-dev each return zero. Dependencies and audit policy remain unchanged. A maintained patch/fork or broader tooling replacement requires an explicit maintenance/trust decision; see [investigation](BRACES_DEPENDENCY_REMEDIATION_INVESTIGATION.md). This does not close the RC audit blocker or imply a Release was built.
+
+**RELEASE CANDIDATE REJECTED / NOT READY FOR PHASE 8C — AUDIT BLOCKED**. Authorized cleanup-doc baseline commit `5547f031911e73ca0c0c07e0f3372daf67c66401` was actually clean; canonical 1.0.59/vc60 and executable digest are unchanged. Main 655 tests/62 files, lint/typecheck/Web/mobile/Android Debug/diff/npm ls/images all passed, and legacy signing readiness passed.
+
+The freshly queried root full audit now fails with 8 High affected-package entries from the same braces advisory chain. Per RC instructions, stopped immediately: remaining three audits, fresh checkout/npm ci/fresh gates, assembleRelease, RC snapshot/manifest/full candidate preflight were NOT RUN. No new Release APK was generated; no historical zero audit or old APK substituted. Dependencies/locks/version/key rotation are unchanged. See [current RC report](PHASE_8B_RC_CLEAN_RELEASE_CANDIDATE_REPORT.md).
+
+Offline recovery readiness NOT VERIFIED/PENDING; exact-artifact device acceptance PENDING/NOT AVAILABLE. No archive/tag/push/distribution. Targeted dependency investigation/remediation needs separate authorization; no fix/force/waiver was applied. The report/checklist are pending documentation changes, not a clean-release or successful-RC closeout.
+
+## Prior Phase 8B-R3 snapshot — signing verified, not current RC readiness
+
 ## Current Phase 8B-R3 status — 2026-10-02
 
 Signing blocker CLOSED; legacy signing continuity VERIFIED; independent Release configuration READY; overlay upgrade and data retention VERIFIED **as owner acceptance**, with granular device evidence NOT RECORDED. New-key rotation DEFERRED; new key/proof preserved and inactive. Version remains 1.0.59/vc60, first-Stable progression baseline 1.0.58/vc59, `ownerApproved=true`, `previousStable=null`.
