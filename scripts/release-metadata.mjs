@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { signingPolicy, validateLegacySignatureMetadata } from './release-signing-policy.mjs';
+import { validateSecurityManifest } from './security-exception-policy.mjs';
 
 export const VERSION_SOURCE = 'src/config/appMeta.ts';
 export const QUALITY_GATES = ['test', 'lint', 'typecheck', 'build', 'build:mobile', 'android:debug'];
@@ -113,7 +114,7 @@ export function makeManifest(identity, apk, schemas, buildType = 'debug') {
   return { manifestVersion: 1, ...identity, ...schemas, buildType, apkFile: apk.path, apkSize: apk.size, apkSha256: apk.sha256, applicationId: apk.applicationId, apkDebuggable: apk.debuggable };
 }
 
-export function validateManifest(m) {
+export function validateManifest(m, root = process.cwd()) {
   const errors = [];
   if (!m || typeof m !== 'object') return ['Missing manifest'];
   for (const field of ['appVersion', 'buildId', 'gitCommit', 'buildTime', 'apkFile', 'applicationId', 'formulaVersion']) if (typeof m[field] !== 'string' || !m[field]) errors.push(`Missing ${field}`);
@@ -136,6 +137,7 @@ export function validateManifest(m) {
     errors.push(...validateLegacySignatureMetadata(m, signingPolicy()));
     if (m.firstStable === true && m.ownerApproved !== true) errors.push('Explicit first Stable owner approval required');
     if (typeof m.firstStable !== 'boolean' || m.firstStable && (m.previousStable !== null || !/^[a-f0-9]{64}$/.test(m.firstStableDecisionSha256 ?? '')) || m.firstStable === false && !m.previousStable) errors.push('Explicit Stable release lineage required');
+    errors.push(...validateSecurityManifest(m, root));
   }
   return errors;
 }

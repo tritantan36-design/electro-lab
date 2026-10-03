@@ -1,0 +1,25 @@
+{
+  "policyVersion": 1,
+  "exceptions": [
+    {
+      "id": "GHSA-vfj7-8cjw-p6xm",
+      "cve": "CVE-2026-93687",
+      "package": "braces",
+      "version": "3.0.3",
+      "scope": "root-full-audit-only",
+      "type": "verified-local-backport",
+      "temporary": true,
+      "ownerApproved": true,
+      "approvedAt": "2026-10-03",
+      "releaseLine": { "appVersion": "1.0.59", "versionCode": 60 },
+      "patchSpecSha256": "d689e75ee5bd16a09229d5b7defd9936479f9aa447e83fc090ac8b28bf9410eb",
+      "patchScriptSha256": "212ca41965a5f878c090f399c85148d0024a87e34fe76822c82be6ecce9779bd",
+      "installedPostimageSetSha256": "979d174e7827d8885a3d4c38a5ed1c6cf6d60c6f2b4a8e07decdaa8434a958e8",
+      "securitySuiteSha256": "afd03eaf9bc1a66d24597f39f93750bfae6928e51e1c5e6732006fdb5b66a4ad",
+      "advisorySha256": "726c22c1ebb4bd5ba6efcf8b70b73ee0188cd4fcaba88e09663f00af3a20e9fb",
+      "dependencyGraphSha256": "e92ad8439b3455b2a4ced2347866e34ebd364a008dcfcbc30da91108fa6c2993",
+      "auditMappingSha256": "d26eb609a8c3b882f5b1d0eda6d68e7930a214c398c739d51118f32cb4a042b5",
+      "review": ["every-dependency-update", "before-every-stable-release", "advisory-metadata-change"]
+    }
+  ]
+}

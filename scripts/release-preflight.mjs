@@ -1,14 +1,17 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RELEASE_AUDIT_COMMANDS, checkDrizzleToolchain } from './check-drizzle-toolchain.mjs';
 import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, QUALITY_GATES, inspectApk, findAapt } from './release-metadata.mjs';
 import { firstStableDecision, inspectReleaseSignature, validateReleaseLineage, verifyPreviousStableArtifact } from './release-rotation.mjs';
+import { runSecurityAudits, checkSecurityExceptions } from './check-security-exceptions.mjs';
+import { AUDIT_NAMES, validateSecurityManifest, canonical } from './security-exception-policy.mjs';
 
 export function runPreflight(args = [], root = process.cwd()) {
   const stable = args.includes('--stable'), full = args.includes('--full');
   const errors = [], gates = [];
+  let securityGovernance;
   const readJson = (p) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
   const option = (flag) => args.includes(flag) ? args[args.indexOf(flag)+1] : undefined;
   const versions = readVersions(root), git = readGit(root);
@@ -34,7 +37,8 @@ export function runPreflight(args = [], root = process.cwd()) {
   }
   if (manifestPath) {
     const manifest = readJson(manifestPath);
-    errors.push(...validateManifest(manifest));
+    errors.push(...validateManifest(manifest, root));
+    if (stable) errors.push(...validateSecurityManifest(manifest, root, true));
     if (manifest.appVersion !== versions.appVersion || manifest.versionCode !== versions.versionCode) errors.push('Manifest/current version mismatch');
     if (manifest.gitCommit !== git.gitCommit || manifest.gitDirty !== git.gitDirty) errors.push('Manifest/current Git state mismatch');
     if (!git.gitAvailable || manifest.sourceSha256 !== sourceDigest(root)) errors.push('Manifest/source digest mismatch');
@@ -67,11 +71,19 @@ export function runPreflight(args = [], root = process.cwd()) {
     };
     for (const gate of QUALITY_GATES) run(gate, `npm run ${gate}`);
     run('diff-check', 'git -c core.safecrlf=false diff --check');
-    // Debug audit is evidence, not a false assertion that all vulnerabilities are gone.
-    for (const command of RELEASE_AUDIT_COMMANDS) {
-      const r = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit' });
-      gates.push({ gate: command, exitCode: r.status ?? 1 });
-      if (stable && r.status !== 0) errors.push(`${command}: Stable risk review required`);
+    // Preserve real audit exit codes/raw JSON. Only one owner-approved root-full
+    // mismatch can receive CONDITIONAL PASS; production/tooling stay strict zero.
+    mkdirSync(join(root, '.release-work'), { recursive: true });
+    const auditEvidence = mkdtempSync(join(root, '.release-work/preflight-audits-'));
+    const audits = runSecurityAudits(root, auditEvidence);
+    for (const [index, command] of RELEASE_AUDIT_COMMANDS.entries()) gates.push({ gate: command, exitCode: audits[AUDIT_NAMES[index]].exitCode });
+    securityGovernance = checkSecurityExceptions(root, audits);
+    console.log(JSON.stringify({ auditEvidence, rootFullExitCode: audits.rootFull.exitCode, securityGovernance }, null, 2));
+    if (stable && !securityGovernance.ok) errors.push(...securityGovernance.errors.map(error => `Stable security governance: ${error}`));
+    if (stable && manifestPath && securityGovernance.ok) {
+      const m = readJson(manifestPath);
+      if (canonical(m.securityAudit) !== canonical(securityGovernance.securityAudit)) errors.push('Manifest/current actual audit mapping mismatch');
+      if (m.securityException.applied !== securityGovernance.securityException.applied) errors.push('Manifest/current exception applicability mismatch');
     }
   }
   if (full && gates.length) {
@@ -83,7 +95,7 @@ export function runPreflight(args = [], root = process.cwd()) {
       if (m.sourceSha256 !== sourceDigest(root) || inspectApk(m.apkFile, findAapt(root)).sha256 !== m.apkSha256) errors.push('Source/APK changed during gates');
     }
   }
-  return { mode: stable ? 'stable' : 'debug-governance', versions, git, gates, manifest: manifestPath ?? 'not supplied; no artifact certification', errors, ok: errors.length === 0 };
+  return { mode: stable ? 'stable' : 'debug-governance', versions, git, gates, securityGovernance, manifest: manifestPath ?? 'not supplied; no artifact certification', errors, ok: errors.length === 0 };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

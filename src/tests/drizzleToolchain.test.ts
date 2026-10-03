@@ -31,8 +31,9 @@ describe('Isolated D1 development tooling; runtime ORM remains unchanged', () =>
       'npm audit --prefix tools/drizzle', 'npm audit --omit=dev --prefix tools/drizzle',
     ]);
     const preflight = readFileSync('scripts/release-preflight.mjs', 'utf8');
-    expect(preflight).toContain('for (const command of RELEASE_AUDIT_COMMANDS)');
-    expect(preflight).toContain('stable && r.status !== 0');
+    expect(preflight).toContain('runSecurityAudits(root, auditEvidence)');
+    expect(preflight).toContain('stable && !securityGovernance.ok');
+    expect(preflight).toContain('exitCode: audits[AUDIT_NAMES[index]].exitCode');
     expect(preflight).toContain('checkDrizzleToolchain(root).errors');
   });
   it('refuses to convert nonempty legacy migration history and leaves it byte-identical', () => {
