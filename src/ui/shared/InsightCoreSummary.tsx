@@ -13,7 +13,6 @@ export function InsightCoreSummary({ summary }: { summary: ReturnType<typeof bui
           <p className="insight-best-fe">{summary.feLabel}</p>
         </div>
       ) : null}
-      <p className="insight-core-coverage">{summary.coverageLabel}</p>
     </div>
   );
 }

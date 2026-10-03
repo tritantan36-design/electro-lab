@@ -21,6 +21,7 @@ import { MaterialFilter } from "@/src/components/filters/MaterialFilter";
 import { FilterChip } from "@/src/ui/shared/FilterChip";
 import { ExpandableListRow } from "@/src/ui/shared/ExpandableListRow";
 import { InsightCoreSummary } from "@/src/ui/shared/InsightCoreSummary";
+import { InsightSectionTitle } from "@/src/ui/shared/InsightSectionTitle";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
 import { SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { type InsightTimeRangeKey } from "@/src/features/insights/material";
@@ -103,7 +104,7 @@ export function MaterialPerformanceRanking({
 }) {
   return (
     <section className="card material-ranking-card">
-
+      <div className="insight-module-heading"><InsightSectionTitle>核心分析</InsightSectionTitle></div>
       <div className="material-ranking-list divider-list">
         {items.map((item) => {
           const expanded = expandedMaterial === item.material;
@@ -179,9 +180,9 @@ function ElectrolyteComparisonPanel({
       aria-label="电解液对比"
       style={{ "--electrolyte-comparison-accent": accentColor } as CSSProperties}
     >
-      <div className="electrolyte-comparison-heading">
+      <div className="electrolyte-comparison-heading insight-module-heading">
         <div>
-          <h2>电解液对比</h2>
+          <InsightSectionTitle>电解液对比</InsightSectionTitle>
           <p>同电位 · {formatCompact(selectedGroup.potential, 3)} V · 各电解液最佳 Mean FE</p>
         </div>
         {insight.groups.length > 1 ? (
@@ -249,8 +250,8 @@ export function ExpandedConditionRows({ rows, records }: {
 function InsightsSummary({ metrics }: { metrics: Array<{ key: string; label: string; value: string; unit?: string }> }) {
   return (
     <section className="card insights-summary-card">
-      <div className="section-heading">
-        <h2>数据概览</h2>
+      <div className="section-heading insight-module-heading">
+        <InsightSectionTitle>数据概览</InsightSectionTitle>
       </div>
       <div className="insights-summary-metrics">
         {metrics.map((metric) => (
@@ -469,7 +470,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
             </section>
           ) : null}
           <section className="card insight-analysis-card">
-            <div className="section-heading"><h2>核心分析</h2></div>
+            <div className="section-heading insight-module-heading"><InsightSectionTitle>核心分析</InsightSectionTitle></div>
             <InsightCoreSummary summary={viewModel.coreAnalysis} />
             {viewModel.chartSeries.feByPotential.length ? (
               <div className="chart-box">
@@ -486,10 +487,9 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
                 </ResponsiveContainer>
               </div>
             ) : <p className="empty-state">当前筛选记录中没有可用的{viewModel.selectedFeLabel}数据。</p>}
-            <h3 className="subsection-title">各电位实验</h3>
             <div className="divider-list">{viewModel.potentialExperiments.map(({ potential, best, allRecords }) => {
               const key = `potential-${potential}`;
-              return <ExpandableListRow className="insight-condition-disclosure" key={key} open={Boolean(expandedExperiments[key])} onToggle={(open) => toggleExperiments(key, open)} summary={<><strong>{formatCompact(potential, 3)} V</strong><span>最佳 FE {formatNumber(best.mean, 2)}% <ChevronRight size={16} /></span></>}>
+              return <ExpandableListRow className="insight-condition-disclosure insight-potential-disclosure" key={key} open={Boolean(expandedExperiments[key])} onToggle={(open) => toggleExperiments(key, open)} summary={<><strong>{formatCompact(potential, 3)} V</strong><span className="insight-potential-fe"><span>最佳 FE {formatNumber(best.mean, 2)}%</span><ChevronRight size={16} /></span></>}>
                 <ExpandedConditionRows rows={best.conditionRows ?? []} records={lab.records.filter((record) => best.recordIds.includes(record.id))} />
                 <ExperimentRows records={best.rawRecords} onOpenRecord={openInsightRecord} />
                 {allRecords.length > best.rawRecords.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expandedExperiments[`${key}-all`])} onToggle={(open) => toggleExperiments(`${key}-all`, open)} summary={<>该电位全部实验（{allRecords.length}）<ChevronRight size={16} /></>}>
@@ -503,9 +503,6 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
 
       {viewModel.mode === "all-materials" && viewModel.isFilterComplete && viewModel.materialRanking.length ? (
         <section className="insight-core-stack" aria-label="核心分析">
-          <div className="insight-core-intro">
-            <h2>核心分析</h2>
-          </div>
           <MaterialPerformanceRanking
             items={viewModel.materialRanking}
             sourceRecords={lab.records}

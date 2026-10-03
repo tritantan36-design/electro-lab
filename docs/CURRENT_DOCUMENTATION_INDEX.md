@@ -1,5 +1,11 @@
 # Current documentation index
 
+2026-10-04 / 重新授权1.0.60/vc61：用户允许精确提交现有Insights UI/交付工具及对应测试文档、沿用旧签名执行完整验证与Release构建。当前 SOURCE PREPARATION / VALIDATION PENDING / NOT STABLE；1.0.59安全例外不延伸、新Release需独立验收。见 [本次执行记录](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md)。原Stable authority及10-03撤销历史不变。
+
+2026-10-04 / APK统一交付：现有APK按完整hash收录到 `outputs/apk/INDEX.md`，Debug/历史Release/Stable引用分区，原文件与exact Stable证据不动。后续统一使用 `npm run apk:debug` 生成并核验副本，`npm run apk:collect` 只收录；不自动改版本/签名/晋升Stable/删除。见 [生成规则](APK_DELIVERY_RULES.md) 与 [整理报告](APK_ORGANIZATION_REPORT_2026-10-04.md)。本轮没有重新构建APK，最新入口是最新已生成Debug，不认证当前新增交付工具源码。
+
+2026-10-04 / Insights视觉层级收口：全部材料核心标题内置排名卡，单材料删coverage/各电位实验标题，Level B共享标题、核心摘要/电位列表同级化、比较范围右对齐；保留10-03无平行样数量行。740测试及全部工程门通过，仅Debug编译，无新Release或版本/Stable变更。[本轮报告](INSIGHTS_VISUAL_HIERARCHY_REFINEMENT_REPORT.md)。
+
 2026-10-03 / 用户撤销本次Stable升级：canonical版本恢复1.0.59/vc60，保留此前Insights UI及验收APK。1.0.60/vc61准备已CANCELLED，未构建Release、未扩大安全例外、未公开发布；升级验证已结束，历史结果见[撤销记录](STABLE_1_0_60_VC61_PREPARATION_REPORT.md)。下方1.0.60准备段为撤销前历史状态。
 
 2026-10-03 / 1.0.60-vc61用户授权Stable准备：本轮Insights源码/测试/文档及canonical版本精确提交后完整验证；旧签名保持，旧braces例外不自动扩展。当前SOURCE PREPARED / VALIDATION PENDING / NOT STABLE，见[版本准备报告](STABLE_1_0_60_VC61_PREPARATION_REPORT.md)。原1.0.59 exact artifact authority不变，离线恢复仍PENDING，未授权tag/push/公开发布。

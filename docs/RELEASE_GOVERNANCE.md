@@ -16,6 +16,8 @@ Source digest format `electrocatalysis-source-v2-lf` is domain-separated SHA256 
 
 ## Build outputs and manifest
 
+2026-10-04: APK discovery/delivery uses `outputs/apk/INDEX.md` and [APK_DELIVERY_RULES](APK_DELIVERY_RULES.md). `npm run apk:debug` builds and validates an exact Debug copy; `npm run apk:collect` imports existing bytes only. Delivery records are inventory, not Release approval. This does not change any Stable gate, approved signing identity, security exception, frozen authority or offline recovery requirement.
+
 Mobile build emits `build-provenance.json` into dist-mobile; Capacitor packages it at assets/public/build-provenance.json. It includes versions, formula/calculation identifiers, database/backup/record schemas, Git/source identity and build time. Never reconstruct provenance from the current checkout after building an older APK.
 
 `npm run release:manifest -- APK_PATH NEW_OUTPUT_PATH` records a Debug manifest from the embedded snapshot, aapt-inspected Android manifest and actual APK bytes. For a non-debuggable Release, explicitly supply `--first-stable` with the committed owner decision or `--previous PREVIOUS_MANIFEST` with its cryptographically verified Release artifact. Output must not already exist. Default output: ignored `.release-work/DEBUG_MANIFEST.json`; build-inventory plugin creates that scratch directory. This helper does not sign, publish, archive or change version. `manifestVersion=1` is the release-sidecar format, not database or backup schema; old Debug manifests remain compatible.

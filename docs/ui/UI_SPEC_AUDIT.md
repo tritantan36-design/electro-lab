@@ -1,5 +1,11 @@
 # 冻结 UI 规格审计
 
+## 2026-10-04 Insights 视觉层级
+
+- PASS：全部材料核心标题内置单一排名卡，默认无高亮；单材料删除coverage与“各电位实验”，保留最佳值/FE/SD/n及图表列表。Level B四处标题共用InsightSectionTitle，16px/850/1.25、标题区间距12px；核心摘要14/19px，电位左右14px/650同级。
+- PASS：比较范围13px灰标签、右区主副行统一右对齐，自然换行；320px、目标130%字体、长名/配方、1/3电位、浅/深色核对。10-03删除平行样数量行及二级圆角/分隔线规则保留。
+- PASS：65文件/740测试、lint/typecheck/Web/mobile/Android Debug/diff；真机视觉/系统字体缩放仍NOT VERIFIED。报告：`../INSIGHTS_VISUAL_HIERARCHY_REFINEMENT_REPORT.md`。版本及Stable归档未变。
+
 ## 2026-10-03 真机反馈四项UI修复
 
 - PASS：展开仅四条件，无平行样数量行；二级8px圆角与一级一致、13px次级字号，无摘要到对应实验的重复横线，一级分隔线/记录间divider保留。底层n/全部实验范围及导航不变。

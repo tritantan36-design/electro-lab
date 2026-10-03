@@ -32,6 +32,55 @@ describe("Phase 7E real application workflow", () => {
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
+  it("Insights hierarchy keeps card titles together and existing values while supporting narrow screens and enlarged text", async () => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.goto(`${url}?hierarchyUi=1`); await page.waitForSelector(".calculate-page");
+    await page.getByRole("button", { name: "洞察", exact: true }).click();
+    const card = page.locator(".insight-analysis-card");
+    expect(await card.locator(".chart-box svg").count()).toBeGreaterThan(0);
+    expect(await card.locator(".insight-potential-disclosure").count()).toBe(3);
+    expect(await card.textContent()).not.toContain("各电位实验");
+    expect(await card.textContent()).not.toContain("个电位");
+    expect(await card.textContent()).not.toContain("暂无平行实验");
+    expect(await card.locator(".insight-core-result-row").textContent()).toContain("最佳电位-1.30 VFE 75.00% · n=1");
+    const styles = await page.locator(".insights-section-title").evaluateAll((els: Element[]) => els.map((el) => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.lineHeight]; }));
+    expect(styles.length).toBe(3); expect(styles.every((s: string[]) => JSON.stringify(s) === JSON.stringify(styles[0]))).toBe(true);
+    const first = card.locator(".insight-potential-disclosure > summary").first();
+    const weights = await first.locator(":scope > strong, .insight-potential-fe > span").evaluateAll((els: Element[]) => els.map((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight]));
+    expect(weights[0]).toEqual(weights[1]);
+    const context = page.locator(".insight-comparison-context");
+    expect(await context.textContent()).toContain("比较范围");
+    expect(await context.locator("strong").textContent()).toContain("A");
+    expect(await context.locator("em").textContent()).toContain("条有效记录");
+    expect(await context.locator("strong, em").evaluateAll((els: Element[]) => els.every((el) => getComputedStyle(el).textAlign === "right"))).toBe(true);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await page.screenshot({ path: `outputs/insights-hierarchy-single-${theme}-320.png`, fullPage: true });
+    }
+    await page.getByRole("button", { name: "清除A筛选", exact: true }).click();
+    const ranking = page.locator(".material-ranking-card");
+    expect(await ranking.locator(".insights-section-title").textContent()).toBe("核心分析");
+    expect(await ranking.locator(".material-ranking-summary").count()).toBe(3);
+    expect(await ranking.locator(".material-ranking-summary").first().textContent()).toContain("75.00%");
+    expect(await ranking.locator("[aria-expanded=true]").count()).toBe(0);
+    await page.screenshot({ path: "outputs/insights-hierarchy-all-materials-320.png", fullPage: true });
+    // Select the long-name material: one potential still retains the chart.
+    const name = "new 3-1 BiCe-CNT 长材料名称用于窄屏验收";
+    await page.getByRole("button", { name: "全部材料", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button").filter({ hasText: name }).click();
+    expect(await card.locator(".insight-potential-disclosure").count()).toBe(1);
+    expect(await card.locator(".chart-box svg").count()).toBeGreaterThan(0);
+    expect(await context.locator("strong").textContent()).toContain(name);
+    await page.getByRole("button", { name: "全部时间", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "近12个月", exact: true }).click();
+    expect(await context.locator("em").textContent()).toContain("近12个月");
+    await page.locator(".insight-comparison-context span, .insight-comparison-context strong, .insight-comparison-context em, .insight-best-potential span, .insight-best-potential strong, .insight-best-fe, .insight-potential-disclosure > summary > strong, .insight-potential-fe > span").evaluateAll((els: Element[]) => els.forEach((el) => { (el as HTMLElement).style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * 1.3}px`; }));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const bounds = await context.locator(":scope > span, strong").evaluateAll((els: Element[]) => els.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
+    expect(bounds[0].right).toBeLessThanOrEqual(bounds[1].left);
+    await page.screenshot({ path: "outputs/insights-hierarchy-long-name-scaled-320.png", fullPage: true });
+  }, 30000);
   it("expanded UI remains compact at narrow width and scaled fonts with multiple potentials, missing values and long electrolyte", async () => {
     await page.setViewportSize({ width: 320, height: 812 });
     await page.goto(`${url}?expandedUi=1`); await page.waitForSelector(".calculate-page");

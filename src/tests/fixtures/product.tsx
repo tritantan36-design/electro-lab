@@ -10,6 +10,13 @@ await db.delete();
 await db.open();
 await ensureSeedData();
 await db.experimentRecords.bulkPut(insightFixtures());
+if (new URLSearchParams(location.search).has("hierarchyUi")) {
+  const second = insightFixture("hierarchy-13", 75, "0.5 M NaOH + 0.5 M NaNO₂ + 60 μL CYC + 长电解液配方用于视觉验收");
+  const third = insightFixture("hierarchy-14", 45);
+  second.potentialV = second.inputSnapshot.potentialV = -1.3;
+  third.potentialV = third.inputSnapshot.potentialV = -1.4;
+  await db.experimentRecords.bulkPut([second, third, insightFixture("hierarchy-long-material", 35, "KOH", "new 3-1 BiCe-CNT 长材料名称用于窄屏验收")]);
+}
 if (new URLSearchParams(location.search).has("expandedUi")) {
   const long = insightFixture("long-ui", 75, "0.5 M NaOH + 0.5 M NaNO₂ + 60 μL CYC + 长电解液条件文本用于窄屏检查，不裁剪保存配方");
   long.potentialV = -1.3;

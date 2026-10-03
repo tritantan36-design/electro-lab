@@ -12,6 +12,8 @@
     "build:mobile": "vite build --config vite.mobile.config.ts && node scripts/prepare-mobile-build.mjs",
     "android:sync": "npm run build:mobile && cap sync android",
     "android:debug": "npm run android:sync && cd android && gradlew.bat assembleDebug",
+    "apk:debug": "npm run android:debug && node scripts/apk-delivery.mjs --debug",
+    "apk:collect": "node scripts/apk-delivery.mjs --collect",
     "start": "vinext start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --incremental false",

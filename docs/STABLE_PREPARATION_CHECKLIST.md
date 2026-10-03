@@ -1,5 +1,9 @@
 # Stable preparation checklist
 
+## 1.0.60/vc61 renewed authorization — 2026-10-04
+
+Owner authorizes precise current-change commit, legacy signing, full verification and Release build. SOURCE PREPARATION / VALIDATION PENDING / NOT STABLE; see [execution record](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md). New-version security governance must pass independently; the 1.0.59/vc60 exception cannot be extended implicitly. Existing accepted Debug feedback does not certify a new Release. Prior exact-artifact Stable authority remains unchanged; offline recovery remains pending.
+
 ## Current Phase 8C exact-artifact device/local closeout — 2026-10-03
 
 **VERIFIED SIGNED RELEASE CANDIDATE / PATCHED-DEPENDENCY EXCEPTION VALID / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / READY FOR LOCAL STABLE ARCHIVE / RELEASE CLOSEOUT.** Owner directly accepted exact SHA `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`, without uninstall/data clear; overlay, retained data and all stated smoke checks PASS. Agent attribution is manual owner evidence, not adb testing. Local archive completed at `outputs/releases/1.0.59-vc60-2026-10-03-local-stable-18a53e3a/`, exact existing APK and byte-identical original manifest; no rebuild/sign/version/source/security-policy change. See [Phase 8C acceptance/local closeout](PHASE_8C_EXACT_ARTIFACT_DEVICE_ACCEPTANCE_LOCAL_STABLE_CLOSEOUT.md).

@@ -6,6 +6,7 @@ import { defaultStandardCurves, defaultTemplates } from "@/src/features/template
 import { buildParameterSnapshotSections, buildRecordDetailViewModel } from "@/src/viewmodels/recordDetailViewModel";
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 import { buildExperimentProvenance } from "@/src/versioning/provenance";
+import { APP_VERSION } from "@/src/config/appMeta";
 
 const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
@@ -294,7 +295,7 @@ describe("experiment record editing", () => {
       "signal = slope * concentration + intercept",
     );
     expect(snapshot.formulaVersion).toBeTruthy();
-    expect(snapshot.appVersion).toBe("1.0.59");
+    expect(snapshot.appVersion).toBe(APP_VERSION);
   });
 
   it("computes revision fields and requires a reason for calculation changes", () => {
