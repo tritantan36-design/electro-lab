@@ -60,7 +60,14 @@ export function makeBuildIdentity(versions, git, sourceSha256, buildTime, platfo
   if (!/^[a-f0-9]{64}$/.test(sourceSha256) || !Number.isFinite(Date.parse(buildTime)) || !['web', 'mobile'].includes(platform)) throw new Error('Invalid build identity input');
   const state = git.gitAvailable ? (git.gitDirty ? 'dirty' : 'clean') : 'unknown-dirty';
   const buildId = `${versions.appVersion}-vc${versions.versionCode}-${git.gitCommit.slice(0, 12)}-${state}-${sourceSha256.slice(0, 16)}-${platform}-${buildTime.replace(/[^0-9]/g, '')}`;
-  return { ...versions, ...git, sourceSha256, buildTime, platform, buildId };
+  return { ...versions, ...git, sourceSha256, sourceDigestFormat: SOURCE_DIGEST_FORMAT, buildTime, platform, buildId };
+}
+
+// Historical manifests may omit the format; newly certified Release snapshots
+// must identify the actual digest algorithm inside the APK, not only a sidecar.
+export function validateSourceDigestFormat(value, required = false) {
+  if (!required && value?.sourceDigestFormat === undefined) return [];
+  return value?.sourceDigestFormat === SOURCE_DIGEST_FORMAT ? [] : ['Missing/unsupported sourceDigestFormat'];
 }
 
 export function currentBuildIdentity(root, platform) {
@@ -117,6 +124,7 @@ export function makeManifest(identity, apk, schemas, buildType = 'debug') {
 export function validateManifest(m, root = process.cwd()) {
   const errors = [];
   if (!m || typeof m !== 'object') return ['Missing manifest'];
+  errors.push(...validateSourceDigestFormat(m));
   for (const field of ['appVersion', 'buildId', 'gitCommit', 'buildTime', 'apkFile', 'applicationId', 'formulaVersion']) if (typeof m[field] !== 'string' || !m[field]) errors.push(`Missing ${field}`);
   for (const field of ['versionCode', 'databaseVersion', 'backupSchemaVersion', 'backupVersion', 'recordSchemaVersion', 'apkSize']) if (!Number.isSafeInteger(m[field]) || m[field] <= 0) errors.push(`Invalid ${field}`);
   for (const field of ['apkSha256', 'sourceSha256']) if (!/^[a-f0-9]{64}$/.test(m[field] ?? '')) errors.push(`Invalid ${field}`);

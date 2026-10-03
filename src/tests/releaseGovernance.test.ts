@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { makeBuildIdentity, readGit, readVersions, readSchemas, checkVersions, checkStable, makeManifest, validateManifest, sourceDigest, QUALITY_GATES } from '../../scripts/release-metadata.mjs';
+import { makeBuildIdentity, readGit, readVersions, readSchemas, checkVersions, checkStable, makeManifest, validateManifest, sourceDigest, QUALITY_GATES, SOURCE_DIGEST_FORMAT, validateSourceDigestFormat } from '../../scripts/release-metadata.mjs';
 import { runPreflight } from '../../scripts/release-preflight.mjs';
 
 const root = process.cwd();
@@ -13,6 +13,31 @@ const aligned = `versionName "${versions.appVersion}"\nversionCode ${versions.ve
 const apk = { appVersion: versions.appVersion, versionCode: versions.versionCode, path: '/test.apk', size: 100, debuggable: true, sha256: 'c'.repeat(64), applicationId: 'cn.minc.electrocatalysislab' };
 
 describe('Phase 7F release governance', () => {
+  it.each(['mobile', 'web'])('new %s identity serializes the canonical source digest format', (platform) => {
+    const value = makeBuildIdentity(versions, git, 'b'.repeat(64), identity.buildTime, platform);
+    const embedded = JSON.parse(JSON.stringify({ ...value, ...readSchemas(root) }));
+    expect(embedded.sourceDigestFormat).toBe(SOURCE_DIGEST_FORMAT);
+    expect(validateSourceDigestFormat(embedded, true)).toEqual([]);
+    expect(makeManifest(value, apk, readSchemas(root)).sourceDigestFormat).toBe(SOURCE_DIGEST_FORMAT);
+  });
+  it.each([undefined, null, '', 'electrocatalysis-source-v1'])('new Release format validation rejects %s even if the sidecar is valid', (format) => {
+    expect(validateSourceDigestFormat({ ...identity, sourceDigestFormat: format }, true)).toEqual(['Missing/unsupported sourceDigestFormat']);
+    expect(validateSourceDigestFormat(identity, true)).toEqual([]);
+  });
+  it('historical missing format stays readable, but cannot certify a new Release', () => {
+    const old: Record<string, unknown> = makeManifest(identity, apk, readSchemas(root));
+    delete old.sourceDigestFormat;
+    expect(validateManifest(old)).toEqual([]);
+    expect(validateSourceDigestFormat(old, true)).not.toEqual([]);
+    expect(validateManifest({ ...old, sourceDigestFormat: 'forged' })).toContain('Missing/unsupported sourceDigestFormat');
+  });
+  it('official Release generator and artifact preflight require embedded format, not sidecar-only metadata', () => {
+    const generator = readFileSync('scripts/release-manifest.mjs', 'utf8');
+    const preflight = readFileSync('scripts/release-preflight.mjs', 'utf8');
+    expect(generator).toContain('validateSourceDigestFormat(identity, true)');
+    expect(preflight).toContain('validateSourceDigestFormat(embedded, stable)');
+    expect(preflight).toContain('manifest.sourceDigestFormat !== embedded.sourceDigestFormat');
+  });
   it('canonical appMeta, real Android source reference and package/lock metadata align', () => {
     expect(versions).toMatchObject({ appVersion: '1.0.59', versionCode: 60 });
     expect(checkVersions(versions, readFileSync('android/app/build.gradle', 'utf8'), pkg, lock)).toEqual([]);

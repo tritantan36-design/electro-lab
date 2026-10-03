@@ -3,7 +3,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RELEASE_AUDIT_COMMANDS, checkDrizzleToolchain } from './check-drizzle-toolchain.mjs';
-import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, QUALITY_GATES, inspectApk, findAapt } from './release-metadata.mjs';
+import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, QUALITY_GATES, inspectApk, findAapt, validateSourceDigestFormat } from './release-metadata.mjs';
 import { firstStableDecision, inspectReleaseSignature, validateReleaseLineage, verifyPreviousStableArtifact } from './release-rotation.mjs';
 import { runSecurityAudits, checkSecurityExceptions } from './check-security-exceptions.mjs';
 import { AUDIT_NAMES, validateSecurityManifest, canonical } from './security-exception-policy.mjs';
@@ -44,6 +44,8 @@ export function runPreflight(args = [], root = process.cwd()) {
     if (!git.gitAvailable || manifest.sourceSha256 !== sourceDigest(root)) errors.push('Manifest/source digest mismatch');
     if (stable && manifest.buildType !== 'release') errors.push('Debug artifact cannot be Stable');
     const embedded = JSON.parse(execFileSync('tar', ['-xOf', manifest.apkFile, 'assets/public/build-provenance.json'], { encoding: 'utf8' }));
+    errors.push(...validateSourceDigestFormat(manifest, stable), ...validateSourceDigestFormat(embedded, stable));
+    if (manifest.sourceDigestFormat !== embedded.sourceDigestFormat) errors.push('Manifest/embedded sourceDigestFormat mismatch');
     for (const key of ['appVersion', 'versionCode', 'buildId', 'gitCommit', 'gitDirty', 'gitAvailable', 'buildTime', 'sourceSha256', 'databaseVersion', 'backupSchemaVersion', 'backupVersion', 'recordSchemaVersion', 'formulaVersion', 'calculationVersion']) {
       if (JSON.stringify(manifest[key]) !== JSON.stringify(embedded[key])) errors.push(`Manifest/embedded ${key} mismatch`);
     }

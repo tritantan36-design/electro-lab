@@ -1,7 +1,7 @@
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { makeManifest, validateManifest, inspectApk, findAapt, readGit, readVersions, sourceDigest, checkStable } from './release-metadata.mjs';
+import { makeManifest, validateManifest, inspectApk, findAapt, readGit, readVersions, sourceDigest, checkStable, validateSourceDigestFormat } from './release-metadata.mjs';
 import { inspectReleaseSignature, firstStableDecision, validateReleaseLineage, verifyPreviousStableArtifact } from './release-rotation.mjs';
 import { checkSecurityExceptions } from './check-security-exceptions.mjs';
 
@@ -14,6 +14,8 @@ const apk = inspectApk(apkPath, findAapt());
 const root = process.cwd(), args = process.argv.slice(4);
 let release = {};
 if (!apk.debuggable) {
+  const formatErrors = validateSourceDigestFormat(identity, true);
+  if (formatErrors.length) throw new Error(formatErrors.join('; '));
   const firstStable = args.includes('--first-stable');
   const previousIndex = args.indexOf('--previous');
   const previous = previousIndex >= 0 ? JSON.parse(readFileSync(resolve(args[previousIndex + 1]), 'utf8')) : null;

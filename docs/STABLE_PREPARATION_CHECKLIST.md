@@ -1,5 +1,18 @@
 # Stable preparation checklist
 
+## Current Phase 8B-RC v2 status — 2026-10-03
+
+**BLOCKED — REQUIRED EMBEDDED sourceDigestFormat MISSING / NOT READY FOR PHASE 8C.** New clean baseline `1a5e511`, actual v2 source digest unchanged. Main and independent fresh npm ci/full engineering gates pass (723 tests/64 files each), actual root full audit remains exit 1 / 8 High / one approved advisory; other three audits zero. Main formal live/fresh exception validator returns CONDITIONAL PASS; legacy readiness verified. Actual new Debug APK extraction confirms required embedded format field absent. No Release/frozen RC/manifest/artifact-aware Stable preflight/device acceptance. Narrow source-provenance repair and new clean baseline authorization required; no success closeout commit. Recovery PENDING independently blocks public/immutable Stable distribution. See [RC v2 execution report](PHASE_8B_RC_V2_CLEAN_RELEASE_CANDIDATE_REPORT.md). Older snapshots below remain unchanged.
+
+- [x] New clean main identity, exact approved patch and serial current engineering/audits/live exception verified.
+- [x] Independent fresh npm ci, matching source/patch, 32 security tests and full engineering/four audits.
+- [x] Legacy signing readiness, canonical first-Stable approval and no-manifest negative guard verified.
+- [ ] Repair required embedded sourceDigestFormat under explicit narrow source-change/commit authorization; restart RC validation from repaired clean baseline.
+- [ ] Complete fresh formal exception, full pre-build and genuine signed Release/frozen manifest/artifact-aware full preflight.
+- [ ] Exact-artifact overlay/data/function smoke acceptance and owner-controlled offline recovery.
+
+## Prior Phase 8B-RC-G snapshot — retained governance readiness, not RC artifact certification
+
 ## Current Phase 8B-RC-G status — 2026-10-03
 
 **SECURITY EXCEPTION GOVERNANCE VERIFIED / BRACES LOCAL BACKPORT ACCEPTED FOR CURRENT RC LINE / READY TO RESTART PHASE 8B-RC.** Only owner-approved braces@3.0.3 / GHSA-vfj7-8cjw-p6xm for 1.0.59/vc60. **Root full audit = EXIT 1 / 8 High entries / one advisory, NOT audit clean.** Exact patched-dependency exception verified; root omit-dev/tooling full/tooling omit-dev still exit 0 / zero. Current 723 tests/64 files and engineering gates pass; live validator and actual full preflight conditionally pass with new independent fresh installations. No Release artifact generated. See [RC-G report](PHASE_8B_RC_G_PATCHED_DEPENDENCY_SECURITY_EXCEPTION_REPORT.md), [owner decision](BRACES_PATCHED_DEPENDENCY_SECURITY_EXCEPTION_DECISION.md) and [governance](RELEASE_GOVERNANCE.md).
