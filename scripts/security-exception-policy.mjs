@@ -15,15 +15,26 @@ export const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 export const readSecurityPolicy = (root = process.cwd()) => readJson(join(root, 'scripts/security-exceptions.json'));
 export function approvedException(policy) {
   const e = policy?.exceptions?.[0];
-  if (policy?.policyVersion !== 1 || policy.exceptions.length !== 1 || e.id !== ADVISORY || e.cve !== 'CVE-2026-93687' ||
+  if (policy?.policyVersion !== 2 || policy.exceptions.length !== 1 || e.id !== ADVISORY || e.cve !== 'CVE-2026-93687' ||
       e.package !== 'braces' || e.version !== '3.0.3' || e.scope !== 'root-full-audit-only' || e.type !== 'verified-local-backport' ||
-      e.temporary !== true || e.ownerApproved !== true || e.releaseLine?.appVersion !== '1.0.59' || e.releaseLine?.versionCode !== 60 ||
+      e.temporary !== true || e.ownerApproved !== true || Object.hasOwn(e, 'releaseLine') ||
+      e.governanceMode !== 'standing-security-identity' || e.versionBinding !== 'security-identity-only' ||
+      canonical(e.projectScope) !== canonical({ project: 'electrocatalysis-lab', packageName: 'electrocatalysis-lab-pwa', applicationId: 'cn.minc.electrocatalysislab', majorVersion: 1 }) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(e.approvedAt ?? '') ||
       canonical(e.review) !== canonical(['every-dependency-update', 'before-every-stable-release', 'advisory-metadata-change']) ||
       ['patchSpecSha256', 'patchScriptSha256', 'installedPostimageSetSha256', 'securitySuiteSha256', 'advisorySha256', 'dependencyGraphSha256', 'auditMappingSha256'].some(key => !/^[a-f0-9]{64}$/.test(e[key] ?? ''))) {
     throw new Error('Exact single-advisory owner policy missing/revoked/changed');
   }
   return e;
+}
+export function projectIdentity(root = process.cwd()) {
+  return { project: 'electrocatalysis-lab', packageName: readJson(join(root, 'package.json')).name,
+    applicationId: readJson(join(root, 'capacitor.config.json')).appId };
+}
+export function validateStandingScope(e, versions, project) {
+  if (canonical(project) !== canonical({ project: e.projectScope.project, packageName: e.projectScope.packageName, applicationId: e.projectScope.applicationId })) throw new Error('Standing exception project scope mismatch; review required');
+  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(versions?.appVersion ?? '');
+  if (!match || Number(match[1]) !== e.projectScope.majorVersion || !Number.isSafeInteger(versions?.versionCode) || versions.versionCode <= 0 || versions.versionCode > 2100000000) throw new Error('Standing exception major/version context unsupported; review required');
 }
 export function advisoryProjection(a) {
   return Object.fromEntries(['ghsa_id', 'cve_id', 'summary', 'description', 'type', 'severity', 'source_code_location', 'identifiers', 'references', 'published_at', 'updated_at', 'withdrawn_at', 'vulnerabilities', 'cvss_severities', 'cwes'].map(key => [key, a[key]]));
@@ -61,6 +72,7 @@ export function patchIdentity(root, policy = readSecurityPolicy(root)) {
     return { path: file.path, sha256: file.afterSha256 };
   }).sort((a,b) => a.path.localeCompare(b.path));
   if (objectDigest(files) !== e.installedPostimageSetSha256) throw new Error('Approved installed postimage aggregate mismatch');
+  if (graph.entries[bracesPaths[0]].integrity !== 'sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==') throw new Error('Approved base package integrity changed');
   return { basePackage: 'braces@3.0.3', baseIntegrity: graph.entries[bracesPaths[0]].integrity,
     patchSpecSha256: e.patchSpecSha256, patchScriptSha256: e.patchScriptSha256,
     installedPostimageSetSha256: objectDigest(files), securitySuiteSha256: e.securitySuiteSha256,
@@ -94,15 +106,17 @@ export function evaluateSecurityException(context) {
     if (full.counts.total !== 8 || full.counts.high !== 8 || full.advisories.length !== 1 || full.advisories[0] !== ADVISORY ||
         Object.values(context.audits.rootFull.audit.vulnerabilities).some(v => v.severity !== 'high') ||
         objectDigest(auditMapping(context.audits.rootFull.audit)) !== e.auditMappingSha256) throw new Error('Findings are not exactly the approved advisory/propagation graph');
-    if (context.versions.appVersion !== e.releaseLine.appVersion || context.versions.versionCode !== e.releaseLine.versionCode) throw new Error('Exception expired outside 1.0.59/vc60');
+    validateStandingScope(e, context.versions, context.project);
     if (context.latestVersion !== '3.0.3' || context.advisory?.vulnerabilities?.some(v => v.first_patched_version)) throw new Error('Official newer/patched version detected; exception expired pending review');
     if (objectDigest(advisoryProjection(context.advisory)) !== e.advisorySha256) throw new Error('Advisory content/range/severity changed; exception expired');
-    if (!context.patch || context.patch.basePackage !== 'braces@3.0.3' || context.patch.policySha256 !== objectDigest(context.policy) || context.patch.patchSpecSha256 !== e.patchSpecSha256 || context.patch.patchScriptSha256 !== e.patchScriptSha256 || context.patch.installedPostimageSetSha256 !== e.installedPostimageSetSha256 || context.patch.dependencyGraphSha256 !== e.dependencyGraphSha256) throw new Error('Approved patch identity mismatch');
+    if (!context.patch || context.patch.basePackage !== 'braces@3.0.3' || context.patch.baseIntegrity !== 'sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==' || context.patch.policySha256 !== objectDigest(context.policy) ||
+        ['patchSpecSha256', 'patchScriptSha256', 'installedPostimageSetSha256', 'securitySuiteSha256', 'advisorySha256', 'dependencyGraphSha256'].some(key => context.patch[key] !== e[key])) throw new Error('Approved patch identity mismatch');
     if (context.security?.exitCode !== 0 || context.security?.testsPassed !== 32 || context.security?.suiteSha256 !== e.securitySuiteSha256) throw new Error('Current security regressions failed/missing');
     if (context.fresh?.ok !== true || context.fresh?.gitCommit !== context.git.gitCommit || context.fresh?.sourceSha256 !== context.sourceSha256 ||
         context.fresh?.installedPostimageSetSha256 !== context.patch.installedPostimageSetSha256 || context.fresh?.testsPassed !== 32 || context.fresh?.installExitCode !== 0 || !Number.isFinite(Date.parse(context.fresh?.verifiedAt))) throw new Error('Current clean fresh install integrity failed/missing');
     return { ok: true, governanceResult: 'CONDITIONAL PASS', securityAudit: summaries,
-      securityException: { applied: true, id: ADVISORY, type: e.type, ownerApproved: true, temporary: true, releaseLine: e.releaseLine,
+      securityException: { applied: true, id: ADVISORY, type: e.type, ownerApproved: true, temporary: true,
+        governanceMode: e.governanceMode, versionBinding: e.versionBinding, projectScope: e.projectScope,
         ...context.patch, verifiedAt: new Date().toISOString(), freshInstall: context.fresh }, errors };
   } catch (error) { errors.push(error.message); }
   return { ok: false, governanceResult: 'FAIL CLOSED', securityAudit: summaries, securityException: { applied: false }, errors };
@@ -132,9 +146,16 @@ export function validateSecurityManifest(manifest, root = process.cwd(), require
         canonical(a.rootFull.advisories) !== canonical([ADVISORY]) ||
         canonical(a.rootFull.affectedPackages) !== canonical(Object.keys(baseline).sort()) ||
         e.applied !== true || e.id !== ADVISORY || e.type !== approved.type || e.ownerApproved !== true || e.temporary !== true ||
-        manifest.appVersion !== approved.releaseLine.appVersion || manifest.versionCode !== approved.releaseLine.versionCode ||
-        canonical(e.releaseLine) !== canonical(approved.releaseLine) || !Number.isFinite(Date.parse(e.verifiedAt))) throw new Error('Invalid exact exception manifest');
-    for (const [key,value] of Object.entries(expected)) if (e[key] !== value) throw new Error(`Manifest patch identity ${key} mismatch`);
+        !Number.isFinite(Date.parse(e.verifiedAt))) throw new Error('Invalid exact exception manifest');
+    const historical = !required && e.governanceMode === undefined && e.releaseLine?.appVersion === '1.0.59' && e.releaseLine?.versionCode === 60 && manifest.appVersion === '1.0.59' && manifest.versionCode === 60;
+    if (historical) {
+      if (!/^[a-f0-9]{64}$/.test(e.policySha256 ?? '')) throw new Error('Historical policy identity missing');
+    } else {
+      validateStandingScope(approved, manifest, projectIdentity(root));
+      if (e.governanceMode !== approved.governanceMode || e.versionBinding !== approved.versionBinding || canonical(e.projectScope) !== canonical(approved.projectScope) || Object.hasOwn(e, 'releaseLine')) throw new Error('Standing manifest policy scope mismatch');
+    }
+    // Legacy metadata remains readable, never eligible for current required/live certification.
+    for (const [key,value] of Object.entries(expected)) if (!(historical && key === 'policySha256') && e[key] !== value) throw new Error(`Manifest patch identity ${key} mismatch`);
     if (e.freshInstall?.ok !== true || e.freshInstall?.testsPassed !== 32 || e.freshInstall?.installExitCode !== 0 || !Number.isFinite(Date.parse(e.freshInstall?.verifiedAt)) || e.freshInstall?.gitCommit !== manifest.gitCommit ||
         e.freshInstall?.sourceSha256 !== manifest.sourceSha256 || e.freshInstall?.installedPostimageSetSha256 !== expected.installedPostimageSetSha256) throw new Error('Manifest fresh identity mismatch');
     return [];

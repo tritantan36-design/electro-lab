@@ -1,5 +1,9 @@
 # Stable preparation checklist
 
+## Security Exception Governance v2 — implementation, 2026-10-04
+
+Owner-approved temporary standing policy now binds this exact project/1.x family and canonical security facts, not each app patch version/vc. Version change alone no longer expires it; drift/revocation/2.x/official fix still blocks. Current full/live/fresh verification pending; this phase builds no Release/manifest/Stable archive. See [standing decision](BRACES_STANDING_VERIFIED_BACKPORT_EXCEPTION_DECISION.md) and [v2 report](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md). Governance PASS permits only restarting a new clean main/fresh Release workflow; previous artifact acceptance/offline pending unchanged.
+
 ## 1.0.60/vc61 actual gate result — 2026-10-04
 
 SOURCE COMMITTED (`2d67db9`) / ENGINEERING GATES PASS (758 tests and all six gates) / LEGACY SIGNING VERIFIED / SECURITY GOVERNANCE BLOCKED / RELEASE NOT BUILT / NOT STABLE. Root full remains exit 1 / 8 High / one advisory; other three zero. The 1.0.59/vc60-only exception was not extended. New Debug is only a verification output, not owner-accepted Release; full fresh engineering/artifact-aware Stable verification remains pending after security unblock. See [actual execution result](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md). Old exact Stable authority and offline-recovery pending are unchanged.

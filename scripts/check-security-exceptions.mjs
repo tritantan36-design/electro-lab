@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RELEASE_AUDIT_COMMANDS } from './check-drizzle-toolchain.mjs';
 import { readGit, readVersions, sourceDigest } from './release-metadata.mjs';
-import { ADVISORY, AUDIT_NAMES, approvedException, objectDigest, readJson, readSecurityPolicy, patchIdentity, evaluateSecurityException, digest } from './security-exception-policy.mjs';
+import { ADVISORY, AUDIT_NAMES, approvedException, objectDigest, readJson, readSecurityPolicy, patchIdentity, evaluateSecurityException, digest, projectIdentity } from './security-exception-policy.mjs';
 
 export function runSecurityAudits(root, evidence) {
   const results = {};
@@ -91,7 +91,7 @@ export function checkSecurityExceptions(root = process.cwd(), auditReceipts) {
       const security = runSecuritySuite(root, evidence);
       const git = readGit(root), sourceSha256 = sourceDigest(root);
       const fresh = runFreshSecurityValidation(root, policy, evidence);
-      result = evaluateSecurityException({ policy, audits, patch, advisory, latestVersion: latest.version, security, fresh, git, sourceSha256, versions: readVersions(root) });
+      result = evaluateSecurityException({ policy, audits, patch, advisory, latestVersion: latest.version, security, fresh, git, sourceSha256, versions: readVersions(root), project: projectIdentity(root) });
       if (JSON.stringify(readGit(root)) !== JSON.stringify(git) || sourceDigest(root) !== sourceSha256) throw new Error('Source/Git drift during exception verification');
     }
   } catch (error) { result = { ok: false, governanceResult: 'FAIL CLOSED', errors: [error.message], securityException: { applied: false } }; }

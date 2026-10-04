@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-04 / Security Exception Governance v2 implementation：用户文档授权将唯一braces backport例外改为本项目1.x/security-identity绑定。版本变化本身不再过期，但必须每次live/fresh完整验证，任何安全事实漂移/2.x/撤销仍FAIL CLOSED。当前验证PENDING，不生成Release；见 [standing decision](BRACES_STANDING_VERIFIED_BACKPORT_EXCEPTION_DECISION.md) 和 [v2报告](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md)。下方v1阻断和历史状态原样保留。
+
 2026-10-04 / 1.0.60/vc61实际验证收尾：源码精确提交 `2d67db9`，758测试及六工程门/diff-check PASS，批准旧签名检查PASS；root full exit1/8 High/单GHSA，另三组零。security governance FAIL CLOSED（旧例外仅1.0.59/vc60），因此停止Release，NOT STABLE。验证生成的Debug已收录统一入口，不继承旧验收。见 [实际结果](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md)。原Stable authority/hash不变，后续需安全治理新授权；下方准备段保留为执行前快照。
 
 2026-10-04 / 重新授权1.0.60/vc61：用户允许精确提交现有Insights UI/交付工具及对应测试文档、沿用旧签名执行完整验证与Release构建。当前 SOURCE PREPARATION / VALIDATION PENDING / NOT STABLE；1.0.59安全例外不延伸、新Release需独立验收。见 [本次执行记录](STABLE_1_0_60_VC61_EXECUTION_2026_10_04.md)。原Stable authority及10-03撤销历史不变。

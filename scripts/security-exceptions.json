@@ -1,5 +1,5 @@
 {
-  "policyVersion": 1,
+  "policyVersion": 2,
   "exceptions": [
     {
       "id": "GHSA-vfj7-8cjw-p6xm",
@@ -10,8 +10,10 @@
       "type": "verified-local-backport",
       "temporary": true,
       "ownerApproved": true,
-      "approvedAt": "2026-10-03",
-      "releaseLine": { "appVersion": "1.0.59", "versionCode": 60 },
+      "approvedAt": "2026-10-04",
+      "governanceMode": "standing-security-identity",
+      "versionBinding": "security-identity-only",
+      "projectScope": { "project": "electrocatalysis-lab", "packageName": "electrocatalysis-lab-pwa", "applicationId": "cn.minc.electrocatalysislab", "majorVersion": 1 },
       "patchSpecSha256": "d689e75ee5bd16a09229d5b7defd9936479f9aa447e83fc090ac8b28bf9410eb",
       "patchScriptSha256": "212ca41965a5f878c090f399c85148d0024a87e34fe76822c82be6ecce9779bd",
       "installedPostimageSetSha256": "979d174e7827d8885a3d4c38a5ed1c6cf6d60c6f2b4a8e07decdaa8434a958e8",

@@ -86,6 +86,9 @@ export function runPreflight(args = [], root = process.cwd()) {
       const m = readJson(manifestPath);
       if (canonical(m.securityAudit) !== canonical(securityGovernance.securityAudit)) errors.push('Manifest/current actual audit mapping mismatch');
       if (m.securityException.applied !== securityGovernance.securityException.applied) errors.push('Manifest/current exception applicability mismatch');
+      if (m.securityException.applied) for (const key of ['governanceMode', 'versionBinding', 'projectScope', 'policySha256']) {
+        if (canonical(m.securityException[key]) !== canonical(securityGovernance.securityException[key])) errors.push(`Manifest/current standing exception ${key} mismatch`);
+      }
     }
   }
   if (full && gates.length) {

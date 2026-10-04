@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
-import { ADVISORY, approvedException, readSecurityPolicy, readJson, patchIdentity, evaluateSecurityException, validateSecurityManifest, auditSummary, dependencyGraph } from '../../scripts/security-exception-policy.mjs';
+import { ADVISORY, approvedException, readSecurityPolicy, readJson, patchIdentity, evaluateSecurityException, validateSecurityManifest, auditSummary, dependencyGraph, projectIdentity, objectDigest } from '../../scripts/security-exception-policy.mjs';
 
 const root = process.cwd(), policy = readSecurityPolicy(root), e = approvedException(policy);
 const mapping = readJson(join(root, 'vendor/security/braces/audit-mapping-baseline.json'));
@@ -12,7 +12,7 @@ function context() {
   const patch = patchIdentity(root, policy);
   const emptyAudit = () => ({ exitCode: 0, audit: { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { ...zero } } } });
   return {
-    policy: jsonClone(policy), versions: { appVersion: '1.0.59', versionCode: 60 },
+    policy: jsonClone(policy), versions: { appVersion: '1.0.59', versionCode: 60 }, project: projectIdentity(root),
     audits: {
       rootFull: { exitCode: 1, audit: { auditReportVersion: 2, vulnerabilities: jsonClone(mapping), metadata: { vulnerabilities: { ...counts } } } },
       rootOmitDev: emptyAudit(), toolingFull: emptyAudit(), toolingOmitDev: emptyAudit(),
@@ -23,7 +23,34 @@ function context() {
     fresh: { ok: true, gitCommit: 'a'.repeat(40), sourceSha256: 'b'.repeat(64), installedPostimageSetSha256: patch.installedPostimageSetSha256, testsPassed: 32, installExitCode: 0, verifiedAt: '2026-10-03T06:00:00Z' },
   };
 }
-describe('Exact revocable patched-dependency governance (unit fixtures, not real install proof)', () => {
+describe('Standing revocable security-identity governance (unit fixtures, not real install proof)', () => {
+  it.each([['1.0.59', 60], ['1.0.60', 61], ['1.0.61', 62], ['1.1.0', 70]])('revalidates unchanged security facts across %s/vc%s', (appVersion, versionCode) => {
+    const c = context(); c.versions = { appVersion: String(appVersion), versionCode: Number(versionCode) };
+    const r = evaluateSecurityException(c);
+    expect(r.governanceResult).toBe('CONDITIONAL PASS');
+    expect(r.securityException).toMatchObject({ governanceMode: 'standing-security-identity', versionBinding: 'security-identity-only', projectScope: { majorVersion: 1 } });
+    expect(r.securityException).not.toHaveProperty('releaseLine');
+    const manifest = { ...c.versions, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: r.securityException };
+    expect(validateSecurityManifest(manifest, root, true)).toEqual([]);
+  });
+  it.each(['2.0.0', '0.9.0', '1.0.60-beta.1', '01.0.60', 'bad'])('requires review for unsupported family/context %s', (appVersion) => {
+    const c = context(); c.versions.appVersion = appVersion;
+    expect(evaluateSecurityException(c).ok).toBe(false);
+  });
+  it.each([0, -1, 1.5, 2100000001])('rejects invalid versionCode %s as context', (versionCode) => {
+    const c = context(); c.versions.versionCode = versionCode;
+    expect(evaluateSecurityException(c).ok).toBe(false);
+  });
+  it.each(['project', 'packageName', 'applicationId'])('rejects another project identity: %s', (field) => {
+    const c = context(); c.project[field as keyof typeof c.project] = 'other';
+    expect(evaluateSecurityException(c).ok).toBe(false);
+  });
+  it('cannot broaden the single project/major policy or reinstate releaseLine', () => {
+    for (const patch of [{ projectScope: { ...e.projectScope, majorVersion: 2 } }, { projectScope: { ...e.projectScope, project: 'other' } }, { releaseLine: { appVersion: '1.0.60', versionCode: 61 } }, { governanceMode: 'allow-high' }, { versionBinding: 'any-version' }]) {
+      expect(() => approvedException({ ...policy, exceptions: [{ ...e, ...patch }] })).toThrow();
+    }
+    expect(objectDigest(policy)).not.toBe('fe8274b795434382d1ffc220de41fb130ce92352c7961ae21c82e5c9f18baabc');
+  });
   it('only exact advisory is eligible; keeps exit 1 and raw input unchanged', () => {
     const c = context(), before = JSON.stringify(c.audits);
     const result = evaluateSecurityException(c);
@@ -37,7 +64,7 @@ describe('Exact revocable patched-dependency governance (unit fixtures, not real
     const r = evaluateSecurityException(c);
     expect(r.ok).toBe(true); expect(r.governanceResult).toBe('NORMAL PASS'); expect(r.securityException.applied).toBe(false);
   });
-  it.each(['extra-high', 'different-advisory', 'unrelated-chain', 'critical', 'low', 'wrong-version', 'future-release', 'patch-hash', 'postimage-set', 'advisory-changed', 'range-changed', 'severity-changed', 'official-release', 'first-patched-version', 'graph-changed', 'tests-failed', 'fresh-failed', 'old-receipt', 'production-nonzero', 'tooling-nonzero', 'revoked'])('rejects / expires: %s', kind => {
+  it.each(['extra-high', 'different-advisory', 'unrelated-chain', 'critical', 'low', 'moderate', 'wrong-version', 'cross-major', 'patch-hash', 'spec-hash', 'suite-hash', 'policy-hash', 'integrity', 'postimage-set', 'advisory-hash', 'advisory-changed', 'range-changed', 'severity-changed', 'official-release', 'first-patched-version', 'graph-changed', 'tests-failed', 'fresh-failed', 'old-receipt', 'old-source-receipt', 'fresh-install-failed', 'production-nonzero', 'tooling-nonzero', 'tooling-production-nonzero', 'revoked'])('rejects / expires: %s', kind => {
     const c = context();
     const addFinding = (severity: string) => {
       c.audits.rootFull.audit.vulnerabilities.unrelated = { ...jsonClone(mapping.braces), name: 'unrelated', severity, via: [{ ...mapping.braces.via[0], url: 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc' }] };
@@ -47,11 +74,17 @@ describe('Exact revocable patched-dependency governance (unit fixtures, not real
     if (kind === 'extra-high') addFinding('high');
     if (kind === 'critical') addFinding('critical');
     if (kind === 'low') addFinding('low');
+    if (kind === 'moderate') addFinding('moderate');
     if (kind === 'different-advisory') c.audits.rootFull.audit.vulnerabilities.braces.via[0].url = 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc';
     if (kind === 'unrelated-chain') c.audits.rootFull.audit.vulnerabilities.vinext.via = ['unrelated'];
     if (kind === 'wrong-version') c.patch.basePackage = 'braces@3.0.4';
-    if (kind === 'future-release') c.versions = { appVersion: '1.0.60', versionCode: 61 };
+    if (kind === 'cross-major') c.versions = { appVersion: '2.0.0', versionCode: 61 };
     if (kind === 'patch-hash') c.patch.patchScriptSha256 = 'f'.repeat(64);
+    if (kind === 'spec-hash') c.patch.patchSpecSha256 = 'f'.repeat(64);
+    if (kind === 'suite-hash') c.patch.securitySuiteSha256 = 'f'.repeat(64);
+    if (kind === 'policy-hash') c.patch.policySha256 = 'f'.repeat(64);
+    if (kind === 'integrity') c.patch.baseIntegrity = 'unknown';
+    if (kind === 'advisory-hash') c.patch.advisorySha256 = 'f'.repeat(64);
     if (kind === 'postimage-set') c.patch.installedPostimageSetSha256 = 'f'.repeat(64);
     if (kind === 'advisory-changed') c.advisory.description += 'changed';
     if (kind === 'range-changed') c.advisory.vulnerabilities[0].vulnerable_version_range = '<=3.0.4';
@@ -62,8 +95,11 @@ describe('Exact revocable patched-dependency governance (unit fixtures, not real
     if (kind === 'tests-failed') c.security.exitCode = 1;
     if (kind === 'fresh-failed') c.fresh.ok = false;
     if (kind === 'old-receipt') c.fresh.gitCommit = 'f'.repeat(40);
+    if (kind === 'old-source-receipt') c.fresh.sourceSha256 = 'f'.repeat(64);
+    if (kind === 'fresh-install-failed') c.fresh.installExitCode = 1;
     if (kind === 'production-nonzero') c.audits.rootOmitDev = jsonClone(c.audits.rootFull);
     if (kind === 'tooling-nonzero') c.audits.toolingFull = jsonClone(c.audits.rootFull);
+    if (kind === 'tooling-production-nonzero') c.audits.toolingOmitDev = jsonClone(c.audits.rootFull);
     if (kind === 'revoked') c.policy.exceptions[0].ownerApproved = false;
     expect(evaluateSecurityException(c).ok).toBe(false);
   });
@@ -117,6 +153,22 @@ describe('Exact revocable patched-dependency governance (unit fixtures, not real
     expect(validateSecurityManifest(hidden, root, true)).not.toEqual([]);
     expect(validateSecurityManifest({}, root, true)).not.toEqual([]);
     expect(validateSecurityManifest({}, root, false)).toEqual([]); // old manifests not rewritten
+  });
+  it('reads legacy version-bound metadata only as historical, not a current standing approval', () => {
+    const c = context(), r = evaluateSecurityException(c);
+    const legacy = { ...r.securityException, releaseLine: { appVersion: '1.0.59', versionCode: 60 }, policySha256: 'fe8274b795434382d1ffc220de41fb130ce92352c7961ae21c82e5c9f18baabc' };
+    delete legacy.governanceMode; delete legacy.versionBinding; delete legacy.projectScope;
+    const m = { ...c.versions, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: legacy };
+    expect(validateSecurityManifest(m, root, false)).toEqual([]);
+    expect(validateSecurityManifest(m, root, true)).not.toEqual([]);
+    expect(validateSecurityManifest({ ...m, appVersion: '1.0.60', versionCode: 61 }, root, false)).not.toEqual([]);
+  });
+  it.each(['governanceMode', 'versionBinding', 'projectScope', 'policySha256', 'sourceSha256'])('current manifest fails standing identity drift: %s', (field) => {
+    const c = context(), r = evaluateSecurityException(c);
+    const m = { ...c.versions, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: jsonClone(r.securityException) };
+    if (field === 'sourceSha256') m.sourceSha256 = 'f'.repeat(64);
+    else delete m.securityException[field as keyof typeof m.securityException];
+    expect(validateSecurityManifest(m, root, true)).not.toEqual([]);
   });
   it('preflight and generator execute live validator, not a receipt-file bypass', () => {
     const preflight = readFileSync('scripts/release-preflight.mjs', 'utf8'), generator = readFileSync('scripts/release-manifest.mjs', 'utf8');
