@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-04 / 重新启动1.0.60/vc61 Release完成：clean `e0964a3` 的main/fresh各790测试及全部门通过，真实旧签名non-debuggable Release已冻结；新manifest/独立检查/artifact-aware Stable full PASS，standing exception CONDITIONAL PASS（root full真实exit1/8 High/单GHSA，另三组零）。新APK SHA **25ae2c9685a0aaefd9483244dad28922998ccbd3b772815170131e28a58cb63d**，统一入口 `outputs/apk/INDEX.md` / `LATEST_RELEASE_CANDIDATE.json`。**VERIFIED SIGNED RELEASE CANDIDATE / READY FOR EXACT-ARTIFACT DEVICE ACCEPTANCE**，尚非新accepted Stable；旧18a53e authority及offline pending不变，无tag/push/公开发布。见 [本轮Release报告](RELEASE_1_0_60_VC61_RESTART_VERIFICATION_REPORT.md)。
+
 2026-10-04 / Governance v2最终PASS：实现 `8be060a`，790测试及全部工程门/npm ls/图像检查PASS，实时standing validator CONDITIONAL PASS；root full真实exit1/8 High/单GHSA，另三组零；新独立fresh npm ci/五postimage/32安全回归/源码身份PASS。**SECURITY EXCEPTION GOVERNANCE V2 VERIFIED / STANDING VERIFIED-BACKPORT EXCEPTION ACTIVE / READY TO RESTART 1.0.60/vc61 RELEASE WORKFLOW**。本阶段无Release/manifest/Stable归档/真机/tag/push，旧authority与offline pending不变。见 [最终报告](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md)。下方实施PENDING和v1阻断均为历史快照。
 
 2026-10-04 / Security Exception Governance v2 implementation：用户文档授权将唯一braces backport例外改为本项目1.x/security-identity绑定。版本变化本身不再过期，但必须每次live/fresh完整验证，任何安全事实漂移/2.x/撤销仍FAIL CLOSED。当前验证PENDING，不生成Release；见 [standing decision](BRACES_STANDING_VERIFIED_BACKPORT_EXCEPTION_DECISION.md) 和 [v2报告](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md)。下方v1阻断和历史状态原样保留。

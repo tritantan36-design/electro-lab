@@ -1,5 +1,15 @@
 # Stable preparation checklist
 
+## 1.0.60/vc61 restarted Release candidate — verified, 2026-10-04
+
+**VERIFIED SIGNED RELEASE CANDIDATE / STANDING EXCEPTION VALID / READY FOR EXACT-ARTIFACT DEVICE ACCEPTANCE.** Clean build `e0964a3`, new main/fresh each 790 tests and full gates PASS; approved old-key non-debuggable Release exact SHA `25ae2c9685a0aaefd9483244dad28922998ccbd3b772815170131e28a58cb63d`, new truthful manifest and independent comparisons/artifact-aware Stable full PASS. Root full preserves actual exit1/8 High/single advisory; other three zero, new standing live/fresh validation CONDITIONAL PASS. See [Release report](RELEASE_1_0_60_VC61_RESTART_VERIFICATION_REPORT.md) and unified `outputs/apk/LATEST_RELEASE_CANDIDATE.json`.
+
+- [x] Restarted clean main/full independent fresh npm ci/full engineering, no older interrupted receipts reused.
+- [x] Approved legacy Release, exact frozen bytes, new manifest/lineage/current standing audits and full artifact verification.
+- [ ] Exact-SHA owner overlay/data/function device acceptance for 25ae2c...; old Debug/1.0.59 PASS not substituted.
+- [ ] Subsequent authorized exact-artifact Local Stable closeout/archive; current authority still original 18a53e... .
+- [ ] Offline recovery PENDING / NOT VERIFIED; no public/immutable readiness, tag/push/distribution.
+
 ## Security Exception Governance v2 — actual PASS, 2026-10-04
 
 **SECURITY EXCEPTION GOVERNANCE V2 VERIFIED / STANDING VERIFIED-BACKPORT EXCEPTION ACTIVE / READY TO RESTART 1.0.60/vc61 RELEASE WORKFLOW.** Clean implementation `8be060a`, 790 tests/all six engineering gates/diff/npm ls/image harness PASS. Current live advisory/registry/identity/audits and a new independent clean fresh npm ci/postinstall/32 tests/source binding PASS. Root full is still actual exit 1 / 8 High / one advisory; other three zero. App version alone no longer expires approval, but security fact drift/project-major/revocation/fix always does. See [final v2 report](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md).
