@@ -1,5 +1,15 @@
 # Stable preparation checklist
 
+## Security Exception Governance v2 — actual PASS, 2026-10-04
+
+**SECURITY EXCEPTION GOVERNANCE V2 VERIFIED / STANDING VERIFIED-BACKPORT EXCEPTION ACTIVE / READY TO RESTART 1.0.60/vc61 RELEASE WORKFLOW.** Clean implementation `8be060a`, 790 tests/all six engineering gates/diff/npm ls/image harness PASS. Current live advisory/registry/identity/audits and a new independent clean fresh npm ci/postinstall/32 tests/source binding PASS. Root full is still actual exit 1 / 8 High / one advisory; other three zero. App version alone no longer expires approval, but security fact drift/project-major/revocation/fix always does. See [final v2 report](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md).
+
+- [x] Exact scoped owner standing decision and new v2 policy identity, without repinning patch/security facts.
+- [x] Current main engineering/live/fresh security validation with truthful audit receipts.
+- [ ] Restart new clean main/fresh full Release workflow; do not resume former interrupted state.
+- [ ] New Release/manifest/artifact verification/exact-artifact device acceptance, not performed in this phase.
+- [ ] Offline recovery PENDING / NOT VERIFIED; no public/immutable distribution claim or tag/push authorization.
+
 ## Security Exception Governance v2 — implementation, 2026-10-04
 
 Owner-approved temporary standing policy now binds this exact project/1.x family and canonical security facts, not each app patch version/vc. Version change alone no longer expires it; drift/revocation/2.x/official fix still blocks. Current full/live/fresh verification pending; this phase builds no Release/manifest/Stable archive. See [standing decision](BRACES_STANDING_VERIFIED_BACKPORT_EXCEPTION_DECISION.md) and [v2 report](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md). Governance PASS permits only restarting a new clean main/fresh Release workflow; previous artifact acceptance/offline pending unchanged.

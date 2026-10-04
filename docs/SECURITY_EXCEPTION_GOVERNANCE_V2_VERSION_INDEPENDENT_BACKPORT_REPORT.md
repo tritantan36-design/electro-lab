@@ -21,3 +21,50 @@ Targeted governance/release suite initially passed 95 tests; typecheck passed. E
 ## Verification status before implementation commit
 
 Implementation and targeted tests completed; complete current engineering/audit/live/fresh validation PENDING. This section is a preparation snapshot, not a final PASS. Actual results will be appended after the clean implementation commit. No Release/Stable production is authorized in this phase.
+
+## Final actual verification — PASS
+
+Implementation commit `8be060a37ead3e279ae771254c1214b5061f0efb`, exactly 11 governance/script/test/documentation paths; cached diff-check passed. Implementation was clean and known throughout current engineering/live/fresh verification. Executable source SHA256 `74e53fbbd96713edfa019649b7f63881951efe0c5e8f76bb27ac34226ddd2828`, electrocatalysis-source-v2-lf, matches independent fresh source exactly.
+
+| Actual gate | Result |
+| --- | --- |
+| Full tests | exit 0; 66 files / 790 tests |
+| lint / typecheck | each exit 0 |
+| Web / mobile builds | each exit 0 |
+| Android Debug | exit 0; verification Debug only |
+| git diff --check | exit 0 |
+| npm ls --depth=0 | exit 0 |
+| local image/actual Worker harness | exit 0 |
+| Four audits + current live standing validator in full preflight | exit 0 overall governance; CONDITIONAL PASS, not npm audit clean |
+| Stable without manifest/full negative guard | expected refusal, no engineering gates executed |
+
+All gate exits and exact new standing metadata are retained in `.release-work/governance-v2-20261004/FULL_VERIFICATION.json`, with npm-ls/local-images logs alongside. Existing large chunks, Gradle flatDir/deprecation warnings remain truthful warnings, not silently fixed.
+
+### Actual audits and live upstream
+
+New raw audits: `.release-work/preflight-audits-KLytnC/`.
+
+| Audit | Exit | Findings | Advisory |
+| --- | --- | --- | --- |
+| root full | 1 | 8 High affected package entries | GHSA-vfj7-8cjw-p6xm only |
+| root omit-dev | 0 | zero | none |
+| tooling full | 0 | zero | none |
+| tooling omit-dev | 0 | zero | none |
+
+Eight propagated entries are not eight independent advisories. Exact chain and canonical audit mapping matched; no raw npm output was modified. Live [official GitHub advisory](https://api.github.com/advisories/GHSA-vfj7-8cjw-p6xm) and [npm latest](https://registry.npmjs.org/braces/latest) were queried anew: semantic baseline matched, package latest remained 3.0.3, every first_patched_version was null. No official newer/fixed version detected in this run, not a promise of future absence. Current installed integrity/spec/script/five postimages/aggregate/suite/graph and new policy hash matched.
+
+### New independent fresh evidence
+
+`.release-work/security-exception-xTAUbp/` contains live-advisory/registry-latest JSON, current/fresh suite logs, fresh-install.log, fresh-receipt.json, bounded fresh security receipts and RESULT.json. New independent detached checkout used implementation commit, actual npm ci/postinstall exit 0, no inherited installed node_modules, installed postimage aggregate exact, fresh/current 32 security regressions PASS. Fresh receipt binds commit `8be060a...`, source `74e53fbb...`, verifiedAt `2026-10-04T13:26:23.962Z`; final live CONDITIONAL PASS at `2026-10-04T13:26:38.730Z` (21:26 Asia/Shanghai). No stale receipt supplied to the CLI.
+
+The temporary owned checkout/installation was removed by the validator only after identity checks and evidence preservation. Existing historical/prunable worktree registrations were not pruned or modified as unrelated cleanup. Fresh security installation is not full fresh Release engineering; next Release workflow must still perform that independent full sequence.
+
+### History and final boundary
+
+Original Stable artifact SHA256 remains `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`, original manifest byte SHA256 remains `4e2b9ea6887b53dcef5ad1fe9ffa6f55e05dde44ff72dcd79e61fe40770d9dd0`. Old v1 decision, reports and manifest bytes were not edited. No new dependency/lock/patch/suite/scientific/data/schema/UI/version/signing change occurred. Current app stays 1.0.60/vc61; old signing identity remains active, new RSA deferred.
+
+This report/index/checklist closeout is docs-only, precisely staged separately. The tested build/source commit is the implementation commit above; docs-only closeout must not be mistaken for artifact certification. Final clean Git/source digest is checked after closeout. No assembleRelease, new Release manifest, Stable archive, device acceptance, tag/push or public distribution. Offline recovery remains PENDING / NOT VERIFIED.
+
+**SECURITY EXCEPTION GOVERNANCE V2 VERIFIED / STANDING VERIFIED-BACKPORT EXCEPTION ACTIVE / READY TO RESTART 1.0.60 / vc61 RELEASE WORKFLOW.**
+
+Restart from the new clean baseline → current engineering/audits/standing validation → independent fresh npm ci/full gates → authorized old-signed Release → new manifest/artifact verification → exact-artifact device acceptance. Do not continue the former interrupted state or infer a new Stable from this governance verdict.
