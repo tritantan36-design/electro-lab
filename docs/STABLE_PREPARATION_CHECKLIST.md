@@ -1,5 +1,9 @@
 # Stable preparation checklist
 
+## 1.0.61/vc62 actual gate result — 2026-10-09
+
+**SOURCE COMMITTED / ENGINEERING GATES PASS / SECURITY GOVERNANCE FAIL CLOSED / RELEASE BLOCKED / NOT NEW ACCEPTED STABLE.** Source `12fa723`, canonical 1.0.61/vc62, 816 regression tests and clean main six engineering gates/diff PASS; legacy readiness PASS. Root full now exit1/14 High+1 Critical and production audit exit1/2 High (next/source-map-js); both tooling audits zero. Existing braces exception cannot cover new facts. New independent security-only fresh npm ci/32 tests PASS; fresh full engineering/Release/manifest/artifact full/device acceptance NOT EXECUTED. No new candidate or Stable promotion. Separate targeted security remediation authorization needed; see [actual report](RELEASE_1_0_61_VC62_VERIFICATION_REPORT.md). Accepted18a53e authority/offline PENDING/no tag-push-public restrictions unchanged. Below are historical preparation records.
+
 ## 1.0.61/vc62 authorized preparation — 2026-10-08
 
 - [x] Owner authorized precise source commit, version increase and legacy-signature Release workflow.

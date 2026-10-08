@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-09 / 1.0.61/vc62实际发布阻断：精确源码提交 `12fa723`，816测试与clean main全部六工程门/diff PASS，旧签名readiness PASS；最新审计root full exit1/14 High+1 Critical、omit-dev exit1/2 High，tooling两组零。仅安全fresh npm ci/32回归PASS，不等于fresh full工程验证。安全门FAIL CLOSED，未生成新Release/manifest或晋升Stable，旧authority/offline pending保持。需另行授权定向依赖修复后重新启动发布。见[实际发布记录](RELEASE_1_0_61_VC62_VERIFICATION_REPORT.md)。下方准备段保留为历史状态。
+
 2026-10-08 / 用户确认启动1.0.61/vc62：精确提交标曲管理本轮修改，执行clean main/fresh验证与旧签名Release构建。当前验证PENDING，不继承旧APK的验收。新exact artifact真机验收前不晋升Stable；现有18a53e authority与offline recovery PENDING保持。见[本轮发布记录](RELEASE_1_0_61_VC62_VERIFICATION_REPORT.md)。
 
 2026-10-08 / 一级标曲入口进一步复用反应模板分组列表：四项合并同一圆角卡，增加青绿图标，三层导航/绿色新建/灰字页尾保持；新建与修改表单含标准点、拟合指标统一标签14px/数值19px层级。当前浏览器UI迭代，无新APK或Release，真机待验。验证记录见[交互收口报告](CALIBRATION_MANAGEMENT_INTERACTION_CLOSEOUT_REPORT.md)最新反馈段。
