@@ -16,6 +16,11 @@ await db.experimentDrafts.put({ ...experimentInput, reactionTemplateId, id: "act
 
 const managementTest = {
   draft: () => db.experimentDrafts.get("active"),
+  curves: () => db.standardCurves.toArray(),
+  failNextCurveSave: () => {
+    const fail = () => { db.standardCurves.hook("creating").unsubscribe(fail); throw new Error("injected UI curve save failure"); };
+    db.standardCurves.hook("creating").subscribe(fail);
+  },
   back: () => appBackController.handle(async () => { throw new Error("unexpected exit"); }),
   invalidateCurve: () => db.standardCurves.update("shortcut-historical-195", { isActive: false, status: "archived", isDefault: false }),
   removeReaction: (id: string) => db.reactionTemplates.delete(id),

@@ -296,7 +296,8 @@ describe("mobile app startup rendering", () => {
       />,
     );
 
-    expect(html).toContain("由标准点新建标曲");
+    expect(html).toContain('class="page-title compact-title">标准点拟合</h1>');
+    expect(html).toContain("标准点拟合");
     expect(html).toContain("标准点");
     expect(html).toContain("拟合结果");
     expect(html).not.toContain("斜率 k");
@@ -315,10 +316,16 @@ describe("mobile app startup rendering", () => {
       />,
     );
 
-    expect(html).toContain("手动新增标曲");
+    expect(html).toContain('class="page-title compact-title">手动输入参数</h1>');
+    expect(html).toContain("手动输入参数");
     expect(html).toContain("斜率 k");
     expect(html).toContain("截距 b");
-    expect(html).toContain("无原始标准点");
+    expect(html).toContain("标曲参数");
+    expect(html).not.toContain("参数结果");
+    expect(html).not.toContain("无原始标准点");
+    expect(html).not.toContain("保存后自动成为当前标曲");
+    expect(html).not.toContain("历史实验不变");
+    expect(html.match(/<section class="card"/g)).toHaveLength(2);
   });
 });
 

@@ -79,7 +79,8 @@ describe("Android Back priority", () => {
     expect(readFileSync("src/ui/pages/RecordDetailPage.tsx", "utf8")).toContain('useBackLayer("internal", onBack)');
     const app = readFileSync("src/app/ElectroCatalysisApp.tsx", "utf8");
     expect(app).toContain("useEffect(() => startAndroidBackListener(appBackController.handle), [])");
-    expect((readFileSync("src/ui/settings/SettingsPageContent.tsx", "utf8").match(/useBackLayer\("editor", onBack\)/g) ?? [])).toHaveLength(2);
+    expect((readFileSync("src/ui/settings/SettingsPageContent.tsx", "utf8").match(/const session = useCurveEditorSession/g) ?? [])).toHaveLength(2);
+    expect(readFileSync("src/ui/settings/useCurveEditorSession.tsx", "utf8")).toContain('useBackLayer("editor", requestBack)');
   });
 });
 

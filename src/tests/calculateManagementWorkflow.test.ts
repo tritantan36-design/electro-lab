@@ -56,6 +56,39 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
 
+  it("curve editor Android Back confirms discard, failure retains input/DB, retry refreshes Calculate without changing draft", async () => {
+    const before = await draft();
+    const curves = await page.evaluate(() => window.managementTest.curves());
+    await openCurve();
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    await page.locator(".calibration-summary-card").first().click();
+    await page.getByRole("button", { name: "基于此修改", exact: true }).click();
+    const slope = page.locator(".form-row").filter({ hasText: "斜率 k" }).locator("input");
+    await slope.fill("0.456");
+    await back();
+    await page.getByRole("dialog", { name: "放弃未保存的修改？" }).getByRole("button", { name: "取消", exact: true }).last().click();
+    expect(await slope.inputValue()).toBe("0.456");
+    await page.evaluate(() => window.managementTest.failNextCurveSave());
+    await page.getByRole("button", { name: "保存为新版本", exact: true }).click();
+    await page.getByText("标曲未能保存，请重试；未保存的输入已保留", { exact: true }).waitFor();
+    expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
+    expect(await slope.inputValue()).toBe("0.456");
+    await page.getByRole("button", { name: "保存为新版本", exact: true }).click();
+    await page.waitForSelector(".calibration-detail-page");
+    await back(); await page.waitForSelector(".calibration-manager");
+    await back(); await returned("curves-primary");
+    expect(await draft()).toEqual(before);
+    expect(await page.locator(".advanced").first().textContent()).toContain("0.456");
+    await page.locator('[data-management-return="curves-primary"]').click();
+    // An already-open unsaved advanced draft keeps its exact selected curve,
+    // as required by the management shortcut contract; Cancel then reopen
+    // initializes a fresh no-ID draft from the newly current curve.
+    expect(await page.getByRole("dialog").locator(".current-curve-row").textContent()).toContain("0.2929");
+    await page.getByRole("dialog").getByRole("button", { name: "取消", exact: true }).click();
+    await page.locator('[data-management-return="curves-primary"]').click();
+    expect(await page.getByRole("dialog").locator(".current-curve-row").textContent()).toContain("0.456");
+  });
+
   it.each(["no2-to-nh3", "no3-to-nh3", "no2-to-oxime", "no3-to-oxime"])("%s scopes all three managers and returns unchanged draft", async (id) => {
     await load(id);
     const before = await draft();
@@ -145,8 +178,8 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
     await openCurve("primary", peak);
     await page.getByRole("button", { name: "管理标曲", exact: true }).click();
     expect(await page.getByRole("heading", { level: 1 }).textContent()).toContain(`${peak} ppm`);
-    const cards = await page.locator(".curve-card-head").allTextContents();
-    expect(cards.every((text: string) => text.includes(`${peak} ppm`))).toBe(true);
+    expect(await page.locator(`[data-curve-group="${peak}"] .calibration-summary-card`).count()).toBeGreaterThan(0);
+    expect(await page.locator(`[data-curve-group="${peak === "1.35" ? "1.95" : "1.35"}"]`).count()).toBe(0);
     await back(); await returned("curves-primary");
     await page.locator('[data-management-return="curves-primary"]').click();
     await page.getByRole("dialog").locator(".current-curve-row").filter({ hasText: `${peak} ppm` }).click();

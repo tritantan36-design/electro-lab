@@ -1,5 +1,15 @@
 # Current documentation index
 
+2026-10-08 / 用户确认启动1.0.61/vc62：精确提交标曲管理本轮修改，执行clean main/fresh验证与旧签名Release构建。当前验证PENDING，不继承旧APK的验收。新exact artifact真机验收前不晋升Stable；现有18a53e authority与offline recovery PENDING保持。见[本轮发布记录](RELEASE_1_0_61_VC62_VERIFICATION_REPORT.md)。
+
+2026-10-08 / 一级标曲入口进一步复用反应模板分组列表：四项合并同一圆角卡，增加青绿图标，三层导航/绿色新建/灰字页尾保持；新建与修改表单含标准点、拟合指标统一标签14px/数值19px层级。当前浏览器UI迭代，无新APK或Release，真机待验。验证记录见[交互收口报告](CALIBRATION_MANAGEMENT_INTERACTION_CLOSEOUT_REPORT.md)最新反馈段。
+
+2026-10-08 / 人工预览反馈：标曲管理调整为类型名称→当前/历史列表→独立详情三层，首页恢复横向绿色新建按钮，第二层保持原布局；创建方式标题、绿色加点、类型分隔线及详情顶部字号等反馈已落实。追加45项导航/快捷入口/契约测试及静态检查通过，当前仅浏览器UI迭代，未重建APK/Release、未提交或变更Stable。见[交互收口报告](CALIBRATION_MANAGEMENT_INTERACTION_CLOSEOUT_REPORT.md)的反馈补充，下方首轮总览摘要描述为历史状态。
+
+2026-10-08 / 标曲管理交互收口：四类三行摘要→独立详情→版本化编辑，列表去动作/Tag/ID/说明，手动两卡、拟合去重复标准点区，新建无历史提示。沿用上一轮原子保存事务，科学逻辑/schema/版本/签名未改。68文件/816测试及全部工程门PASS，仅Debug编译；未提交、无Release或Stable变更，真机仍PENDING。见[交互收口报告](CALIBRATION_MANAGEMENT_INTERACTION_CLOSEOUT_REPORT.md)。下方同日上轮描述为历史实施记录。
+
+2026-10-08 / 模板与标曲管理：紧凑两主卡、名称/公式优先及规则置底；当前/历史预填编辑总是新ID、新版本，复用Dexie原子保存，历史参数/实验快照不变。67文件/805测试及全部工程门通过；未提交、未bump、未生成Release或晋升Stable，真机验收仍pending。见 [模板与标曲执行报告](TEMPLATE_AND_CALIBRATION_MANAGEMENT_UI_VERSIONING_REPORT.md)。本轮开发源码不继承下方exact RC/Local Stable验收。
+
 2026-10-04 / 重新启动1.0.60/vc61 Release完成：clean `e0964a3` 的main/fresh各790测试及全部门通过，真实旧签名non-debuggable Release已冻结；新manifest/独立检查/artifact-aware Stable full PASS，standing exception CONDITIONAL PASS（root full真实exit1/8 High/单GHSA，另三组零）。新APK SHA **25ae2c9685a0aaefd9483244dad28922998ccbd3b772815170131e28a58cb63d**，统一入口 `outputs/apk/INDEX.md` / `LATEST_RELEASE_CANDIDATE.json`。**VERIFIED SIGNED RELEASE CANDIDATE / READY FOR EXACT-ARTIFACT DEVICE ACCEPTANCE**，尚非新accepted Stable；旧18a53e authority及offline pending不变，无tag/push/公开发布。见 [本轮Release报告](RELEASE_1_0_60_VC61_RESTART_VERIFICATION_REPORT.md)。
 
 2026-10-04 / Governance v2最终PASS：实现 `8be060a`，790测试及全部工程门/npm ls/图像检查PASS，实时standing validator CONDITIONAL PASS；root full真实exit1/8 High/单GHSA，另三组零；新独立fresh npm ci/五postimage/32安全回归/源码身份PASS。**SECURITY EXCEPTION GOVERNANCE V2 VERIFIED / STANDING VERIFIED-BACKPORT EXCEPTION ACTIVE / READY TO RESTART 1.0.60/vc61 RELEASE WORKFLOW**。本阶段无Release/manifest/Stable归档/真机/tag/push，旧authority与offline pending不变。见 [最终报告](SECURITY_EXCEPTION_GOVERNANCE_V2_VERSION_INDEPENDENT_BACKPORT_REPORT.md)。下方实施PENDING和v1阻断均为历史快照。

@@ -1,4 +1,4 @@
-import type { ExperimentRecord } from "@/src/types/domain";
+import type { ExperimentRecord, StandardCurve } from "@/src/types/domain";
 import { createRoot } from "react-dom/client";
 import { ElectroCatalysisApp } from "@/src/app/ElectroCatalysisApp";
 import { db, ensureSeedData } from "@/src/database/db";
@@ -33,6 +33,7 @@ await db.standardCurves.put({ ...defaultStandardCurves.find((curve) => curve.oxi
 writePreference("electro-insight-reaction", "no2-to-oxime");
 writePreference("electro-insight-catalyst", "A");
 writePreference("electro-insight-range", "all");
-declare global { interface Window { phase7eRecords: () => Promise<ExperimentRecord[]> } }
+declare global { interface Window { phase7eRecords: () => Promise<ExperimentRecord[]>; phase7eCurves: () => Promise<StandardCurve[]> } }
 window.phase7eRecords = () => db.experimentRecords.toArray();
+window.phase7eCurves = () => db.standardCurves.toArray();
 createRoot(document.getElementById("root")!).render(<ElectroCatalysisApp />);

@@ -1,5 +1,14 @@
 # Stable preparation checklist
 
+## 1.0.61/vc62 authorized preparation — 2026-10-08
+
+- [x] Owner authorized precise source commit, version increase and legacy-signature Release workflow.
+- [ ] Clean main and independent fresh installation/full verification.
+- [ ] New live dependency exception validation, signed Release, manifest and exact-artifact verification.
+- [ ] New exact-SHA device acceptance and subsequent Local Stable closeout.
+- Existing accepted Stable SHA remains `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`.
+- Offline recovery PENDING / NOT VERIFIED; no public/immutable readiness, tag, push or public release.
+
 ## 1.0.60/vc61 restarted Release candidate — verified, 2026-10-04
 
 **VERIFIED SIGNED RELEASE CANDIDATE / STANDING EXCEPTION VALID / READY FOR EXACT-ARTIFACT DEVICE ACCEPTANCE.** Clean build `e0964a3`, new main/fresh each 790 tests and full gates PASS; approved old-key non-debuggable Release exact SHA `25ae2c9685a0aaefd9483244dad28922998ccbd3b772815170131e28a58cb63d`, new truthful manifest and independent comparisons/artifact-aware Stable full PASS. Root full preserves actual exit1/8 High/single advisory; other three zero, new standing live/fresh validation CONDITIONAL PASS. See [Release report](RELEASE_1_0_60_VC61_RESTART_VERIFICATION_REPORT.md) and unified `outputs/apk/LATEST_RELEASE_CANDIDATE.json`.

@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Check,
   ChevronLeft,
-  ChevronRight,
   DatabaseBackup,
   Download,
   FileDown,
@@ -35,7 +34,6 @@ import {
   YAxis,
 } from "recharts";
 import {
-  curveEquationLabel,
   curveSignalLabel,
   curveTypeLabel,
   linearRegression,
@@ -54,18 +52,14 @@ import { BUILD_DIRTY, BUILD_ID, BUILD_TIME, COMMIT_SHA } from "@/src/config/buil
 import { DATABASE_VERSION, summarizeBackup, validateBackup } from "@/src/features/backup/backup";
 import { BackupRestoreError } from "@/src/features/backup/restore";
 import {
-  curveTypeOrder,
-  resolveCalculationCurve,
   nextCurveVersion,
-  normalizeStandardCurve,
   oximeNmrPeakForCurve,
 } from "@/src/features/standardCurves/curves";
-import {
-  curveInterceptUnit,
-  curveReferencedCount,
-  curveSlopeUnit,
-  prepareEditedCurve,
-} from "@/src/features/standardCurves/lifecycle";
+import { curveInterceptUnit, curveSlopeUnit } from "@/src/features/standardCurves/lifecycle";
+import { CalibrationSummaryCard, curveForDisplay, formatCurveEquation } from "@/src/ui/settings/CalibrationSummaryCard";
+import { StandardCurveDetailPage } from "@/src/ui/settings/StandardCurveDetailPage";
+import { CalibrationRulesNote } from "@/src/ui/settings/CalibrationRulesNote";
+import { useCurveEditorSession } from "@/src/ui/settings/useCurveEditorSession";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useSettingsPageState } from "@/src/hooks/useSettingsPageState";
 import { ElectrolyteTemplatesPage } from "@/src/ui/settings/ElectrolyteTemplatesPage";
@@ -80,7 +74,7 @@ import type {
 } from "@/src/types/domain";
 import { downloadText, standardCurvesToCsv } from "@/src/utils/export";
 import { saveOrShareFile } from "@/src/platform/fileExport";
-import { formatCompact, formatDateTime, formatNumber, parseOptionalNumber } from "@/src/utils/format";
+import { formatCompact, formatNumber, parseOptionalNumber } from "@/src/utils/format";
 import { createId } from "@/src/utils/id";
 
 import { readFeRangeThreshold, saveFeRangeThreshold } from "@/src/features/experiments/reliability";
@@ -126,15 +120,17 @@ type CurveEditorSourceMode = "manual" | "fitted";
 
 function CalibrationCreationFlow({
   initialType,
+  initialPeak,
   onComplete,
   onClose,
 }: {
   initialType?: StandardCurveType;
+  initialPeak?: OximeNmrPeak;
   onComplete: (selection: { type: StandardCurveType; sourceMode: CurveEditorSourceMode; oximeNmrPeak?: OximeNmrPeak }) => void;
   onClose: () => void;
 }) {
   const [type, setType] = useState<StandardCurveType | null>(initialType ?? null);
-  const [oximeNmrPeak, setOximeNmrPeak] = useState<OximeNmrPeak | null>(null);
+  const [oximeNmrPeak, setOximeNmrPeak] = useState<OximeNmrPeak | null>(initialPeak ?? null);
 
   if (!type) {
     return (
@@ -178,7 +174,7 @@ function CalibrationCreationFlow({
       title="创建方式"
       options={[
         { value: "manual", label: "手动输入参数", description: "输入斜率 k 与截距 b" },
-        { value: "fitted", label: "标准点拟合", description: "输入浓度-信号数据点，自动计算 k、b 与 R²" },
+        { value: "fitted", label: "标准点拟合", description: "输入标准点，自动计算 k、b 与 R²" },
       ]}
       value=""
       onSelect={(sourceMode) => {
@@ -239,13 +235,6 @@ function formatOptional(value: number | null | undefined, digits = 4) {
   return value === null || value === undefined || !Number.isFinite(value) ? "—" : formatCompact(value, digits);
 }
 
-function formatCurveEquation(curve: Pick<StandardCurve, "type" | "slope" | "intercept">) {
-  const type = curve.type ?? "ammonia";
-  const symbol = curveEquationLabel(type);
-  const sign = curve.intercept >= 0 ? "+" : "-";
-  return `${symbol} = ${formatCompact(curve.slope, 5)}C ${sign} ${formatCompact(Math.abs(curve.intercept), 5)}`;
-}
-
 function makeEmptyCurvePoints(count = 5): CurvePointDraft[] {
   return Array.from({ length: count }, () => ({
     id: createId("point"),
@@ -261,7 +250,7 @@ function curvePointsToDraft(points: StandardCurvePoint[] | undefined): CurvePoin
     id: point.id,
     concentration: point.concentration,
     signal: point.signal,
-    isBlank: point.isBlank,
+    isBlank: point.concentration === 0,
   }));
 }
 
@@ -269,270 +258,79 @@ function fitForDisplay(points: CurvePointDraft[], rSquaredWarningThreshold?: num
   return linearRegression(points, { rSquaredWarningThreshold });
 }
 
-function StandardCurveManagerPage({
-  lab,
-  onBack,
-  onToast,
-  initialType,
-  initialPeak,
-}: {
-  lab: LabApi;
-  onBack: () => void;
-  onToast: (message: string) => void;
-  initialType?: StandardCurveType;
-  initialPeak?: OximeNmrPeak;
-}) {
-  const [selectedType, setSelectedType] = useState<StandardCurveType | null>(initialType ?? null);
-  const [editor, setEditor] = useState<{ type: StandardCurveType; curve?: StandardCurve; mode: CurveEditorMode; sourceMode: CurveEditorSourceMode; oximeNmrPeak?: OximeNmrPeak } | null>(null);
-  const [showCreationFlow, setShowCreationFlow] = useState(false);
-  useBackLayer("secondary", onBack, !editor && !selectedType);
-
-  if (editor) {
-    return (
-      <StandardCurveEditorPage
-        lab={lab}
-        type={editor.type}
-        sourceCurve={editor.curve}
-        mode={editor.mode}
-        sourceMode={editor.sourceMode}
-        initialOximeNmrPeak={editor.oximeNmrPeak}
-        onBack={() => setEditor(null)}
-        onToast={onToast}
-      />
-    );
-  }
-
-  if (selectedType) {
-    return (
-      <StandardCurveTypePage
-        lab={lab}
-        type={selectedType}
-        onBack={initialType ? onBack : () => setSelectedType(null)}
-        peak={initialPeak}
-        onToast={onToast}
-      />
-    );
-  }
-
-  return (
-    <main className="stack">
-      <div className="topbar page-header detail-topbar">
-        <button className="icon-button small" onClick={onBack} aria-label="返回">
-          <ChevronLeft size={22} />
-        </button>
-        <h1 className="page-title compact-title">标准曲线管理</h1>
-        <button
-          className="icon-button small"
-          onClick={() => downloadText("standard-curves.csv", standardCurvesToCsv(lab.curves), "text/csv;charset=utf-8")}
-          aria-label="导出标曲"
-        >
-          <FileDown size={19} />
-        </button>
-      </div>
-      <details className="card curve-rule-disclosure">
-        <summary><Info size={17} />坐标与计算规则</summary>
-        <p className="muted-copy">
-          信号 = k × 浓度 + b；浓度 =（信号 − b）÷ k。每条实验记录保存实际使用的标曲快照，切换当前标曲不会改变历史实验。
-        </p>
-      </details>
-      <section className="curve-type-list">
-        {curveTypeOrder.map((type) => {
-          const sameType = lab.curves.map(normalizeStandardCurve).filter((curve) => curve.type === type);
-          const currentCurves = sameType.filter((curve) => curve.isDefault);
-          const curve = resolveCalculationCurve(lab.curves, type);
-          const oximeCurves = type === "oxime"
-            ? (["1.35", "1.95"] as OximeNmrPeak[]).flatMap((peak) => { const item = resolveCalculationCurve(lab.curves, "oxime", undefined, peak); return item ? [item] : []; })
-            : [];
-          const pastCount = Math.max(0, sameType.length - currentCurves.length);
-          return (
-            <button key={type} className="curve-type-card curve-manager-type-card" onClick={() => setSelectedType(type)}>
-              <span>
-                <strong>{curveTypeLabel(type)}</strong>
-                {type === "oxime" ? oximeCurves.length ? oximeCurves.map((item) => (
-                  <span key={item.id} className="curve-type-calibration-line">
-                    <em>当前 · {item.oximeNmrPeak} ppm · v{item.version}</em>
-                    <code>{formatCurveEquation(item)}</code>
-                  </span>
-                )) : <em>暂无当前标曲</em> : curve ? (
-                  <>
-                    <em>当前 · v{curve.version}</em>
-                    <code>{formatCurveEquation(curve)}</code>
-                  </>
-                ) : <em>暂无当前标曲</em>}
-                <small>{pastCount ? `${pastCount} 个以往标曲` : "暂无以往标曲"}</small>
-              </span>
-              <ChevronRight size={18} className="muted-icon" />
-            </button>
-          );
-        })}
-      </section>
-      <button className="primary-button curve-create-primary curve-manager-create-primary" onClick={() => setShowCreationFlow(true)}>
-        <Plus size={18} />
-        新建标准曲线
-      </button>
-      {showCreationFlow ? (
-        <CalibrationCreationFlow
-          onComplete={(selection) => {
-            setShowCreationFlow(false);
-            setEditor({ ...selection, mode: "new" });
-          }}
-          onClose={() => setShowCreationFlow(false)}
-        />
-      ) : null}
-    </main>
-  );
+interface CalibrationGroup { type: StandardCurveType; peak?: OximeNmrPeak }
+const calibrationGroups: CalibrationGroup[] = [
+  { type: "ammonia" }, { type: "nitrite" }, { type: "oxime", peak: "1.35" }, { type: "oxime", peak: "1.95" },
+];
+function calibrationGroupLabel(group: CalibrationGroup) {
+  return `${curveTypeLabel(group.type)}${group.peak ? ` · ${group.peak} ppm` : ""}`;
 }
 
-function StandardCurveTypePage({
-  lab,
-  type,
-  onBack,
-  onToast,
-  peak,
-}: {
-  lab: LabApi;
-  type: StandardCurveType;
-  onBack: () => void;
-  onToast: (message: string) => void;
-  peak?: OximeNmrPeak;
+function StandardCurveManagerPage({ lab, onBack, onToast, initialType, initialPeak }: {
+  lab: LabApi; onBack: () => void; onToast: (message: string) => void;
+  initialType?: StandardCurveType; initialPeak?: OximeNmrPeak;
 }) {
-  const curves = lab.curves.map(normalizeStandardCurve).filter((curve) => curve.type === type && (!peak || oximeNmrPeakForCurve(curve) === peak));
+  const [group, setGroup] = useState<CalibrationGroup | null>(initialType ? { type: initialType, peak: initialPeak } : null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [editor, setEditor] = useState<{ type: StandardCurveType; curve?: StandardCurve; mode: CurveEditorMode; sourceMode: CurveEditorSourceMode; oximeNmrPeak?: OximeNmrPeak } | null>(null);
+  const [showCreationFlow, setShowCreationFlow] = useState(false);
+  useBackLayer("secondary", onBack, !editor && !group && !detailId);
+  function edit(curve: StandardCurve) {
+    const source = curveForDisplay(curve);
+    setEditor({ type: source.type ?? "ammonia", curve, mode: source.isDefault ? "edit" : "copy", sourceMode: source.sourceType === "fitted" || source.points?.length ? "fitted" : "manual", oximeNmrPeak: source.oximeNmrPeak });
+  }
+  const flow = showCreationFlow ? <CalibrationCreationFlow initialType={group?.type} initialPeak={group?.peak}
+    onComplete={(selection) => { setShowCreationFlow(false); setGroup({ type: selection.type, peak: selection.oximeNmrPeak }); setEditor({ ...selection, mode: "new" }); }}
+    onClose={() => setShowCreationFlow(false)} /> : null;
+  if (editor) return <StandardCurveEditorPage lab={lab} type={editor.type} sourceCurve={editor.curve} mode={editor.mode}
+    sourceMode={editor.sourceMode} initialOximeNmrPeak={editor.oximeNmrPeak} onBack={() => setEditor(null)} onToast={onToast} />;
+  if (detailId) return <StandardCurveDetailPage curve={lab.curves.find((item) => item.id === detailId)} curves={lab.curves}
+    onBack={() => setDetailId(null)} onEdit={edit} onSetCurrent={lab.setDefaultStandardCurve} onToast={onToast} />;
+  if (group) return <StandardCurveTypePage lab={lab} group={group} onBack={initialType ? onBack : () => setGroup(null)}
+    onCreate={() => setShowCreationFlow(true)} onOpen={setDetailId} creationFlow={flow} />;
+
+  return <main className="stack calibration-manager">
+    <div className="topbar page-header detail-topbar">
+      <button className="icon-button small" onClick={onBack} aria-label="返回"><ChevronLeft size={22} /></button>
+      <h1 className="page-title compact-title">标准曲线管理</h1>
+      <button className="icon-button small" onClick={() => downloadText("standard-curves.csv", standardCurvesToCsv(lab.curves), "text/csv;charset=utf-8")} aria-label="导出标曲"><FileDown size={19} /></button>
+    </div>
+    <section className="settings-list-surface calibration-type-list">
+      {calibrationGroups.map((item) => <button type="button" className="calibration-group-link" key={`${item.type}-${item.peak ?? ""}`} onClick={() => setGroup(item)} aria-label={`管理${calibrationGroupLabel(item)}`}><SettingsRow icon={<LineChartIcon size={20} />} title={calibrationGroupLabel(item)} /></button>)}
+    </section>
+    <button className="primary-button calibration-overview-create" onClick={() => setShowCreationFlow(true)}>新建标曲</button>
+    <CalibrationRulesNote />
+    {flow}
+  </main>;
+}
+
+function StandardCurveTypePage({ lab, group, onBack, onCreate, onOpen, creationFlow }: {
+  lab: LabApi; group: CalibrationGroup; onBack: () => void; onCreate: () => void;
+  onOpen: (id: string) => void; creationFlow: React.ReactNode;
+}) {
   useBackLayer("secondary", onBack);
-  const currentCurves = curves.filter((curve) => curve.isDefault);
-  const pastCurves = curves
-    .filter((curve) => !curve.isDefault)
-    .sort((left, right) => (right.version ?? 0) - (left.version ?? 0));
-  const help = curveTypeHelp(type);
-
-  async function setDefault(curve: StandardCurve) {
-    if (curve.qualityStatus === "warning") onToast("该标曲存在质量提醒，已继续设置默认");
-    const response = await lab.setDefaultStandardCurve(curve.id);
-    onToast(response.message);
-  }
-
-  function curveCard(curve: StandardCurve, current: boolean) {
-    const quality = qualityMeta(curve.qualityStatus);
-    // A few older fitted curves predate sourceType. Keep their persisted points
-    // traceable instead of misrepresenting them as manually entered curves.
-    const hasFittedSource = curve.sourceType === "fitted" || Boolean(curve.points?.length);
-    const standardPoints = hasFittedSource ? curve.points ?? [] : [];
-    const duplicateConcentrations = new Set(
-      standardPoints
-        .filter((point) => standardPoints.filter((candidate) => candidate.concentration === point.concentration).length > 1)
-        .map((point) => point.id),
-    );
-    return (
-      <article className="curve-card compact-calibration-card" key={curve.id}>
-        <div className="curve-card-head">
-          <strong>{curve.oximeNmrPeak ? `${curve.oximeNmrPeak} ppm · ` : ""}v{curve.version ?? "旧版本"}</strong>
-          {current ? <span className="status-chip">当前</span> : null}
-        </div>
-        <div className="curve-core-formula">
-          <span>公式</span>
-          <code>{formatCurveEquation(curve)}</code>
-        </div>
-        <div className="curve-quality-row">
-          <span>R² <strong>{formatOptional(curve.rSquared, 5)}</strong></span>
-          <span>范围 <strong>{formatOptional(curve.validMin, 4)}–{formatOptional(curve.validMax, 4)} {curve.concentrationUnit}</strong></span>
-        </div>
-        <details className="curve-detail-disclosure">
-          <summary>标曲详情</summary>
-          <div className="curve-detail-children">
-            <details className="curve-source-disclosure">
-              <summary>数据来源</summary>
-              {hasFittedSource && standardPoints.length ? (
-                <>
-                  <div className="curve-source-summary">
-                    <strong>标准点拟合</strong>
-                    <em>共 {standardPoints.length} 个标准点 · 拟合方式：线性回归</em>
-                  </div>
-                  <div className="curve-point-data-table" role="table" aria-label="标准点数据">
-                    <div className="curve-point-data-header" role="row">
-                      <span role="columnheader">序号</span>
-                      <span role="columnheader">浓度</span>
-                      <span role="columnheader">信号值</span>
-                    </div>
-                    {standardPoints.map((point, index) => (
-                      <div className="curve-point-data-row" role="row" key={point.id}>
-                        <span role="cell">{index + 1}</span>
-                        <span role="cell">
-                          {formatOptional(point.concentration, 5)} <small>{curve.concentrationUnit}</small>
-                          {point.isBlank ? <i className="curve-point-tag">空白点</i> : null}
-                          {duplicateConcentrations.has(point.id) ? <i className="curve-point-tag">重复浓度</i> : null}
-                        </span>
-                        <span role="cell">{formatOptional(point.signal, 5)} <small>{curve.signalUnit ?? curveSignalLabel(type)}</small></span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : hasFittedSource ? (
-                <div className="curve-source-note">
-                  <strong>标准点拟合</strong>
-                  <em>该标曲未保存原始标准点数据</em>
-                </div>
-              ) : (
-                <div className="curve-source-note">
-                  <strong>手动输入参数</strong>
-                  <em>该标曲未记录原始标准点</em>
-                </div>
-              )}
-            </details>
-            <details className="curve-basic-disclosure">
-              <summary>基础信息</summary>
-              <div className="curve-detail-grid">
-                <span>标曲名称</span><strong>{curve.name}</strong>
-                <span>创建方式</span><strong>{hasFittedSource ? "标准点拟合" : "手动输入参数"}</strong>
-                <span>信号单位</span><strong>{curve.signalUnit ?? curveSignalLabel(type)}</strong>
-                <span>建立日期</span><strong>{formatDateTime(curve.establishedAt ?? curve.createdAt)}</strong>
-                <span>质量状态</span><strong>{quality.text}</strong>
-                {curve.note ? <><span>备注</span><strong>{curve.note}</strong></> : null}
-              </div>
-              {curve.qualityFlags?.length ? <p className="curve-detail-note">{curve.qualityFlags.join("；")}</p> : null}
-            </details>
-          </div>
-        </details>
-        {!current ? <button className="secondary-button compact curve-switch-button" onClick={() => void setDefault(curve)}>设为当前</button> : null}
-      </article>
-    );
-  }
-
-  return (
-    <main className="stack">
-      <div className="topbar page-header detail-topbar">
-        <button className="icon-button small" onClick={onBack} aria-label="返回">
-          <ChevronLeft size={22} />
-        </button>
-        <h1 className="page-title compact-title">{curveTypeLabel(type)}{peak ? ` · ${peak} ppm` : ""}</h1>
-        <span className="topbar-spacer" />
-      </div>
-      <details className="card curve-rule-disclosure">
-        <summary><Info size={17} />坐标与计算规则</summary>
-        <div className="detail-list">
-          <span>横轴</span><strong>{help.x} / {help.unit}</strong>
-          <span>纵轴</span><strong>{help.y} / {curveSignalLabel(type)}</strong>
-          <span>反算</span><strong>浓度 =（信号 − b）÷ k</strong>
-        </div>
-      </details>
-      <section className="curve-management-section">
-        <div className="section-heading-row">
-          <div><span className="section-eyebrow">后续新实验使用</span><h2 className="card-title">当前标曲</h2></div>
-          <button className="secondary-button compact" disabled={!pastCurves.length} onClick={() => document.getElementById("past-calibrations")?.scrollIntoView({ behavior: "smooth" })}>更换当前标曲</button>
-        </div>
-        <div className="curve-list">
-          {currentCurves.length ? currentCurves.map((curve) => curveCard(curve, true)) : <p className="empty-state">暂无当前标曲。</p>}
-        </div>
-      </section>
-      <section className="curve-management-section" id="past-calibrations">
-        <div className="section-heading-row">
-          <div><span className="section-eyebrow">可随时切换</span><h2 className="card-title">以往标曲</h2></div>
-          <span className="count-chip">{pastCurves.length}</span>
-        </div>
-        <div className="curve-list">
-          {pastCurves.length ? pastCurves.map((curve) => curveCard(curve, false)) : <p className="empty-state">暂无以往标曲。</p>}
-        </div>
-      </section>
-    </main>
-  );
+  const groups = group.type === "oxime" && !group.peak ? calibrationGroups.filter((item) => item.type === "oxime") : [group];
+  return <main className="stack calibration-manager">
+    <div className="topbar page-header detail-topbar"><button className="icon-button small" onClick={onBack} aria-label="返回"><ChevronLeft size={22} /></button><h1 className="page-title compact-title">{calibrationGroupLabel(group)}</h1><span className="topbar-spacer" /></div>
+    {groups.map((item) => {
+      const curves = lab.curves.map(curveForDisplay).filter((curve) => curve.type === item.type && (!item.peak || oximeNmrPeakForCurve(curve) === item.peak));
+      const current = curves.find((curve) => curve.isDefault);
+      const past = curves.filter((curve) => !curve.isDefault).sort((a, b) => b.version - a.version);
+      return <section className="calibration-group-sections" data-curve-group={item.peak ?? item.type} key={item.peak ?? item.type}>
+        {groups.length > 1 ? <h2 className="card-title">{item.peak} ppm</h2> : null}
+        <section className="curve-management-section">
+          <div className="section-heading-row"><h2 className="card-title">当前标曲</h2><button className="calibration-create-action" onClick={onCreate}>新建标曲</button></div>
+          <div className="curve-list">{current ? <CalibrationSummaryCard curve={current} onOpen={() => onOpen(current.id)} /> : <p className="empty-state">暂无当前标曲</p>}</div>
+        </section>
+        <section className="curve-management-section">
+          <div className="section-heading-row"><h2 className="card-title">以往标曲</h2><span className="count-chip">{past.length}</span></div>
+          <div className="curve-list">{past.length ? past.map((curve) => <CalibrationSummaryCard key={curve.id} curve={curve} onOpen={() => onOpen(curve.id)} />) : <p className="empty-state">暂无以往标曲</p>}</div>
+        </section>
+      </section>;
+    })}
+    <CalibrationRulesNote type={group.type} />
+    {creationFlow}
+  </main>;
 }
 
 export function StandardCurveEditorPage(props: {
@@ -567,18 +365,13 @@ function ManualStandardCurveEditorPage({
   onBack: () => void;
   onToast: (message: string) => void;
 }) {
-  const normalizedSource = sourceCurve ? normalizeStandardCurve(sourceCurve) : null;
-  useBackLayer("editor", onBack);
+  const normalizedSource = sourceCurve ? curveForDisplay(sourceCurve) : null;
   const help = curveTypeHelp(type);
-  const referencedCount = normalizedSource ? curveReferencedCount(normalizedSource, lab.records) : 0;
-  const referenced = referencedCount > 0;
   const now = new Date().toISOString();
   const [name, setName] = useState(
     mode === "new" || !normalizedSource
       ? `${curveTypeLabel(type)} · ${new Date().toISOString().slice(0, 7)}`
-      : mode === "copy"
-        ? `${normalizedSource.name}-manual-v${nextCurveVersion(lab.curves, type)}`
-        : normalizedSource.name,
+      : normalizedSource.name,
   );
   const [unit, setUnit] = useState(normalizedSource?.concentrationUnit ?? help.unit);
   const [note, setNote] = useState(normalizedSource?.note ?? "");
@@ -591,15 +384,11 @@ function ManualStandardCurveEditorPage({
   );
   const [validMin, setValidMin] = useState<number | null>(normalizedSource?.validMin ?? null);
   const [validMax, setValidMax] = useState<number | null>(normalizedSource?.validMax ?? null);
-  const [setAsDefault, setSetAsDefault] = useState(mode !== "edit" || Boolean(normalizedSource?.isDefault));
-  const [confirmCreateVersion, setConfirmCreateVersion] = useState(false);
+  const setAsDefault = true;
+  const session = useCurveEditorSession(JSON.stringify({ name, unit, note, establishedAt, slope, intercept, rSquared, oximeNmrPeak, validMin, validMax }), Boolean(normalizedSource), onBack, onToast);
   const canSave = Boolean(name.trim()) && Boolean(establishedAt) && slope !== null && intercept !== null && Number.isFinite(slope) && Number.isFinite(intercept) && Math.abs(slope) > 1e-12;
 
-  async function save(confirmedVersion = false) {
-    if (referenced && mode === "edit" && !confirmedVersion) {
-      setConfirmCreateVersion(true);
-      return;
-    }
+  async function save() {
     if (!name.trim()) {
       onToast("请填写标曲名称");
       return;
@@ -616,10 +405,9 @@ function ManualStandardCurveEditorPage({
       onToast("标曲斜率不能为0");
       return;
     }
-    const shouldCreateVersion = mode === "new" || mode === "copy" || referenced;
     const base = normalizedSource;
     const draftCurve: StandardCurve = {
-      id: shouldCreateVersion ? createId("curve") : base?.id ?? createId("curve"),
+      id: createId("curve"),
       type,
       sourceType: "manual",
       status: "active",
@@ -645,58 +433,41 @@ function ManualStandardCurveEditorPage({
       qualityFlags: ["手动参数标曲，未记录原始标准点"],
       validMin: validMin ?? undefined,
       validMax: validMax ?? undefined,
-      parentCurveId: shouldCreateVersion ? base?.id : base?.parentCurveId,
+      parentCurveId: base?.id,
       isDefault: setAsDefault,
       isActive: true,
-      version: shouldCreateVersion ? nextCurveVersion(lab.curves, type) : base?.version ?? 1,
-      createdAt: shouldCreateVersion ? now : base?.createdAt ?? now,
+      version: nextCurveVersion(lab.curves, type),
+      createdAt: now,
       updatedAt: now,
       establishedAt: new Date(`${establishedAt}T00:00:00.000`).toISOString(),
       archivedAt: null,
       note: note.trim() || undefined,
     };
-    const curve = base && mode === "edit"
-      ? prepareEditedCurve({
-          source: base,
-          patch: draftCurve,
-          curves: lab.curves,
-          referencedCount,
-          now,
-        }).curve
-      : draftCurve;
+    const curve = draftCurve;
     const response = await lab.saveStandardCurve(curve, setAsDefault);
-    onToast(referenced && response.ok ? `${response.message}，已创建新版本` : response.message);
+    onToast(response.message);
     if (response.ok) onBack();
   }
 
   return (
-    <main className="stack">
+    <main className="stack calibration-editor">
       <div className="topbar page-header detail-topbar">
-        <button className="icon-button small" onClick={onBack} aria-label="返回">
+        <button className="icon-button small" onClick={session.requestBack} aria-label="返回" disabled={session.busy}>
           <ChevronLeft size={22} />
         </button>
-        <h1 className="page-title compact-title">{mode === "new" ? "手动新增标曲" : mode === "copy" ? "复制为手动参数标曲" : "编辑手动标曲"}</h1>
-        <button className="icon-button small" onClick={() => void save()} aria-label="保存" disabled={!canSave}>
+        <h1 className="page-title compact-title">{normalizedSource ? "修改标曲" : "手动输入参数"}</h1>
+        <button className="icon-button small" onClick={() => void session.submit(save)} aria-label="保存" disabled={!canSave || session.busy}>
           <Check size={20} />
         </button>
       </div>
-      {referenced && mode === "edit" ? (
-        <section className="warning">
-          <AlertTriangle size={17} />
-          <span>该标曲已被历史实验引用，保存时会复制并创建新版本，旧实验不会变化。</span>
-        </section>
-      ) : null}
+      {normalizedSource ? <p className="muted-copy calibration-version-note">{`基于 v${normalizedSource.version} · 保存后将创建新版本；原标曲保留为历史，历史实验不变。`}</p> : null}
       <section className="card">
         <h2 className="card-title">基本信息</h2>
-        <div className="detail-list">
-          <span>标曲类型</span>
-          <strong>{curveTypeLabel(type)}</strong>
-          <span>方程</span>
-          <strong>检测信号 = k × 浓度 + b</strong>
-          <span>换算</span>
-          <strong>浓度 =（检测信号 − b）÷ k</strong>
-        </div>
         <div className="form-list curve-editor-form">
+          <div className="form-row calibration-readonly-row">
+            <span className="form-label">标曲类型</span>
+            <strong>{curveTypeLabel(type)}</strong>
+          </div>
           <TextRow label="标曲名称" value={name} placeholder="NH3-2026-07-v1" onChange={setName} />
           {type === "oxime" ? (
             <div className="form-row">
@@ -718,58 +489,24 @@ function ManualStandardCurveEditorPage({
             </div>
           ) : null}
           <TextRow label="浓度单位" value={unit} placeholder={help.unit} onChange={setUnit} />
-          <NumericRow label="斜率 k" value={slope} unit={curveSlopeUnit(type, unit || help.unit)} placeholder="0.2929" onChange={setSlope} />
-          <NumericRow label="截距 b" value={intercept} unit={curveInterceptUnit(type)} allowNegative placeholder="0.0481" onChange={setIntercept} />
-          <NumericRow label="R²" value={rSquared} placeholder="可选，不参与计算" onChange={setRSquared} />
-          <NumericRow label="有效下限" value={validMin} allowNegative placeholder="可选" onChange={setValidMin} />
-          <NumericRow label="有效上限" value={validMax} allowNegative placeholder="可选" onChange={setValidMax} />
           <TextRow label="建立日期" value={establishedAt} placeholder="2026-07-31" onChange={setEstablishedAt} />
           <TextRow label="备注" value={note} placeholder="可选" onChange={setNote} />
-          {mode === "edit" ? (
-            <label className="toggle-row">
-              <span>
-                <strong>{type === "oxime" ? `设为 ${oximeNmrPeak} ppm 当前标曲` : "设为当前标曲"}</strong>
-                <em>只影响后续新实验，不改旧记录</em>
-              </span>
-              <input type="checkbox" checked={setAsDefault} onChange={(event) => setSetAsDefault(event.target.checked)} />
-            </label>
-          ) : (
-            <div className="calibration-auto-current-note">
-              <Check size={17} />
-              <span><strong>保存后自动成为当前标曲</strong><em>原当前标曲转为以往标曲；历史实验不变</em></span>
-            </div>
-          )}
         </div>
       </section>
-      <section className="card">
-        <h2 className="card-title">来源与质量</h2>
-        <div className="detail-list">
-          <span>来源</span>
-          <strong>手动输入斜率与截距</strong>
-          <span>R²</span>
-          <strong>{formatOptional(rSquared, 5)}</strong>
-          <span>残差方差</span>
-          <strong>未记录</strong>
-          <span>原始标准点</span>
-          <strong>无原始标准点</strong>
+      <section className="card"><h2 className="card-title">标曲参数</h2>
+        <div className="form-list curve-editor-form">
+          <NumericRow label="斜率 k" value={slope} unit={curveSlopeUnit(type, unit || help.unit)} placeholder="0.2929" onChange={setSlope} />
+          <NumericRow label="截距 b" value={intercept} unit={curveInterceptUnit(type)} allowNegative placeholder="0.0481" onChange={setIntercept} />
+          <NumericRow label="R²" value={rSquared} placeholder="可选" onChange={setRSquared} />
+          <NumericRow label="有效下限" value={validMin} allowNegative placeholder="可选" onChange={setValidMin} />
+          <NumericRow label="有效上限" value={validMax} allowNegative placeholder="可选" onChange={setValidMax} />
         </div>
-        <p className="muted-copy">R² 仅用于标曲信息展示，不参与浓度计算；如需补录标准点，请复制并由标准点创建新版本。</p>
       </section>
-      <button className="primary-button" onClick={() => void save()} disabled={!canSave}>
-        保存标准曲线
+      <button className="primary-button" onClick={() => void session.submit(save)} disabled={!canSave || session.busy}>
+        {session.busy ? "正在保存…" : normalizedSource ? "保存为新版本" : "保存标准曲线"}
       </button>
-      {confirmCreateVersion ? (
-        <ConfirmSheet
-          title="创建标曲新版本"
-          message={`该标曲已被 ${referencedCount} 条实验记录使用。为保证历史数据可追溯，本次修改将创建一个新版本，原版本保持不变。`}
-          confirmText="创建新版本"
-          onCancel={() => setConfirmCreateVersion(false)}
-          onConfirm={() => {
-            setConfirmCreateVersion(false);
-            void save(true);
-          }}
-        />
-      ) : null}
+      {session.confirmation}
+      <CalibrationRulesNote type={type} unit={unit || help.unit} />
     </main>
   );
 }
@@ -792,30 +529,25 @@ function FittedStandardCurveEditorPage({
   onBack: () => void;
   onToast: (message: string) => void;
 }) {
-  useBackLayer("editor", onBack);
-  const normalizedSource = sourceCurve ? normalizeStandardCurve(sourceCurve) : null;
+  const normalizedSource = sourceCurve ? curveForDisplay(sourceCurve) : null;
   const help = curveTypeHelp(type);
-  const referencedCount = normalizedSource ? curveReferencedCount(normalizedSource, lab.records) : 0;
-  const referenced = referencedCount > 0;
   const now = new Date().toISOString();
   const [name, setName] = useState(
     mode === "new" || !normalizedSource
       ? `${curveTypeLabel(type)} · ${new Date().toISOString().slice(0, 7)}`
-      : mode === "copy"
-        ? `${normalizedSource.name}-v${nextCurveVersion(lab.curves, type)}`
-        : normalizedSource.name,
+      : normalizedSource.name,
   );
   const [unit, setUnit] = useState(normalizedSource?.concentrationUnit ?? help.unit);
   const [note, setNote] = useState(normalizedSource?.note ?? "");
   const [establishedAt, setEstablishedAt] = useState((normalizedSource?.establishedAt ?? normalizedSource?.createdAt ?? now).slice(0, 10));
-  const [setAsDefault, setSetAsDefault] = useState(mode !== "edit" || Boolean(normalizedSource?.isDefault));
+  const setAsDefault = true;
   const [oximeNmrPeak, setOximeNmrPeak] = useState<OximeNmrPeak>(
     normalizedSource ? oximeNmrPeakForCurve(normalizedSource) ?? "1.35" : initialOximeNmrPeak ?? "1.35",
   );
-  const [validMin, setValidMin] = useState<number | null>(normalizedSource?.validMin ?? null);
-  const [validMax, setValidMax] = useState<number | null>(normalizedSource?.validMax ?? null);
+  const [validMin] = useState<number | null>(normalizedSource?.validMin ?? null);
+  const [validMax] = useState<number | null>(normalizedSource?.validMax ?? null);
   const [points, setPoints] = useState<CurvePointDraft[]>(curvePointsToDraft(normalizedSource?.points));
-  const [confirmCreateVersion, setConfirmCreateVersion] = useState(false);
+  const session = useCurveEditorSession(JSON.stringify({ name, unit, note, establishedAt, oximeNmrPeak, validMin, validMax, points }), Boolean(normalizedSource), onBack, onToast);
   const fit = fitForDisplay(points, lab.curveR2WarningThreshold);
   const validPoints = validCurvePoints(points);
   const partialRows = points.filter(
@@ -834,18 +566,18 @@ function FittedStandardCurveEditorPage({
       : [];
 
   function updatePoint(id: string, patch: Partial<CurvePointDraft>) {
-    setPoints((current) => current.map((point) => (point.id === id ? { ...point, ...patch } : point)));
+    setPoints((current) => current.map((point) => {
+      if (point.id !== id) return point;
+      const updated = { ...point, ...patch };
+      return { ...updated, isBlank: updated.concentration === 0 };
+    }));
   }
 
   function removePoint(id: string) {
     setPoints((current) => (current.length <= 1 ? current : current.filter((point) => point.id !== id)));
   }
 
-  async function save(confirmedVersion = false) {
-    if (referenced && mode === "edit" && !confirmedVersion) {
-      setConfirmCreateVersion(true);
-      return;
-    }
+  async function save() {
     if (!name.trim()) {
       onToast("请填写标曲名称");
       return;
@@ -873,10 +605,9 @@ function FittedStandardCurveEditorPage({
       return;
     }
 
-    const shouldCreateVersion = mode === "new" || mode === "copy" || referenced;
     const base = normalizedSource;
     const draftCurve: StandardCurve = {
-      id: shouldCreateVersion ? createId("curve") : base?.id ?? createId("curve"),
+      id: createId("curve"),
       type,
       name: name.trim(),
       analyte: help.analyte,
@@ -909,58 +640,41 @@ function FittedStandardCurveEditorPage({
       qualityFlags: fit.qualityFlags,
       validMin: minLimit,
       validMax: maxLimit,
-      parentCurveId: shouldCreateVersion ? base?.id : base?.parentCurveId,
+      parentCurveId: base?.id,
       isDefault: setAsDefault,
       isActive: true,
-      version: shouldCreateVersion ? nextCurveVersion(lab.curves, type) : base?.version ?? 1,
-      createdAt: shouldCreateVersion ? now : base?.createdAt ?? now,
+      version: nextCurveVersion(lab.curves, type),
+      createdAt: now,
       updatedAt: now,
       establishedAt: new Date(`${establishedAt}T00:00:00.000`).toISOString(),
       archivedAt: null,
       note: note.trim() || undefined,
     };
-    const curve = base && mode === "edit"
-      ? prepareEditedCurve({
-          source: base,
-          patch: draftCurve,
-          curves: lab.curves,
-          referencedCount,
-          now,
-        }).curve
-      : draftCurve;
+    const curve = draftCurve;
     const response = await lab.saveStandardCurve(curve, setAsDefault);
-    onToast(referenced && response.ok ? `${response.message}，已创建新版本` : response.message);
+    onToast(response.message);
     if (response.ok) onBack();
   }
 
   return (
-    <main className="stack">
+    <main className="stack calibration-editor">
       <div className="topbar page-header detail-topbar">
-        <button className="icon-button small" onClick={onBack} aria-label="返回">
+        <button className="icon-button small" onClick={session.requestBack} aria-label="返回" disabled={session.busy}>
           <ChevronLeft size={22} />
         </button>
-        <h1 className="page-title compact-title">{mode === "new" ? "由标准点新建标曲" : mode === "copy" ? "由标准点复制标曲" : "编辑拟合标曲"}</h1>
-        <button className="icon-button small" onClick={() => void save()} aria-label="保存" disabled={!canUseFit || partialRows.length > 0}>
+        <h1 className="page-title compact-title">{normalizedSource ? "修改标曲" : "标准点拟合"}</h1>
+        <button className="icon-button small" onClick={() => void session.submit(save)} aria-label="保存" disabled={!canUseFit || partialRows.length > 0 || session.busy}>
           <Check size={20} />
         </button>
       </div>
-      {referenced && mode === "edit" ? (
-        <section className="warning">
-          <AlertTriangle size={17} />
-          <span>该标曲已被历史实验引用，保存时会复制并创建新版本，旧实验不会变化。</span>
-        </section>
-      ) : null}
+      {normalizedSource ? <p className="muted-copy calibration-version-note">{`基于 v${normalizedSource.version} · 保存后将创建新版本；原标曲保留为历史，历史实验不变。`}</p> : null}
       <section className="card">
         <h2 className="card-title">基本信息</h2>
-        <div className="detail-list">
-          <span>标曲类型</span>
-          <strong>{curveTypeLabel(type)}</strong>
-          <span>横轴</span>
-          <strong>{help.x} / {unit || help.unit}</strong>
-          <span>纵轴</span>
-          <strong>{help.y} / {curveSignalLabel(type)}</strong>
-        </div>
         <div className="form-list curve-editor-form">
+          <div className="form-row calibration-readonly-row">
+            <span className="form-label">标曲类型</span>
+            <strong>{curveTypeLabel(type)}</strong>
+          </div>
           <TextRow label="标曲名称" value={name} placeholder="NH3-2026-07-v1" onChange={setName} />
           {type === "oxime" ? (
             <div className="form-row">
@@ -984,8 +698,6 @@ function FittedStandardCurveEditorPage({
           <TextRow label="浓度单位" value={unit} placeholder={help.unit} onChange={setUnit} />
           <TextRow label="建立日期" value={establishedAt} placeholder="2026-07-31" onChange={setEstablishedAt} />
           <TextRow label="备注" value={note} placeholder="可选" onChange={setNote} />
-          <NumericRow label="有效下限" value={validMin} allowNegative placeholder={formatOptional(fit.validMin, 4)} onChange={setValidMin} />
-          <NumericRow label="有效上限" value={validMax} allowNegative placeholder={formatOptional(fit.validMax, 4)} onChange={setValidMax} />
           <NumericRow
             label="R²提醒阈值"
             value={lab.curveR2WarningThreshold}
@@ -994,46 +706,24 @@ function FittedStandardCurveEditorPage({
               if (value !== null) lab.setCurveR2WarningThreshold(value);
             }}
           />
-          {mode === "edit" ? (
-            <label className="toggle-row">
-              <span>
-                <strong>{type === "oxime" ? `设为 ${oximeNmrPeak} ppm 当前标曲` : "设为当前标曲"}</strong>
-                <em>只影响后续新实验，不改旧记录</em>
-              </span>
-              <input type="checkbox" checked={setAsDefault} onChange={(event) => setSetAsDefault(event.target.checked)} />
-            </label>
-          ) : (
-            <div className="calibration-auto-current-note">
-              <Check size={17} />
-              <span><strong>保存后自动成为当前标曲</strong><em>原当前标曲转为以往标曲；历史实验不变</em></span>
-            </div>
-          )}
         </div>
-        <p className="muted-copy">
-          {type === "oxime" ? "相对积分面积" : "吸光度"} = k × 浓度 + b；实验计算使用浓度 = (检测信号 - b) / k。
-        </p>
       </section>
       <section className="card">
             <div className="section-heading">
               <h2>标准点</h2>
-              <button className="text-button" onClick={() => setPoints((current) => [...current, ...makeEmptyCurvePoints(1)])}>
-                <Plus size={16} />
-                添加标准点
+              <button type="button" className="calibration-add-point" aria-label="添加标准点" title="添加标准点" onClick={() => setPoints((current) => [...current, ...makeEmptyCurvePoints(1)])}>
+                <Plus size={24} />
               </button>
             </div>
+            <div className="curve-point-column-header" aria-hidden="true"><span /><div className="curve-point-inputs"><span>浓度</span><span>{curveSignalLabel(type)}</span></div><span /></div>
             <div className="curve-point-list">
               {points.map((point, index) => (
-                <div className="curve-point-row" key={point.id}>
-                  <div className="curve-point-title">
-                    <strong>标准点 {index + 1}</strong>
-                    <button className="icon-button tiny danger" onClick={() => removePoint(point.id)} aria-label="删除标准点">
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
+                <div className="curve-point-row" key={point.id} data-blank={Boolean(point.isBlank)}>
+                  <strong className="curve-point-index" aria-label={`标准点 ${index + 1}`}>{index + 1}</strong>
                   <div className="curve-point-inputs">
                     <label>
-                      <span>浓度</span>
                       <input
+                        aria-label={`标准点 ${index + 1} 浓度${point.isBlank ? "（空白）" : ""}`}
                         value={point.concentration ?? ""}
                         onChange={(event) => updatePoint(point.id, { concentration: parseOptionalNumber(event.target.value) })}
                         type="number"
@@ -1043,8 +733,8 @@ function FittedStandardCurveEditorPage({
                       />
                     </label>
                     <label>
-                      <span>{curveSignalLabel(type)}</span>
                       <input
+                        aria-label={`标准点 ${index + 1} ${curveSignalLabel(type)}`}
                         value={point.signal ?? ""}
                         onChange={(event) => updatePoint(point.id, { signal: parseOptionalNumber(event.target.value) })}
                         type="number"
@@ -1054,14 +744,7 @@ function FittedStandardCurveEditorPage({
                       />
                     </label>
                   </div>
-                  <label className="mini-check">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(point.isBlank)}
-                      onChange={(event) => updatePoint(point.id, { isBlank: event.target.checked })}
-                    />
-                    空白点
-                  </label>
+                  <button className="icon-button small danger" onClick={() => removePoint(point.id)} aria-label="删除标准点"><Trash2 size={16} /></button>
                 </div>
               ))}
             </div>
@@ -1094,40 +777,11 @@ function FittedStandardCurveEditorPage({
               <p className="empty-state">至少两个有效标准点后显示散点和拟合线。</p>
             )}
       </section>
-      <details className="card curve-residuals">
-            <summary>标准点详情</summary>
-            {fit.residuals.length ? (
-              <div className="residual-list">
-                {fit.residuals.map((point, index) => (
-                  <div key={point.id} className="residual-row">
-                    <strong>点 {index + 1}</strong>
-                    <span>x {formatOptional(point.concentration, 5)}</span>
-                    <span>y {formatOptional(point.signal, 5)}</span>
-                    <span>ŷ {formatOptional(point.predictedSignal, 5)}</span>
-                    <span>e {formatOptional(point.residual, 5)}</span>
-                    <span>相对残差 {point.relativeResidualPercent === null ? "—" : `${formatNumber(point.relativeResidualPercent, 2)}%`}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="empty-state">暂无残差数据。</p>
-            )}
-      </details>
-      <button className="primary-button" onClick={() => void save()} disabled={!canUseFit || partialRows.length > 0}>
-        保存标准曲线
+      <button className="primary-button" onClick={() => void session.submit(save)} disabled={!canUseFit || partialRows.length > 0 || session.busy}>
+        {session.busy ? "正在保存…" : normalizedSource ? "保存为新版本" : "保存标准曲线"}
       </button>
-      {confirmCreateVersion ? (
-        <ConfirmSheet
-          title="创建标曲新版本"
-          message={`该标曲已被 ${referencedCount} 条实验记录使用。为保证历史数据可追溯，本次修改将创建一个新版本，原版本保持不变。`}
-          confirmText="创建新版本"
-          onCancel={() => setConfirmCreateVersion(false)}
-          onConfirm={() => {
-            setConfirmCreateVersion(false);
-            void save(true);
-          }}
-        />
-      ) : null}
+      {session.confirmation}
+      <CalibrationRulesNote type={type} unit={unit || help.unit} />
     </main>
   );
 }
@@ -1159,17 +813,20 @@ function CurveFitCard({
             <em>浓度 = (信号 - b) / k</em>
           </div>
           <div className="curve-meta-grid fit-grid">
+            <span>R² <strong>{formatOptional(fit.rSquared, 5)}</strong></span>
+          </div>
+          <details className="fit-quality-details"><summary>拟合质量明细</summary><div className="curve-meta-grid fit-grid">
+            <span>范围 <strong>{formatOptional(fit.validMin, 5)}–{formatOptional(fit.validMax, 5)} {unit}</strong></span>
             <span>k <strong>{formatOptional(fit.slope, 6)}</strong></span>
             <span>b <strong>{formatOptional(fit.intercept, 6)}</strong></span>
-            <span>R² <strong>{formatOptional(fit.rSquared, 5)}</strong></span>
             <span>SSE <strong>{formatOptional(fit.residualSumOfSquares, 6)}</strong></span>
             <span>s² <strong>{formatOptional(fit.residualVariance, 6)}</strong></span>
             <span>s <strong>{formatOptional(fit.regressionStandardError, 6)}</strong></span>
             <span>最大 |e| <strong>{formatOptional(fit.maxAbsoluteResidual, 6)}</strong></span>
             <span>最大相对残差 <strong>{fit.maxRelativeResidualPercent === null ? "—" : `${formatNumber(fit.maxRelativeResidualPercent, 2)}%`}</strong></span>
-            <span>范围 <strong>{formatOptional(fit.validMin, 5)}–{formatOptional(fit.validMax, 5)} {unit}</strong></span>
           </div>
           <p className="muted-copy">R² 描述线性拟合优度；残差方差 s² 描述标准点围绕拟合线的离散程度。</p>
+          </details>
         </>
       ) : (
         <p className="empty-state">至少需要两个有效标准点。所有浓度相同时不能拟合。</p>
@@ -1249,16 +906,11 @@ function TemplateDetailPage({
           <span>产物</span><strong>{productLabel(template)}</strong>
           <span>主产物</span><strong>{productLabel(template)}</strong>
           <span>副产物检测</span><strong>{template.id === "no3-to-nh3" ? "NO₂⁻（可选）" : template.product === "oxime" ? "NH₃（可选）" : "无"}</strong>
+          <span data-readonly-electron-definition>电子转移数</span><strong>{productLabel(template)} n = {template.electronNumber}</strong>
+          {template.id === "no3-to-nh3" ? <><span>副产物电子数</span><strong>NO₂⁻ n = 2</strong></> : null}
+          {template.product === "oxime" ? <><span>副产物电子数</span><strong>NH₃ n = {template.substrate === "NO2-" ? 6 : 8}</strong></> : null}
         </div>
-      </section>
-      <section className="card settings-detail-section electron-definition" data-readonly-electron-definition>
-        <h2 className="card-title">电子转移数</h2>
-        <div className="definition-list">
-          <span><b>{productLabel(template)}</b><strong>n = {template.electronNumber}</strong></span>
-          {template.id === "no3-to-nh3" ? <span><b>NO₂⁻</b><strong>n = 2</strong></span> : null}
-          {template.product === "oxime" ? <span><b>NH₃</b><strong>n = {template.substrate === "NO2-" ? 6 : 8}</strong></span> : null}
-        </div>
-        <p className="muted-copy">电子数由反应定义固定，只读且继续参与计算与历史参数快照。</p>
+        <details className="template-parameter-help"><summary>反应定义说明</summary><p className="muted-copy">电子数由反应定义固定，只读且继续参与计算与历史参数快照。</p></details>
       </section>
       <section className="card settings-detail-section">
         <h2 className="card-title">默认高级参数</h2>
@@ -1271,7 +923,7 @@ function TemplateDetailPage({
           <NumericRow label="体积" value={volumeMl} unit="mL" placeholder="30" onChange={setVolumeMl} />
           <NumericRow label="面积" value={areaCm2} unit="cm²" placeholder="1" onChange={setAreaCm2} />
           <NumericRow label="最大 FE 极差" value={feRangeThreshold} unit="个百分点" placeholder="2.00" onChange={setFeRangeThreshold} />
-          <p className="muted-copy">适用于所有检测平行。初始值 2.00 个百分点是产品默认值，可按实验要求调整，并非通用科学标准；旧 RSD 偏好保留但不参与新判定。</p>
+          <details className="template-parameter-help"><summary>FE 极差说明</summary><p className="muted-copy">适用于所有检测平行。初始值 2.00 个百分点是产品默认值，可按实验要求调整，并非通用科学标准；旧 RSD 偏好保留但不参与新判定。</p></details>
           <label className="form-row">
             <span className="form-label">电压参比</span>
             <span className="form-control">

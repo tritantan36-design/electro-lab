@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
+import type { StandardCurve } from "@/src/types/domain";
 
 // Reuse an existing browser runtime; no project dependency installation or upgrade.
 const require = createRequire(import.meta.url);
@@ -32,6 +33,257 @@ describe("Phase 7E real application workflow", () => {
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
+  it("current/history editor prefills manual and fitted inputs, discards safely and saves immutable new versions", async () => {
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+    await page.locator(".calibration-group-link").first().click();
+    const before: StandardCurve[] = await page.evaluate(() => window.phase7eCurves());
+    const original = before.find((item) => item.type === "ammonia" && item.isDefault)!;
+    const field = (label: string) => page.locator(".form-row").filter({ hasText: label }).locator("input");
+    await page.locator(".calibration-summary-card").first().click();
+    await page.getByRole("button", { name: "基于此修改", exact: true }).click();
+    expect(await field("斜率 k").inputValue()).toBe(String(original.slope));
+    await page.getByRole("button", { name: "保存为新版本", exact: true }).click();
+    await page.getByText("没有需要保存的修改", { exact: true }).waitFor();
+    expect(await page.evaluate(() => window.phase7eCurves())).toEqual(before);
+    await field("标曲名称").fill("修改未保存");
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("dialog", { name: "放弃未保存的修改？" }).getByRole("button", { name: "取消", exact: true }).last().click();
+    expect(await field("标曲名称").inputValue()).toBe("修改未保存");
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+    await page.getByRole("button", { name: "基于此修改", exact: true }).click();
+    expect(await field("标曲名称").inputValue()).toBe(original.name);
+    await field("斜率 k").fill("0.123456789");
+    // Both save affordances dispatched in the same tick must create only one row.
+    await page.locator(".calibration-editor").evaluate((main: Element) => {
+      (main.querySelector('button[aria-label="保存"]') as HTMLButtonElement).click();
+      (main.querySelector("button.primary-button") as HTMLButtonElement).click();
+    });
+    await page.waitForSelector(".calibration-detail-page");
+    const first: StandardCurve[] = await page.evaluate(() => window.phase7eCurves());
+    expect(first.length).toBe(before.length + 1);
+    expect(first.find((item) => item.id === original.id)).toEqual({ ...original, isDefault: false });
+    const v2 = first.find((item) => item.type === "ammonia" && item.isDefault)!;
+    expect(v2.slope).toBe(.123456789);
+    await page.getByRole("button", { name: "基于此创建新版本", exact: true }).first().click();
+    expect(await field("斜率 k").inputValue()).toBe(String(original.slope));
+    await field("截距 b").fill("0.06");
+    await page.getByRole("button", { name: "保存为新版本", exact: true }).click();
+    await page.waitForSelector(".calibration-detail-page");
+    const second: StandardCurve[] = await page.evaluate(() => window.phase7eCurves());
+    expect(second.find((item) => item.id === original.id)).toEqual(first.find((item) => item.id === original.id));
+    expect(second.find((item) => item.id === v2.id)).toEqual({ ...v2, isDefault: false });
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准点拟合" }).click();
+    const rows = page.locator(".curve-point-row");
+    for (let index = 0; index < 3; index++) {
+      await rows.nth(index).locator('input[type="number"]').nth(0).fill(String(index));
+      await rows.nth(index).locator('input[type="number"]').nth(1).fill(String(.1 + index * .3));
+    }
+    expect(await rows.first().getAttribute("data-blank")).toBe("true");
+    expect(await rows.locator('input[type="checkbox"]').count()).toBe(0);
+    await field("标曲名称").fill("标准点拟合很长的名称用于手机屏幕自动换行而不截断");
+    expect(await page.getByRole("heading", { name: "拟合结果", exact: true }).count()).toBe(1);
+    await page.getByRole("button", { name: "保存标准曲线", exact: true }).click();
+    await page.waitForSelector(".calibration-manager");
+    await page.setViewportSize({ width: 320, height: 812 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.screenshot({ path: "outputs/calibration-versions-long-name-320.png", fullPage: true });
+    const saved = (await page.evaluate(() => window.phase7eCurves()) as StandardCurve[]).find((item) => item.type === "ammonia" && item.isDefault)!;
+    expect(saved.points![0].isBlank).toBe(true);
+    expect(saved.includesBlank).toBe(true);
+    expect(saved.slope).toBeCloseTo(.3, 12);
+    expect(saved.intercept).toBeCloseTo(.1, 12);
+    await page.locator(".calibration-summary-card").first().click();
+    await page.getByRole("button", { name: "基于此修改", exact: true }).click();
+    expect(await rows.count()).toBe(3);
+    expect(await rows.first().getAttribute("data-blank")).toBe("true");
+    expect(await rows.nth(1).locator('input[type="number"]').nth(1).inputValue()).toBe(String(saved.points![1].signal));
+    await rows.nth(1).locator('input[type="number"]').nth(1).fill("0.41");
+    await page.getByRole("button", { name: "保存为新版本", exact: true }).click();
+    await page.waitForSelector(".calibration-detail-page");
+    const final: StandardCurve[] = await page.evaluate(() => window.phase7eCurves());
+    expect(final.find((item) => item.id === saved.id)).toEqual({ ...saved, isDefault: false });
+    expect(final.filter((item) => item.type === "ammonia" && item.isDefault)).toHaveLength(1);
+    await page.getByRole("button", { name: "设为当前", exact: true }).last().click();
+    await page.waitForTimeout(100);
+    expect((await page.evaluate(() => window.phase7eCurves()) as StandardCurve[]).filter((item) => item.type === "ammonia" && item.isDefault)).toHaveLength(1);
+  }, 45000);
+  it("all four summaries open independent details and keep three rows, equal heading levels and narrow scaled layout", async () => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+    const cards = page.locator(".calibration-summary-card");
+    const checkRulesFooter = async () => {
+      const footer = page.locator("main > .calibration-rules-note");
+      expect(await footer.count()).toBe(1);
+      expect(await page.locator("main > :last-child").getAttribute("class")).toContain("calibration-rules-note");
+      expect(await footer.evaluate((el: Element) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight, el.closest(".card, details") === null])).toEqual(["14px", "400", true]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    };
+    await checkRulesFooter();
+    expect(await cards.count()).toBe(0);
+    expect(await page.locator(".calibration-group-link").count()).toBe(4);
+    expect(await page.getByRole("heading", { name: "当前标曲", exact: true }).count()).toBe(0);
+    expect(await page.locator(".calibration-create-action").count()).toBe(0);
+    expect(await page.locator(".calibration-overview-create").count()).toBe(1);
+    expect(await page.locator(".calibration-overview-create").evaluate((el: Element) => el.getBoundingClientRect().width)).toBe(await page.locator(".calibration-type-list").evaluate((el: Element) => el.getBoundingClientRect().width));
+    expect(await page.locator(".calibration-type-list.settings-list-surface").count()).toBe(1);
+    expect(await page.locator(".calibration-type-list > button > .settings-row .settings-icon svg").count()).toBe(4);
+    const borders = await page.locator(".calibration-type-list .settings-row").evaluateAll((els: Element[]) => els.map((el) => getComputedStyle(el).borderTopWidth));
+    expect(borders).toEqual(["0px", "1px", "1px", "1px"]);
+    expect(await page.locator(".calibration-type-list > .card").count()).toBe(0);
+    await page.locator(".calibration-overview-create").click();
+    expect(await page.getByRole("dialog").getByText("选择标准曲线类型", { exact: true }).count()).toBe(1);
+    await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();
+    expect(await page.locator(".calibration-create-action svg").count()).toBe(0);
+    for (let index = 0; index < 4; index++) {
+      await page.locator(".calibration-group-link").nth(index).click();
+      await checkRulesFooter();
+      expect(await page.getByRole("heading", { name: "当前标曲", exact: true }).count()).toBe(1);
+      expect(await page.getByRole("heading", { name: "以往标曲", exact: true }).count()).toBe(1);
+      expect(await page.locator(".calibration-create-action").count()).toBe(1);
+      const card = cards.first();
+      expect(await card.locator(":scope > *").count()).toBe(3);
+      expect(await card.locator("button, details, .status-chip").count()).toBe(0);
+      const fonts = await card.locator(".calibration-summary-heading > *").evaluateAll((els: Element[]) => els.map((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight]));
+      expect(fonts[0]).toEqual(fonts[1]);
+      expect(await card.locator(".calibration-summary-equation").evaluate((el: Element) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(parseFloat(fonts[0][0]));
+      await card.click();
+      await page.waitForSelector(".calibration-detail-page");
+      await checkRulesFooter();
+      const detailSummary = page.locator('.calibration-detail-page [aria-label="标曲摘要"]');
+      expect(await detailSummary.locator(":scope > *").count()).toBe(2);
+      expect(await detailSummary.locator(".calibration-summary-quality").count()).toBe(0);
+      const detailHeadingSize = await page.locator(".calibration-detail-section .card-title").first().evaluate((el: Element) => getComputedStyle(el).fontSize);
+      expect(await detailSummary.locator(".calibration-summary-heading > strong").evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(detailHeadingSize);
+      expect(await detailSummary.locator(".calibration-summary-heading > span").evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(detailHeadingSize);
+      expect(await detailSummary.locator(".calibration-summary-equation").evaluate((el: Element) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(parseFloat(detailHeadingSize));
+      expect(await page.locator(".calibration-editor").count()).toBe(0);
+      expect(await page.getByRole("heading", { name: "科学参数", exact: true }).count()).toBe(1);
+      expect(await page.getByRole("button", { name: "基于此修改", exact: true }).count()).toBe(1);
+      await page.getByRole("button", { name: "基于此修改", exact: true }).click();
+      await checkRulesFooter();
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      if (index === 0) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: "outputs/calibration-closeout-detail-320.png", fullPage: true });
+      }
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      expect(await page.locator(".calibration-group-sections").count()).toBe(1);
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      expect(await page.locator(".calibration-group-link").count()).toBe(4);
+    }
+    await page.locator(".calibration-group-link .settings-row strong").evaluateAll((els: Element[]) => els.forEach((el) => { (el as HTMLElement).style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * 1.3}px`; }));
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: `outputs/calibration-closeout-overview-${theme}-scaled-320.png`, fullPage: true });
+    }
+    await page.locator(".calibration-group-link").last().click();
+    expect(await page.locator('[data-curve-group="1.95"]').count()).toBe(1);
+    expect(await page.locator('[data-curve-group="1.35"]').count()).toBe(0);
+    await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+    // Context is retained: no redundant type or peak picker.
+    expect(await page.getByRole("dialog").getByText("创建方式", { exact: true }).count()).toBe(1);
+    await page.getByRole("button").filter({ hasText: "手动输入参数" }).click();
+    await checkRulesFooter();
+    expect(await page.locator(".oxime-peak-selector button.active").textContent()).toBe("1.95 ppm");
+    expect(await page.locator(".oxime-peak-selector button.active").isDisabled()).toBe(true);
+    expect(await page.locator(".calibration-editor > section.card").count()).toBe(2);
+    const typeFont = await page.locator(".calibration-readonly-row > strong").evaluate((el: Element) => getComputedStyle(el).fontSize);
+    expect(await page.locator(".curve-editor-form input").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(typeFont);
+    expect(await page.locator(".calibration-editor").textContent()).not.toContain("历史实验不变");
+    await page.getByRole("button", { name: "保存标准曲线", exact: true }).scrollIntoViewIfNeeded();
+    expect(await page.getByRole("button", { name: "保存标准曲线", exact: true }).isVisible()).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: "outputs/calibration-closeout-manual-1.95-320.png", fullPage: true });
+  }, 30000);
+  it("template and calibration management keep compact rows, quality alignment and one fit result at 320px", async () => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "反应模板" }).click();
+    await page.locator(".settings-template-list > button").first().click();
+    expect(await page.locator(".settings-template-detail > section.card").count()).toBe(2);
+    expect(await page.locator("[data-readonly-electron-definition]").textContent()).toBe("电子转移数");
+    expect(await page.locator(".settings-template-detail .form-row").first().evaluate((el: Element) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
+    const templateFonts = {
+      heading: await page.locator(".settings-template-detail .card-title").last().evaluate((el: Element) => getComputedStyle(el).fontSize),
+      label: await page.locator(".settings-template-detail .form-label").first().evaluate((el: Element) => getComputedStyle(el).fontSize),
+      value: await page.locator(".settings-template-detail .form-control input").first().evaluate((el: Element) => getComputedStyle(el).fontSize),
+    };
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+    await page.locator(".calibration-group-link").first().click();
+    const main = page.locator("main");
+    expect(await main.locator(":scope > .calibration-rules-note").textContent()).toContain("坐标与计算规则");
+    expect(await main.locator(":scope > :last-child").getAttribute("class")).toContain("calibration-rules-note");
+    const row = page.locator(".calibration-summary-quality").first();
+    const positions = await row.locator(":scope > span").evaluateAll((els: Element[]) => els.map((el) => el.getBoundingClientRect().top));
+    expect(positions[0]).toBe(positions[1]);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await page.screenshot({ path: `outputs/template-calibration-management-${theme}-320.png`, fullPage: true });
+    }
+    await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准点拟合" }).click();
+    expect(await page.getByRole("heading", { name: "拟合结果", exact: true }).count()).toBe(1);
+    expect(await page.locator(".curve-point-row").count()).toBe(5);
+    expect(await page.locator(".calibration-editor .card-title").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.heading);
+    expect(await page.locator(".calibration-editor .form-label").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.label);
+    expect(await page.locator(".curve-point-column-header").count()).toBe(1);
+    expect(await page.locator(".curve-point-column-header .curve-point-inputs > span").allTextContents()).toEqual(["浓度", "吸光度"]);
+    expect(await page.locator(".curve-point-column-header .curve-point-inputs > span").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.label);
+    expect(await page.locator(".curve-point-row label > span").count()).toBe(0);
+    const headerLefts = await page.locator(".curve-point-column-header .curve-point-inputs > span").evaluateAll((els: Element[]) => els.map((el) => el.getBoundingClientRect().left));
+    const inputLefts = await page.locator(".curve-point-row").first().locator('input[type="number"]').evaluateAll((els: Element[]) => els.map((el) => el.getBoundingClientRect().left));
+    expect(inputLefts).toEqual(headerLefts);
+    expect(await page.locator(".curve-point-inputs input").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.value);
+    expect(await page.locator(".curve-point-index").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.label);
+    expect(await page.locator('.curve-point-row input[type="checkbox"]').count()).toBe(0);
+    expect(await page.locator(".curve-point-list").evaluate((el: Element) => getComputedStyle(el).gap)).toBe("0px");
+    expect(await page.locator(".calibration-editor .form-control input").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.value);
+    expect(await page.getByRole("heading", { level: 1 }).textContent()).toBe("标准点拟合");
+    expect(await page.locator(".calibration-editor").getByText("适用范围", { exact: true }).count()).toBe(0);
+    const basicRows = page.locator(".calibration-editor > section.card").first().locator(".form-row");
+    const rowMetrics = await basicRows.evaluateAll((els: Element[]) => els.slice(0, 4).map((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, height: el.getBoundingClientRect().height, border: getComputedStyle(el).borderTopWidth })));
+    expect(rowMetrics[1].border).toBe("1px");
+    expect(rowMetrics[1].top).toBe(rowMetrics[0].bottom);
+    expect(rowMetrics[1].height).toBe(rowMetrics[2].height);
+    const addPoint = page.getByRole("button", { name: "添加标准点", exact: true });
+    expect((await addPoint.textContent()).trim()).toBe("");
+    expect((await addPoint.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    expect(await addPoint.evaluate((el: Element) => ({ radius: getComputedStyle(el, "::before").borderRadius, width: getComputedStyle(el, "::before").width, color: getComputedStyle(el).color }))).toEqual({ radius: "50%", width: "24px", color: "rgb(255, 255, 255)" });
+    expect(await addPoint.evaluate((el: Element) => getComputedStyle(el, "::before").backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    await addPoint.click();
+    expect(await page.locator(".curve-point-row").count()).toBe(6);
+    await page.getByRole("button", { name: "删除标准点", exact: true }).last().click();
+    expect(await page.locator(".curve-point-row").count()).toBe(5);
+    const concentration = page.locator(".curve-point-row").first().locator('input[type="number"]').first();
+    await concentration.fill("0");
+    expect(await page.locator(".curve-point-row").first().getAttribute("data-blank")).toBe("true");
+    await concentration.fill("0.2");
+    expect(await page.locator(".curve-point-row").first().getAttribute("data-blank")).toBe("false");
+    await concentration.fill("0.0");
+    expect(await page.locator(".curve-point-row").first().getAttribute("data-blank")).toBe("true");
+    await concentration.fill("");
+    expect(await page.locator(".curve-point-row").first().getAttribute("data-blank")).toBe("false");
+    for (let index = 0; index < 2; index++) {
+      const inputs = page.locator(".curve-point-row").nth(index).locator('input[type="number"]');
+      await inputs.nth(0).fill(String(index));
+      await inputs.nth(1).fill(String(.1 + index * .3));
+    }
+    expect(await page.locator(".curve-result-card strong").evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.value);
+    expect(await page.locator(".fit-grid > span").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.label);
+    expect(await page.locator(".fit-grid strong").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.value);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.screenshot({ path: "outputs/calibration-fit-editor-320.png", fullPage: true });
+  }, 30000);
   it("Insights hierarchy keeps card titles together and existing values while supporting narrow screens and enlarged text", async () => {
     await page.setViewportSize({ width: 320, height: 812 });
     await page.goto(`${url}?hierarchyUi=1`); await page.waitForSelector(".calculate-page");
@@ -70,6 +322,7 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("button", { name: "全部材料", exact: true }).click();
     await page.getByRole("dialog").getByRole("button").filter({ hasText: name }).click();
     expect(await card.locator(".insight-potential-disclosure").count()).toBe(1);
+    await card.locator(".chart-box svg").waitFor();
     expect(await card.locator(".chart-box svg").count()).toBeGreaterThan(0);
     expect(await context.locator("strong").textContent()).toContain(name);
     await page.getByRole("button", { name: "全部时间", exact: true }).click();
