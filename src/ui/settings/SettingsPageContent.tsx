@@ -4,7 +4,6 @@ import {
   DatabaseBackup,
   Download,
   FileDown,
-  FlaskConical,
   HardDrive,
   Info,
   LineChart as LineChartIcon,
@@ -22,7 +21,7 @@ import {
   SettingsRow,
   SettingsSubpageHeader,
 } from "@/src/ui/settings/shared/SettingsPrimitives";
-import { ConfirmSheet, NumericRow } from "@/src/ui/shared/InteractionPrimitives";
+import { ConfirmSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { deliverBackup } from "@/src/features/backup/orchestration";
 import { APP_VERSION, APP_VERSION_CODE } from "@/src/config/appMeta";
 import { BUILD_DIRTY, BUILD_ID, BUILD_TIME, COMMIT_SHA } from "@/src/config/buildInfo";
@@ -37,6 +36,8 @@ import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useSettingsPageState } from "@/src/hooks/useSettingsPageState";
 import { ElectrolyteTemplatesPage } from "@/src/ui/settings/ElectrolyteTemplatesPage";
 import { SettingsHomeSections } from "@/src/ui/settings/SettingsHomeSections";
+import { ReactionTemplateManagement, ReactionTemplateDefaultsList } from "@/src/ui/settings/reaction-templates/ReactionTemplateManagement";
+import { TemplateDetailPage } from "@/src/ui/settings/reaction-templates/ReactionTemplateDetailPage";
 import type {
   OximeNmrPeak,
   ReactionTemplate,
@@ -93,108 +94,6 @@ export function StandardCurveEditorPage(props: {
 }) {
   if (props.sourceMode === "manual") return <ManualStandardCurveEditorPage {...props} getTypeHelp={curveTypeHelp} />;
   return <FittedStandardCurveEditorPage {...props} getTypeHelp={curveTypeHelp} />;
-}
-
-function substrateLabel(template: ReactionTemplate) {
-  return template.substrate === "NO3-" ? "NO₃⁻" : "NO₂⁻";
-}
-
-function productLabel(template: ReactionTemplate) {
-  return template.product === "ammonia" ? "NH₃" : "环己酮肟";
-}
-
-function TemplateDetailPage({
-  lab,
-  template,
-  onClose,
-  onToast,
-}: {
-  lab: LabApi;
-  template: ReactionTemplate;
-  onClose: () => void;
-  onToast: (message: string) => void;
-}) {
-  const [dilutionFactor, setDilutionFactor] = useState<number | null>(template.dilutionFactor);
-  const [volumeMl, setVolumeMl] = useState<number | null>(template.electrolyteVolumeMl);
-  const [areaCm2, setAreaCm2] = useState<number | null>(template.electrodeAreaCm2);
-  const [voltageReference, setVoltageReference] = useState(template.voltageReference);
-  const [feRangeThreshold, setFeRangeThreshold] = useState<number | null>(readFeRangeThreshold);
-  const [nitriteDilutionFactor, setNitriteDilutionFactor] = useState<number | null>(template.nitriteByproductDilutionFactor ?? 1);
-
-  async function save() {
-    if (
-      dilutionFactor === null ||
-      volumeMl === null ||
-      areaCm2 === null || feRangeThreshold === null || !Number.isFinite(feRangeThreshold) || feRangeThreshold < 0
-    ) {
-      onToast("请补全模板参数");
-      return;
-    }
-    const response = await lab.updateTemplateSettings({
-      templateId: template.id,
-      templatePatch: {
-        dilutionFactor,
-        electrolyteVolumeMl: volumeMl,
-          electrodeAreaCm2: areaCm2,
-          voltageReference: voltageReference.trim() || template.voltageReference,
-          replicateRsdWarningPercent: template.replicateRsdWarningPercent,
-          nitriteByproductDilutionFactor:
-            template.id === "no3-to-nh3" ? nitriteDilutionFactor ?? template.nitriteByproductDilutionFactor ?? 1 : undefined,
-        },
-    });
-    onToast(response.message);
-    if (response.ok) { if (!saveFeRangeThreshold(feRangeThreshold)) onToast("模板已保存，但 FE 极差偏好未能保存"); onClose(); }
-  }
-
-  return (
-    <main className="stack settings-template-detail">
-      <SettingsSubpageHeader title={template.shortName} onBack={onClose} backKind="editor" />
-      <section className="card settings-detail-section electrolyte-template-intro">
-        <h2 className="card-title">反应定义</h2>
-        <div className="detail-list">
-          <span>反应物</span><strong>{substrateLabel(template)}</strong>
-          <span>产物</span><strong>{productLabel(template)}</strong>
-          <span>主产物</span><strong>{productLabel(template)}</strong>
-          <span>副产物检测</span><strong>{template.id === "no3-to-nh3" ? "NO₂⁻（可选）" : template.product === "oxime" ? "NH₃（可选）" : "无"}</strong>
-          <span data-readonly-electron-definition>电子转移数</span><strong>{productLabel(template)} n = {template.electronNumber}</strong>
-          {template.id === "no3-to-nh3" ? <><span>副产物电子数</span><strong>NO₂⁻ n = 2</strong></> : null}
-          {template.product === "oxime" ? <><span>副产物电子数</span><strong>NH₃ n = {template.substrate === "NO2-" ? 6 : 8}</strong></> : null}
-        </div>
-        <details className="template-parameter-help"><summary>反应定义说明</summary><p className="muted-copy">电子数由反应定义固定，只读且继续参与计算与历史参数快照。</p></details>
-      </section>
-      <section className="card settings-detail-section">
-        <h2 className="card-title">默认高级参数</h2>
-        <p className="muted-copy">保存后只影响以后新建实验；当前草稿和历史记录保持原值。</p>
-        <div className="form-list editor-form">
-          <NumericRow label="稀释倍数" value={dilutionFactor} placeholder="500" onChange={setDilutionFactor} />
-          {template.id === "no3-to-nh3" ? (
-            <NumericRow label="NO₂⁻默认稀释倍数" value={nitriteDilutionFactor} placeholder="1" onChange={setNitriteDilutionFactor} />
-          ) : null}
-          <NumericRow label="体积" value={volumeMl} unit="mL" placeholder="30" onChange={setVolumeMl} />
-          <NumericRow label="面积" value={areaCm2} unit="cm²" placeholder="1" onChange={setAreaCm2} />
-          <NumericRow label="最大 FE 极差" value={feRangeThreshold} unit="个百分点" placeholder="2.00" onChange={setFeRangeThreshold} />
-          <details className="template-parameter-help"><summary>FE 极差说明</summary><p className="muted-copy">适用于所有检测平行。初始值 2.00 个百分点是产品默认值，可按实验要求调整，并非通用科学标准；旧 RSD 偏好保留但不参与新判定。</p></details>
-          <label className="form-row">
-            <span className="form-label">电压参比</span>
-            <span className="form-control">
-              <input
-                value={voltageReference}
-                onChange={(event) => setVoltageReference(event.target.value)}
-                placeholder="V vs. RHE"
-                type="text"
-              />
-            </span>
-          </label>
-        </div>
-        <div className="confirm-actions">
-          <button className="secondary-button" onClick={onClose}>取消</button>
-          <button className="primary-button" onClick={save}>
-          保存模板参数
-          </button>
-        </div>
-      </section>
-    </main>
-  );
 }
 
 export function SettingsPageContent({
@@ -294,7 +193,7 @@ export function SettingsPageContent({
   }
 
   if (editingTemplate) {
-    return <TemplateDetailPage lab={lab} template={editingTemplate} onClose={closeTemplateEditor} onToast={onToast} />;
+    return <TemplateDetailPage lab={lab} template={editingTemplate} onClose={closeTemplateEditor} onToast={onToast} readFeRangeThreshold={readFeRangeThreshold} saveFeRangeThreshold={saveFeRangeThreshold} />;
   }
 
   return (
@@ -306,7 +205,7 @@ export function SettingsPageContent({
         </>
       ) : null}
 
-      {section === "templates" ? <><SettingsSubpageHeader title="反应模板" onBack={backHome} /><section className="settings-list-surface settings-template-list">{lab.templates.map((template) => <button key={template.id} aria-current={managementContext?.kind === "templates" && managementContext.reactionId === template.id ? "true" : undefined} onClick={() => openTemplateEditor(template)}><SettingsRow icon={<FlaskConical size={20} />} title={template.shortName} detail={`主产物 ${productLabel(template)}${template.id === "no3-to-nh3" ? " · 可选 NO₂⁻检测" : template.product === "oxime" ? " · 可选 NH₃ 检测" : ""}`} /></button>)}</section></> : null}
+      {section === "templates" ? <ReactionTemplateManagement templates={lab.templates} highlightedTemplateId={managementContext?.kind === "templates" ? managementContext.reactionId : undefined} onOpenTemplate={openTemplateEditor} onBack={backHome} /> : null}
 
       {section === "electrolytes" ? (
         <ElectrolyteTemplatesPage
@@ -331,9 +230,7 @@ export function SettingsPageContent({
       {section === "advanced" ? <><SettingsSubpageHeader title="高级设置" onBack={backHome} /><section className="settings-list-group"><h2>显示</h2><div className="settings-list-surface">
         <SettingsRow icon={<Sun size={20} />} title="主题模式" detail={lab.theme === "system" ? "跟随系统" : lab.theme === "dark" ? "深色" : "浅色"} action={<button className="status-chip" onClick={() => lab.setTheme(nextTheme(lab.theme))}>切换</button>} />
         {!isNativeRuntime() && installAvailable && !installed ? <SettingsRow icon={<Smartphone size={20} />} title="安装到手机" detail="可安装为离线 PWA" action={<button className="status-chip" onClick={onInstall}>安装</button>} /> : null}
-      </div></section><section className="settings-list-group"><h2>默认参数</h2><div className="settings-list-surface">
-        {lab.templates.map((template) => <button key={template.id} onClick={() => setConfirmAction({ kind: "restore-template", template })}><SettingsRow icon={<RotateCcw size={20} />} title={template.shortName} /></button>)}
-      </div></section><section className="settings-list-group"><h2>界面与恢复</h2><div className="settings-list-surface">
+      </div></section><ReactionTemplateDefaultsList templates={lab.templates} onRestoreDefaults={(template) => setConfirmAction({ kind: "restore-template", template })} /><section className="settings-list-group"><h2>界面与恢复</h2><div className="settings-list-surface">
         <button onClick={() => setConfirmAction({ kind: "reset-ui" })}><SettingsRow icon={<RotateCcw size={20} />} title="重置界面偏好" detail="仅重置筛选、排序、主题等 UI 状态" /></button>
       </div></section></> : null}
 

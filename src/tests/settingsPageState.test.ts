@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+import { TemplateDetailPage } from "@/src/ui/settings/reaction-templates/ReactionTemplateDetailPage";
 import { describe, expect, it } from "vitest";
 import type { BackupPayload } from "@/src/features/backup/backup";
 import { defaultTemplates } from "@/src/features/templates/templates";
@@ -65,19 +68,26 @@ describe("settings page UI state", () => {
     expect(hookSource).not.toContain("downloadText");
     expect(pageSource).toContain("lab.createBackup");
     expect(pageSource).toContain("lab.importBackup");
-    expect(pageSource).toContain("lab.updateTemplate");
+    const templateUi = readFileSync("src/ui/settings/reaction-templates/ReactionTemplateDetailPage.tsx", "utf8");
+    expect(templateUi).toContain("lab.updateTemplateSettings");
+    expect(templateUi).not.toContain("localStorage");
+    expect(templateUi).not.toContain("@/src/database");
+    expect(templateUi).not.toContain("useElectroLab(");
     expect(pageSource).toContain("lab.restoreTemplateDefaults");
     expect(pageSource).toContain("lab.resetUiPreferences");
   });
 
   it("renders electron numbers as read-only definitions and keeps curves out of template details", () => {
-    const pageSource = readFileSync("src/ui/settings/SettingsPageContent.tsx", "utf8");
-    const start = pageSource.indexOf("function TemplateDetailPage");
-    const end = pageSource.indexOf("export function SettingsPageContent", start);
-    const detailSource = pageSource.slice(start, end);
-
-    expect(detailSource).toContain("data-readonly-electron-definition");
-    expect(detailSource).toContain("n = {template.electronNumber}");
+    const detailSource = readFileSync("src/ui/settings/reaction-templates/ReactionTemplateDetailPage.tsx", "utf8");
+    for (const template of defaultTemplates) {
+      const html = renderToStaticMarkup(createElement(TemplateDetailPage, {
+        lab: { updateTemplateSettings: async () => ({ ok: true, message: "" }) }, template,
+        onClose: () => {}, onToast: () => {}, readFeRangeThreshold: () => 2, saveFeRangeThreshold: () => true,
+      }));
+      expect(html).toContain("data-readonly-electron-definition");
+      expect(html).toContain(`n = ${template.electronNumber}</strong>`);
+      expect(html).not.toMatch(/<input[^>]*aria-label="电子/);
+    }
     expect(detailSource).not.toContain("setElectronNumber");
     expect(detailSource).not.toContain('NumericRow label="电子');
     expect(detailSource).not.toContain("标曲斜率");
