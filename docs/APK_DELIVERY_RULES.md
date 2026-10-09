@@ -1,5 +1,15 @@
 # APK 生成与统一交付规则
 
+## Current Local Stable authority — 2026-10-09
+
+当前正式 Local Stable 以 tracked [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json) 为准，交付镜像为 `outputs/apk/LATEST_STABLE.json`。1.0.61/vc62 exact SHA `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a` 已 owner 人工验收并晋升，见[晋升报告](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)。归档 APK/manifest 不改字节。
+
+以下2026-10-04规则中固定18a53e的authority描述是晋升前历史快照。`apk-delivery.mjs` 的 STABLE_SHA/stable-reference 仍固定引用原1.0.59历史基线；它是发现/收录工具，**不负责更新或批准Current Stable**。本次按“禁止源码修改”未改该脚本。
+
+`apk:collect` 或 `apk:debug` 可能重生成 INDEX/CATALOG 并显示历史基线，不能因此撤销或替换上述 tracked authority/LATEST_STABLE；查找当前Stable优先读取这两个指针并核对完整SHA，而不是LATEST_DEBUG或collector分类。后续生成流程应保留并展示当前Stable指针；自动化读取改造需另行授权，不能在本次promotion静默改源码。1.0.59保持Historical Stable，07ee旧RC为NOT PROMOTED；没有删除或改写其证据。
+
+offline recovery仍PENDING / NOT VERIFIED，未tag/push/公开发布。Local Stable不等于public/immutable readiness。
+
 生效日期：2026-10-04。统一交付入口为 `D:/GPT/projects/electrocatalysis-lab/outputs/apk/INDEX.md`。后续回复 APK 位置时优先提供该入口及其中具体 APK 链接，不把 Gradle 临时输出或多处分散副本作为交付入口。
 
 ## 目录结构

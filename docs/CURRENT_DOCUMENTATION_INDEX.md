@@ -1,5 +1,15 @@
 # Current documentation index
 
+## Current Local Stable — 2026-10-09 / 1.0.61 / vc62
+
+**STABLE PROMOTION PASS / EXACT-APK DEVICE ACCEPTANCE PASS — OWNER CONFIRMED.** 当前authority见[LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json)，交付镜像为outputs/apk/LATEST_STABLE.json。APK SHA `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`，manifest SHA `0a89829f2d6f62acb21e758050aa5e630c6da7d190383c4c89081942dce03362`。exact验收RC逐字节归档至 `outputs/releases/1.0.61-vc62-2026-10-09-local-stable-37936e2db212/`，未重建、重签或换包。
+
+见[人工验收记录](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)与[Stable晋升报告](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)。冻结executable commit仍5b26010，source `985b0b3805f724a2e1f6b2a7ef17674efa1731578f7e4f35e3bd9501340355dc`；docs-only提交不改变包内来源。安全仍为已批准单braces verified-backport CONDITIONAL PASS，不是audit clean。
+
+旧1.0.59/vc60保持Historical Stable；旧07ee RC保留NOT PROMOTED。收录工具STABLE_SHA只是历史基线，不是当前authority；查找Stable优先使用上述独立指针，见[交付规则更新](APK_DELIVERY_RULES.md)。offline recovery PENDING / NOT VERIFIED，无tag/push/GitHub Release/public distribution；A08更广债务及A09–A11仍open。
+
+下方为发布准备/旧阶段的历史快照，其PENDING或旧authority描述不认证当前状态。
+
 ## Current RC — 2026-10-09 / 1.0.61 / vc62 latest calibration UI
 
 **RELEASE PREPARATION PASS / VERIFIED SIGNED RELEASE CANDIDATE / READY FOR EXACT-APK DEVICE ACCEPTANCE / NOT STABLE.** 用户授权精确提交8文件后，冻结 clean HEAD `5b26010`，source SHA `985b0b3805f724a2e1f6b2a7ef17674efa1731578f7e4f35e3bd9501340355dc`。新独立 fresh 安装、70文件/863全量、27文件/485专项、完整工程门、实时安全 CONDITIONAL PASS、旧签名及 artifact-aware full 全部通过。

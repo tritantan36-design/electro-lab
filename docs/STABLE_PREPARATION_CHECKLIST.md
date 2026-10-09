@@ -1,5 +1,20 @@
 # Stable preparation checklist
 
+## Current Local Stable — 1.0.61 / vc62 — 2026-10-09
+
+**STABLE PROMOTION PASS / DEVICE ACCEPTANCE PASS — OWNER CONFIRMED.** 见[晋升报告](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)及[当前authority](LOCAL_STABLE_AUTHORITY.json)。
+
+- [x] exact accepted APK SHA `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`，bytes3600591，manifest与既有RC原字节一致。
+- [x] 只读签名/aapt/manifest/source/locks核验通过；executable仍5b26010及985b0b38 source。
+- [x] owner明确总体人工覆盖/数据保留/核心功能/最新UI验收PASS；未提供的细分设备元数据不猜测。
+- [x] 新Local Stable归档逐字节及13个支持文件inventory核验通过，Current Stable pointer指向Release，不是Debug。
+- [x] 旧Stable与旧RC原字节/hash保留，分别为Historical Stable和NOT PROMOTED。
+- [x] 仅docs精确提交；无rebuild/resign/版本/源码/依赖/安全/签名更改，无tag/push/公开发布。
+- [ ] Offline recovery PENDING / NOT VERIFIED；不宣称public/immutable readiness。
+- [ ] 收录工具自动展示新authority的源码改造未授权，仍固定原历史reference；当前使用独立tracked authority和LATEST_STABLE，不按collector分类推断Stable。
+
+A08更广债务和A09–A11继续open。以下为历史快照。
+
 ## Current 1.0.61/vc62 Release Candidate — latest calibration UI — 2026-10-09
 
 **RELEASE PREPARATION PASS / EXACT-APK DEVICE ACCEPTANCE PASS — OWNER CONFIRMED / READY FOR STABLE PROMOTION.** 见[新RC报告](RELEASE_PREPARATION_1_0_61_VC62_UI_REFRESH_REPORT.md)及[人工验收记录](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)。
