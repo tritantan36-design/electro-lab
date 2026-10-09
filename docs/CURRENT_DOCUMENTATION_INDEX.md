@@ -1,5 +1,9 @@
 # Current documentation index
 
+## Current development cycle — post-1.0.61 — 2026-10-09
+
+**NEXT DEVELOPMENT BASELINE ESTABLISHED / ARCHITECTURE PLAN COMPLETE**。见[开发基线](POST_1_0_61_NEXT_DEVELOPMENT_BASELINE.md)与[Settings架构计划](POST_1_0_61_ARCHITECTURE_PLAN.md)。调查起点clean `c094f97`，开发source `8bfb1556151e1db75c8881d56bef97fb93d901b21ede24f5e95ca144ad3d8316`；后续HEAD可变化，冻结1.0.61 Stable与原5b26010/985b0b38 provenance不可变。本轮只规划/docs-only，不执行A10、不bump或Release。推荐另行授权A10-1纯Settings shell/home导航呈现提取；A09跟随A10，A11先测量，A08最低优先级，A08–A11仍OPEN / NON-BLOCKING P3。Owner将offline recovery **DEFER / SKIP FOR NOW**，保持PENDING / NOT VERIFIED、不阻断本轮开发；不因此认证public/immutable distribution readiness。
+
 ## Current Local Stable — 2026-10-09 / 1.0.61 / vc62
 
 **STABLE PROMOTION PASS / EXACT-APK DEVICE ACCEPTANCE PASS — OWNER CONFIRMED.** 当前authority见[LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json)，交付镜像为outputs/apk/LATEST_STABLE.json。APK SHA `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`，manifest SHA `0a89829f2d6f62acb21e758050aa5e630c6da7d190383c4c89081942dce03362`。exact验收RC逐字节归档至 `outputs/releases/1.0.61-vc62-2026-10-09-local-stable-37936e2db212/`，未重建、重签或换包。
