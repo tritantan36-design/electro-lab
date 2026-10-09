@@ -1,0 +1,21 @@
+import type { useElectroLab } from "@/src/hooks/useElectroLab";
+import type { OximeNmrPeak, StandardCurve, StandardCurveType } from "@/src/types/domain";
+export type LabApi = ReturnType<typeof useElectroLab>;
+export type CurveEditorMode = "new" | "edit" | "copy";
+export type CurveEditorSourceMode = "manual" | "fitted";
+export interface CurveEditorProps {
+  lab: LabApi;
+  type: StandardCurveType;
+  sourceCurve?: StandardCurve;
+  mode: CurveEditorMode;
+  sourceMode: CurveEditorSourceMode;
+  initialOximeNmrPeak?: OximeNmrPeak;
+  onBack: () => void;
+  onToast: (message: string) => void;
+}
+export interface CalibrationCreationFlowProps {
+  initialType?: StandardCurveType;
+  initialPeak?: OximeNmrPeak;
+  onComplete: (selection: { type: StandardCurveType; sourceMode: CurveEditorSourceMode; oximeNmrPeak?: OximeNmrPeak }) => void;
+  onClose: () => void;
+}
