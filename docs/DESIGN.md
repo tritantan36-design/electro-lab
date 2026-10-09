@@ -1,5 +1,7 @@
 # 电催化实验数据 App 设计规范
 
+> 2026-10-09 CURRENT CONTRACT POINTER：标曲相关有效契约以 [CURRENT_CALIBRATION_UI_CONTRACT](CURRENT_CALIBRATION_UI_CONTRACT.md) 为准。下方同日叠加的旧标曲覆盖段及旧MUST，凡与该入口冲突均为 **superseded / historical**（包括旧规则位置/折叠、首页三类摘要、删除拟合范围入口与旧加号尺寸）；保留原文追溯，不授权恢复旧UI。其他全局设计规则仍有效。A08仅当前指针收口，未宣称所有文档漂移解决。
+
 > CURRENT · 源码核对：2026-10-01（Phase 7G）。文档索引见 [CURRENT_DOCUMENTATION_INDEX](CURRENT_DOCUMENTATION_INDEX.md)，发布规则唯一入口为 [RELEASE_GOVERNANCE](RELEASE_GOVERNANCE.md)。
 
 > **约束级别：强制。** 自本文件建立起，所有新增或修改的页面、组件、样式、图表、弹层与交互，都必须遵守本文件。确需偏离时，必须先说明原因、影响范围和替代方案，并同步更新本文件；不得在局部页面建立另一套视觉语言。

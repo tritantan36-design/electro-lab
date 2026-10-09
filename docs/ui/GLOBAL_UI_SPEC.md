@@ -1,5 +1,7 @@
 # 全局 UI 冻结规格
 
+> 2026-10-09 CURRENT CONTRACT POINTER：标曲局部契约统一以 [CURRENT_CALIBRATION_UI_CONTRACT](../CURRENT_CALIBRATION_UI_CONTRACT.md) 为准。下方冲突的旧标曲布局/创建/范围/规则说明约定为 **superseded / historical**；保留原文，非当前UI变更要求。其他全局安全区、导航、token及命中规则继续冻结有效。
+
 > CURRENT · 源码核对：2026-10-01（Phase 7G）。文档索引见 [CURRENT_DOCUMENTATION_INDEX](../CURRENT_DOCUMENTATION_INDEX.md)，发布规则唯一入口为 [RELEASE_GOVERNANCE](../RELEASE_GOVERNANCE.md)。
 
 > Status: **FROZEN**

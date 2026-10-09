@@ -1,5 +1,17 @@
 # Current documentation index
 
+## Current — 2026-10-09 / Release Preparation 1.0.61 / vc62
+
+**POST-REMEDIATION FULL AUDIT PASS / NO P0/P1 BLOCKERS / READY FOR RELEASE PREPARATION / NOT STABLE.** 当前科学/数据整改与依赖整改已经独立复审：70文件/861测试及全部工程门PASS，production/tooling audits零；root full真实exit1，仅既有braces单advisory/8High受影响条目，standing backport经新live/fresh验证CONDITIONAL PASS。旧签名readiness PASS。此为进入发布准备资格，不是新Release或真机验收PASS。
+
+依据：[Phase1科学与数据](AUDIT_REMEDIATION_PHASE_1_SCIENTIFIC_DATA_INTEGRITY_REPORT.md)、[Phase2依赖安全](AUDIT_REMEDIATION_PHASE_2_DEPENDENCY_SECURITY_REPORT.md)、[Post-remediation独立复审](POST_REMEDIATION_FULL_AUDIT_2026_10_09.md)。当前标曲契约唯一入口：[CURRENT_CALIBRATION_UI_CONTRACT](CURRENT_CALIBRATION_UI_CONTRACT.md)；冲突的旧局部UI MUST均为superseded / historical，不触发产品改动。
+
+本轮授权：精确docs提交、冻结1.0.61/vc62源码、独立fresh全工程与实时安全验证、批准legacy签名Release、manifest/artifact-aware验证及冻结RC；执行结果待本轮报告，不以旧记录替代。A08仅状态/契约指针收口，仍有更广文档债务；A09–A11均OPEN / NON-BLOCKING P3。旧Stable authority仍为18a53e3a完整hash对应1.0.59/vc60；offline recovery=PENDING / NOT VERIFIED。禁止自动Stable promotion/tag/push/公开分发。
+
+## Historical status snapshots — below, not current release authority
+
+下方旧PASS/FAIL、源码SHA与artifact身份原样保留，仅反映当时状态；整改前“需授权修复/SECURITY FAIL CLOSED”不再代表上述当前基线。
+
 2026-10-09 / 1.0.61/vc62实际发布阻断：精确源码提交 `12fa723`，816测试与clean main全部六工程门/diff PASS，旧签名readiness PASS；最新审计root full exit1/14 High+1 Critical、omit-dev exit1/2 High，tooling两组零。仅安全fresh npm ci/32回归PASS，不等于fresh full工程验证。安全门FAIL CLOSED，未生成新Release/manifest或晋升Stable，旧authority/offline pending保持。需另行授权定向依赖修复后重新启动发布。见[实际发布记录](RELEASE_1_0_61_VC62_VERIFICATION_REPORT.md)。下方准备段保留为历史状态。
 
 2026-10-08 / 用户确认启动1.0.61/vc62：精确提交标曲管理本轮修改，执行clean main/fresh验证与旧签名Release构建。当前验证PENDING，不继承旧APK的验收。新exact artifact真机验收前不晋升Stable；现有18a53e authority与offline recovery PENDING保持。见[本轮发布记录](RELEASE_1_0_61_VC62_VERIFICATION_REPORT.md)。

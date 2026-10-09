@@ -1,5 +1,7 @@
 # Settings 页面冻结规格
 
+> 2026-10-09 CURRENT CONTRACT POINTER：标曲当前有效契约见 [CURRENT_CALIBRATION_UI_CONTRACT](../CURRENT_CALIBRATION_UI_CONTRACT.md)。下方Reaction Templates标题下混入的旧标曲反馈及Standard Curves旧局部MUST，与该入口冲突时均为 **superseded / historical**，尤其旧三类首页/规则折叠/无新建/删除范围入口。原文保留，不实施产品变化；模板/电解液等未冲突规则继续有效。
+
 > CURRENT · 源码核对：2026-10-01（Phase 7G）。文档索引见 [CURRENT_DOCUMENTATION_INDEX](../CURRENT_DOCUMENTATION_INDEX.md)，发布规则唯一入口为 [RELEASE_GOVERNANCE](../RELEASE_GOVERNANCE.md)。
 
 > Status: **FROZEN**

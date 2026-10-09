@@ -1,5 +1,21 @@
 # Stable preparation checklist
 
+## Current post-remediation baseline — 2026-10-09
+
+**READY FOR RELEASE PREPARATION / NOT STABLE.** [Phase1](AUDIT_REMEDIATION_PHASE_1_SCIENTIFIC_DATA_INTEGRITY_REPORT.md)、[Phase2](AUDIT_REMEDIATION_PHASE_2_DEPENDENCY_SECURITY_REPORT.md)及[独立复审](POST_REMEDIATION_FULL_AUDIT_2026_10_09.md)完成；当前1.0.61/vc62，861测试、全部工程门、signing readiness PASS；root full原始exit1仅exact braces，production/tooling零，standing validator CONDITIONAL PASS。下方整改前阻断是历史状态，不能替代当前实证。
+
+- [x] Phase1修复、Phase2依赖整改及独立全审计重新验证。
+- [x] 当前入口链接与标曲[有效契约](CURRENT_CALIBRATION_UI_CONTRACT.md)明确；A08更广债务仍open，不宣称全部关闭。
+- [ ] 本轮冻结clean HEAD、独立fresh install/full工程及实时安全门。
+- [ ] 同一冻结source的批准legacy签名Release、manifest及artifact-aware full验证。
+- [ ] exact frozen APK人工覆盖安装及数据保留验收；不得继承旧包结果。
+- [ ] 后续单独授权的Stable promotion；本轮只至RC。
+- [ ] Offline recovery **PENDING / NOT VERIFIED**；不宣称public/immutable readiness。
+
+A09–A11 OPEN / NON-BLOCKING P3；本轮不修测试、架构或性能。既有Stable authority仍为 `18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc`（1.0.59/vc60）。不tag/push/公开分发。
+
+## Historical preparation records — not current status
+
 ## 1.0.61/vc62 actual gate result — 2026-10-09
 
 **SOURCE COMMITTED / ENGINEERING GATES PASS / SECURITY GOVERNANCE FAIL CLOSED / RELEASE BLOCKED / NOT NEW ACCEPTED STABLE.** Source `12fa723`, canonical 1.0.61/vc62, 816 regression tests and clean main six engineering gates/diff PASS; legacy readiness PASS. Root full now exit1/14 High+1 Critical and production audit exit1/2 High (next/source-map-js); both tooling audits zero. Existing braces exception cannot cover new facts. New independent security-only fresh npm ci/32 tests PASS; fresh full engineering/Release/manifest/artifact full/device acceptance NOT EXECUTED. No new candidate or Stable promotion. Separate targeted security remediation authorization needed; see [actual report](RELEASE_1_0_61_VC62_VERIFICATION_REPORT.md). Accepted18a53e authority/offline PENDING/no tag-push-public restrictions unchanged. Below are historical preparation records.
