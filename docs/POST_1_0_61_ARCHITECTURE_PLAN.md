@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10-3 / 2026-10-09
+
+反应模板 UI 已在 reaction-templates 子域独立：ReactionTemplateManagement（列表与 shortcut 高亮）、ReactionTemplateDefaultsList（advanced 恢复入口纯展示）、TemplateDetailPage（原表单）和两个纯展示 helpers。SettingsPageContent/useSettingsPageState 仍持有选中模板、内部/Calculate 返回和恢复确认；详情仅显式调用原 LabApi.updateTemplateSettings，并通过父层传入原 FE read/save 函数，无 storage/repository/new hook owner。没有新业务层。future defaults、原 freezeExistingDraftDefaults、固定电子数、历史 snapshot、FE partial-success、restore 和 Back 完全保持。源码 f1875be，206 targeted / 908 full 与静态门 PASS，Stable/provenance 不变。见 [A10-3 报告](A10_3_REACTION_TEMPLATE_MANAGEMENT_EXTRACTION_REPORT.md)。A10 overall OPEN，停止在 A10-3；下一步 A10-4 先做 boundary review，未执行、不预设必须再拆现有独立电解液模块。以下为此前历史规划和阶段记录。
+
 ## Execution update — A10-2c / 2026-10-09
 
 Manual 与 Fitted editor 已依次独立迁至 calibration 目录，各有验证后的独立提交（b88508b / 948ddf8）。两个共享表单行在 CalibrationEditorSharedFields；Fitted 专用 CurveFitCard/点草稿/展示 helpers 保持为其文件私有。StandardCurveEditorPage dispatcher 和 curveTypeHelp 仍在 SettingsPageContent，后者通过极窄 getTypeHelp props 桥接；LabApi 显式传入，无父文件反向 import 或新 hook owner。CreationFlow、Manager、Detail、useCurveEditorSession、canonical 科学计算与事务均不变。见 [A10-2c 报告](A10_2C_CALIBRATION_EDITOR_EXTRACTION_REPORT.md)。Manual 全量 899 / Fitted 全量 900 及其他门 PASS，冻结 Stable 无变化。A10 overall OPEN，停止在 2c，未执行 A10-3；以下为历史规划/阶段快照。

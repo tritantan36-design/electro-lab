@@ -2,6 +2,8 @@
 
 ## Current development cycle — post-1.0.61 — 2026-10-09
 
+**A10-3 REACTION TEMPLATE MANAGEMENT EXTRACTION PASS**。模板列表、详情和高级设置恢复入口的纯展示已迁至 reaction-templates；父层继续持有 Settings/editor/confirm state、Calculate context 与业务协调。只读定义/固定电子数、未来默认值、旧草稿冻结、历史快照、独立 FE preference/partial-success 和单模板 restore 不变。源码提交 f1875be，198 baseline / 206 targeted / 908 full 及 lint/typecheck/diff 全部 PASS；126 protected 路径/hash 无变化，冻结 Stable 未动，无构建/Release。见 [A10-3 执行报告](A10_3_REACTION_TEMPLATE_MANAGEMENT_EXTRACTION_REPORT.md)。开发 source 为 `e96b3524a5e483f51bbd65a40500f9be43cae75b231c71edcca61a2c4bef0723`，不覆盖 Stable provenance。A10 overall OPEN，已停止，A10-4 boundary review 待另行授权；下文保留历史阶段快照。
+
 **A10-2c CALIBRATION EDITOR EXTRACTION PASS**。Manual（b88508b）与 Fitted（948ddf8）分别完成机械迁出、完整验证和独立提交；共享纯字段 UI 独立，dispatcher/元数据 helper 原位，CreationFlow/Manager/Detail/session/科学算法/保存事务不变。Manual 179 targeted / 899 full，Fitted 180 targeted / 900 full，lint/typecheck/diff 全部通过；126 份 protected 文件路径和 SHA256 无变化。见 [A10-2c 执行报告](A10_2C_CALIBRATION_EDITOR_EXTRACTION_REPORT.md)。开发 source 为 `128bdcde7b04b0984fc6b1284393cc94e67891a6eefd89236213c3d33fab7d45`，不覆盖冻结 Stable provenance。无 APK/Release，A10 仍 OPEN，已停止，A10-3 待另行授权。下文保留各此前阶段快照。
 
 **A10-2b CALIBRATION CREATION FLOW EXTRACTION PASS**。从实际clean e147c0e基线重新机械迁出CreationFlow，保留manager的稳定component bridge；Manual/Fitted、dispatcher、session、保存和科学规则原位不变。167 baseline / 178 targeted / 898 full测试及lint/typecheck通过，126份受保护文件无变化。见 [A10-2b 执行报告](A10_2B_CALIBRATION_CREATION_FLOW_EXTRACTION_REPORT.md)。A10整体OPEN，已停在本阶段，A10-2c需另行授权；Stable 1.0.61/vc62 exact artifact/provenance未变，无Release。下文保留A10-2a及更早阶段快照。
