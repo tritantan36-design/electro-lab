@@ -4,9 +4,9 @@
 
 当前正式 Local Stable 以 tracked [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json) 为准，交付镜像为 `outputs/apk/LATEST_STABLE.json`。1.0.61/vc62 exact SHA `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a` 已 owner 人工验收并晋升，见[晋升报告](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)。归档 APK/manifest 不改字节。
 
-以下2026-10-04规则中固定18a53e的authority描述是晋升前历史快照。`apk-delivery.mjs` 的 STABLE_SHA/stable-reference 仍固定引用原1.0.59历史基线；它是发现/收录工具，**不负责更新或批准Current Stable**。本次按“禁止源码修改”未改该脚本。
+以下2026-10-04规则中固定18a53e的authority描述是晋升前历史快照。2026-10-09定向修复后，`apk-delivery.mjs` 从 canonical authority 读取并验证当前Stable，不再包含历史Stable SHA/目录常量；它仍是发现/收录工具，**不负责批准或晋升Current Stable**。
 
-`apk:collect` 或 `apk:debug` 可能重生成 INDEX/CATALOG 并显示历史基线，不能因此撤销或替换上述 tracked authority/LATEST_STABLE；查找当前Stable优先读取这两个指针并核对完整SHA，而不是LATEST_DEBUG或collector分类。后续生成流程应保留并展示当前Stable指针；自动化读取改造需另行授权，不能在本次promotion静默改源码。1.0.59保持Historical Stable，07ee旧RC为NOT PROMOTED；没有删除或改写其证据。
+`apk:collect` 或 `apk:debug` 先完整验证 authority、archive index/inventory、APK/manifest身份与hash、legacy签名和exact验收，然后派生INDEX/CATALOG及byte-identical LATEST_STABLE镜像。authority缺失、损坏、版本不支持、路径越界、artifact缺失或hash不匹配均fail closed，不改既有输出，也不回退到旧Stable、最高版本、最新RC或Debug。历史Stable从实际验证的archive metadata发现；stable-reference目录只是已晋升归档的镜像，是否Current另由canonical authority决定。1.0.59保持Historical Stable，07ee旧RC为NOT PROMOTED。见[修复报告](STABLE_DELIVERY_AUTHORITY_HARDCODED_REFERENCE_REMEDIATION.md)。本轮仅在隔离副本运行collector，真实生产INDEX/CATALOG/指针及artifact均不重写。
 
 offline recovery仍PENDING / NOT VERIFIED，未tag/push/公开发布。Local Stable不等于public/immutable readiness。
 

@@ -1,15 +1,72 @@
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, copyFileSync, constants } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, copyFileSync, realpathSync, constants } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { resolve, join, relative } from 'node:path';
+import { resolve, join, relative, basename, isAbsolute, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { inspectApk, findAapt, sha256, sourceDigest, readGit, readVersions } from './release-metadata.mjs';
+import { inspectApk, findAapt, sha256, sourceDigest, readGit, readVersions, validateManifest } from './release-metadata.mjs';
 import { runSigner, inspectReleaseSignature } from './release-rotation.mjs';
 
-export const STABLE_SHA = '18a53e3a1f167615049409169cb70c74a95cc1c44a519a385cfb403c575025dc';
-const stableRelative = 'outputs/releases/1.0.59-vc60-2026-10-03-local-stable-18a53e3a';
+export function categoryFor(apk, verifiedStableHashes = new Set()) {
+  return !apk.debuggable && verifiedStableHashes.has(apk.sha256) ? 'stable-reference' : apk.debuggable ? 'debug' : 'release-history';
+}
 
-export function categoryFor(apk) {
-  return apk.sha256 === STABLE_SHA && !apk.debuggable ? 'stable-reference' : apk.debuggable ? 'debug' : 'release-history';
+function contained(base, path) {
+  const part = relative(realpathSync(base), realpathSync(path));
+  if (!part || part === '..' || part.startsWith('..' + sep) || isAbsolute(part)) throw Error('Stable authority path outside archive boundary');
+  return realpathSync(path);
+}
+
+function verifiedArchive(root, directory, aapt, expected) {
+  directory = contained(join(root, 'outputs/releases'), directory);
+  const indexFile = contained(directory, join(directory, 'ARCHIVE_INDEX.json'));
+  const indexBytes = readFileSync(indexFile), archive = JSON.parse(indexBytes.toString('utf8'));
+  if (expected && sha256(indexBytes) !== expected.archiveIndexSha256) throw Error('Stable archive index hash mismatch');
+  const apkFile = contained(directory, expected ? expected.apkFile : join(directory, basename(archive.archiveApk?.path ?? '')));
+  const manifestFile = contained(directory, expected ? expected.manifestFile : join(directory, 'RELEASE_MANIFEST.json'));
+  const manifestBytes = readFileSync(manifestFile), manifest = JSON.parse(manifestBytes.toString('utf8'));
+  const errors = validateManifest(manifest, root);
+  if (errors.length || manifest.manifestVersion !== 1 || manifest.buildType !== 'release' || manifest.apkDebuggable !== false) throw Error('Invalid Stable manifest: ' + errors.join('; '));
+  const apk = inspectApk(apkFile, aapt), signed = inspectReleaseSignature(root, apkFile);
+  if (archive.ok !== true || archive.localArchiveOnly !== true || apk.debuggable || apk.applicationId !== 'cn.minc.electrocatalysislab'
+      || apk.sha256 !== archive.stableAuthoritySha256 || apk.sha256 !== manifest.apkSha256 || apk.size !== manifest.apkSize
+      || apk.appVersion !== manifest.appVersion || apk.versionCode !== manifest.versionCode || apk.applicationId !== manifest.applicationId
+      || sha256(manifestBytes) !== archive.manifestSha256 || signed.certificateSha256 !== manifest.certificateSha256
+      || archive.deviceAcceptance?.status !== 'DEVICE ACCEPTANCE PASS' || archive.deviceAcceptance?.artifactSha256 !== apk.sha256) throw Error('Stable archive artifact/acceptance mismatch');
+  if (expected && (apk.sha256 !== expected.apkSha256 || apk.size !== expected.apkSize || apk.appVersion !== expected.appVersion
+      || apk.versionCode !== expected.versionCode || apk.applicationId !== expected.applicationId || sha256(manifestBytes) !== expected.manifestSha256
+      || signed.certificateSha256 !== expected.certificateSha256)) throw Error('Canonical Stable authority/artifact mismatch');
+  if (expected && (manifest.gitCommit !== expected.buildCommit || manifest.gitCommit !== expected.executableSourceCommit
+      || manifest.sourceSha256 !== expected.sourceSha256 || manifest.sourceDigestFormat !== expected.sourceDigestFormat)) throw Error('Canonical Stable provenance mismatch');
+  for (const item of [...(archive.copiedFiles ?? []), ...(archive.supportingGeneratedFiles ?? [])]) {
+    const file = contained(directory, join(directory, item.filename ?? item.file));
+    const bytes = readFileSync(file);
+    if (sha256(bytes) !== item.sha256 || item.bytes !== undefined && bytes.length !== item.bytes) throw Error('Stable archive inventory mismatch');
+  }
+  return { directory, apk, manifest, archive };
+}
+
+export function loadCanonicalStableAuthority(root, aapt = findAapt(root)) {
+  const bytes = readFileSync(join(root, 'docs/LOCAL_STABLE_AUTHORITY.json'));
+  const authority = JSON.parse(bytes.toString('utf8'));
+  if (authority.authorityVersion !== 1 || !/^\d+\.\d+\.\d+$/.test(authority.appVersion ?? '')
+      || !Number.isSafeInteger(authority.versionCode) || authority.versionCode <= 0
+      || authority.applicationId !== 'cn.minc.electrocatalysislab' || authority.apkDebuggable !== false
+      || authority.deviceAcceptance !== 'PASS — OWNER CONFIRMED'
+      || !/^[a-f0-9]{40,64}$/.test(authority.buildCommit ?? '') || authority.executableSourceCommit !== authority.buildCommit
+      || !/^[a-f0-9]{64}$/.test(authority.sourceSha256 ?? '') || authority.sourceDigestFormat !== 'electrocatalysis-source-v2-lf'
+      || !['apkSha256', 'manifestSha256', 'archiveIndexSha256', 'certificateSha256'].every(k => /^[a-f0-9]{64}$/.test(authority[k] ?? ''))
+      || !['archivePath', 'apkFile', 'manifestFile'].every(k => typeof authority[k] === 'string' && authority[k])) throw Error('Invalid/unsupported canonical Stable authority');
+  const current = verifiedArchive(root, resolve(root, authority.archivePath), aapt, authority);
+  // Discover promoted archives, never infer promotion from version, filename or mtime.
+  const archives = new Map([[current.apk.sha256, current]]);
+  for (const entry of readdirSync(join(root, 'outputs/releases'), { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+    const directory = join(root, 'outputs/releases', entry.name);
+    if (realpathSync(directory) === current.directory || !existsSync(join(directory, 'ARCHIVE_INDEX.json'))) continue;
+    const archive = verifiedArchive(root, directory, aapt);
+    if (archives.has(archive.apk.sha256)) throw Error('Duplicate Stable archive identity');
+    archives.set(archive.apk.sha256, archive);
+  }
+  return { authority, bytes, current, archives };
 }
 
 export function assertDebugSource(apk, embedded, current) {
@@ -66,13 +123,10 @@ export function collectApks(root = process.cwd(), mode = '--collect') {
   if (!['--collect', '--debug'].includes(mode)) throw Error('Use --collect or --debug only; no Stable promotion option');
   root = resolve(root);
   const destination = join(root, 'outputs/apk');
-  const stableDirectory = join(root, stableRelative);
-  const stableApk = join(stableDirectory, 'ElectrocatalysisLab-1.0.59-vc60-release.apk');
-  const archive = JSON.parse(readFileSync(join(stableDirectory, 'ARCHIVE_INDEX.json'), 'utf8'));
-  if (sha256(readFileSync(stableApk)) !== STABLE_SHA || archive.stableAuthoritySha256 !== STABLE_SHA || archive.deviceAcceptance?.status !== 'DEVICE ACCEPTANCE PASS' || archive.deviceAcceptance?.artifactSha256 !== STABLE_SHA) throw Error('Frozen Stable authority/acceptance mismatch');
-  if (sha256(readFileSync(join(stableDirectory, 'RELEASE_MANIFEST.json'))) !== archive.manifestSha256) throw Error('Original Stable manifest changed');
-  inspectReleaseSignature(root, stableApk);
   const aapt = findAapt(root);
+  // Complete authority validation before creating or replacing any delivery output.
+  const stable = loadCanonicalStableAuthority(root, aapt);
+  const stableDirectory = stable.current.directory, stableSha = stable.authority.apkSha256;
   const mutableDebug = join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');
   if (mode === '--debug') {
     const apk = inspectApk(mutableDebug, aapt), embedded = embeddedSnapshot(mutableDebug).value;
@@ -96,7 +150,8 @@ export function collectApks(root = process.cwd(), mode = '--collect') {
   let newlyCopiedBytes = 0;
   for (const sources of groups.values()) {
     const apk = sources[0], embedded = embeddedSnapshot(apk.path), signed = signature(root, apk.path);
-    const category = categoryFor(apk), location = deliveryLocation(apk, embedded.value);
+    const promoted = stable.archives.get(apk.sha256);
+    const category = categoryFor(apk, stable.archives), location = deliveryLocation(apk, embedded.value);
     const directory = join(destination, category, location.directory);
     mkdirSync(directory, { recursive: true });
     const target = join(directory, location.filename);
@@ -113,28 +168,41 @@ export function collectApks(root = process.cwd(), mode = '--collect') {
       ...signed, buildId: embedded.value?.buildId ?? null, buildTime: embedded.value?.buildTime ?? null,
       sourceSha256: embedded.value?.sourceSha256 ?? null, gitCommit: embedded.value?.gitCommit ?? null,
       deviceAcceptance: category === 'stable-reference' ? 'DEVICE ACCEPTANCE PASS (original exact-artifact evidence only)' : 'NOT CLAIMED',
-      stableAuthorityDirectory: category === 'stable-reference' ? stableDirectory : null,
+      stableAuthorityDirectory: category === 'stable-reference' ? promoted.directory : null,
       publicDistributionReady: false, offlineRecovery: 'PENDING / NOT VERIFIED' };
-    immutableBytes(manifestFile, Buffer.from(JSON.stringify(record, null, 2) + '\n'));
+    if (existsSync(manifestFile)) {
+      // Frozen delivery evidence retains original locations after a sandbox/archive
+      // copy. Validate identity, but never rewrite its historical absolute paths.
+      const original = JSON.parse(readFileSync(manifestFile, 'utf8'));
+      for (const key of Object.keys(record).filter(k => !['apkFile', 'stableAuthorityDirectory'].includes(k))) {
+        if (JSON.stringify(original[key]) !== JSON.stringify(record[key])) throw Error('Existing delivery identity changed: ' + manifestFile);
+      }
+    } else immutableBytes(manifestFile, Buffer.from(JSON.stringify(record, null, 2) + '\n'));
     if (embedded.bytes) immutableBytes(join(directory, 'BUILD_PROVENANCE.json'), embedded.bytes);
     if (category === 'stable-reference') {
-      immutableBytes(join(directory, 'ORIGINAL_RELEASE_MANIFEST.json'), readFileSync(join(stableDirectory, 'RELEASE_MANIFEST.json')));
-      immutableBytes(join(directory, 'ORIGINAL_ARCHIVE_INDEX.json'), readFileSync(join(stableDirectory, 'ARCHIVE_INDEX.json')));
+      immutableBytes(join(directory, 'ORIGINAL_RELEASE_MANIFEST.json'), readFileSync(join(promoted.directory, 'RELEASE_MANIFEST.json')));
+      immutableBytes(join(directory, 'ORIGINAL_ARCHIVE_INDEX.json'), readFileSync(join(promoted.directory, 'ARCHIVE_INDEX.json')));
     }
-    records.push({ ...record, deliveryRecord: manifestFile, originalPaths: sources.map((s) => s.path).filter((p) => !p.startsWith(destination + '/')).filter((p) => !p.startsWith(destination + '\\')) });
+    const stableStatus = apk.debuggable ? 'NOT STABLE' : apk.sha256 === stableSha ? 'CURRENT LOCAL STABLE'
+      : promoted ? 'HISTORICAL STABLE / NOT CURRENT' : apk.sha256 === stable.authority.supersededReleaseCandidate?.apkSha256
+        ? 'SUPERSEDED RELEASE CANDIDATE / NOT PROMOTED' : 'RELEASE HISTORY / NOT PROMOTED';
+    records.push({ ...record, stableStatus, deliveryRecord: manifestFile, originalPaths: sources.map((s) => s.path).filter((p) => !p.startsWith(destination + '/')).filter((p) => !p.startsWith(destination + '\\')) });
   }
   records.sort((a, b) => (b.buildTime ?? '').localeCompare(a.buildTime ?? '') || a.apkSha256.localeCompare(b.apkSha256));
   const current = records.find((r) => r.apkDebuggable && r.originalPaths.includes(mutableDebug));
   if (!current) throw Error('Current Debug build missing from catalog');
   const catalog = { generatedAt: new Date().toISOString(), importedOnly: mode === '--collect', rebuiltByCollector: false,
     uniqueArtifactCount: records.length, inputPathCount: files.length, newlyCopiedBytes, deletionPerformed: false,
-    stableAuthorityDirectory: stableDirectory, stableAuthoritySha256: STABLE_SHA, latestAvailableDebugSha256: current.apkSha256, artifacts: records };
+    stableAuthorityDirectory: stableDirectory, stableAuthoritySha256: stableSha, currentLocalStable: stable.authority,
+    historicalStable: [...stable.archives.values()].filter(a => a.apk.sha256 !== stableSha).map(a => ({ archivePath: a.directory, apkSha256: a.apk.sha256, appVersion: a.apk.appVersion, versionCode: a.apk.versionCode, status: 'HISTORICAL STABLE / NOT CURRENT' })),
+    latestAvailableDebugSha256: current.apkSha256, artifacts: records };
   // Only indexes are replaceable; versioned APK/evidence files are immutable.
   writeFileSync(join(destination, 'CATALOG.json'), JSON.stringify(catalog, null, 2) + '\n');
   writeFileSync(join(destination, 'LATEST_DEBUG.json'), JSON.stringify(current, null, 2) + '\n');
+  writeFileSync(join(destination, 'LATEST_STABLE.json'), stable.bytes);
   const link = (p) => relative(destination, p).replaceAll('\\', '/');
-  writeFileSync(join(destination, 'INDEX.md'), `# APK统一交付入口\n\n最新已生成Debug验收包（不等于当前工作区已重建）：[APK](${link(current.apkFile)}) · [校验记录](${link(current.deliveryRecord)})\n\nSHA256：${current.apkSha256}\n\n原Stable authority：[原归档](${link(stableDirectory)})，SHA256 ${STABLE_SHA}。stable-reference仅镜像引用，不是新Stable发布。\n\n历史包和不同签名请勿当成最新验收包安装。无删除；同hash在此入口只保留一份。\n\n|版本|类型|Build ID|SHA256|文件|\n|---|---|---|---|---|\n${records.map((r) => `|${r.appVersion}/vc${r.versionCode}|${r.artifactRole}|${r.buildId ?? 'unknown (historical)'}|${r.apkSha256}|[APK](${link(r.apkFile)})|`).join('\n')}\n`);
-  return { destination, uniqueArtifactCount: records.length, inputPathCount: files.length, newlyCopiedBytes, latestDebug: current.apkFile, latestDebugSha256: current.apkSha256, stableAuthoritySha256: STABLE_SHA, deletionPerformed: false };
+  writeFileSync(join(destination, 'INDEX.md'), `# APK统一交付入口\n\nCurrent Local Stable：${stable.authority.appVersion} / vc${stable.authority.versionCode} · [APK](${link(stable.current.apk.path)}) · [原归档](${link(stableDirectory)})\n\nSHA256：${stableSha}\n\nAuthority：docs/LOCAL_STABLE_AUTHORITY.json；镜像 LATEST_STABLE.json。offline recovery PENDING / NOT VERIFIED；不是public/immutable distribution readiness。\n\n最新已生成Debug验收包（不等于当前工作区已重建）：[APK](${link(current.apkFile)}) · [校验记录](${link(current.deliveryRecord)})\n\nSHA256：${current.apkSha256}\n\nstable-reference仅镜像已验证归档，不是新Stable发布；历史Stable不等于Current Stable。\n\n历史包和不同签名请勿当成最新验收包安装。无删除；同hash在此入口只保留一份。\n\n|版本|类型/状态|Build ID|SHA256|文件|\n|---|---|---|---|---|\n${records.map((r) => `|${r.appVersion}/vc${r.versionCode}|${r.artifactRole} / ${r.stableStatus}|${r.buildId ?? 'unknown (historical)'}|${r.apkSha256}|[APK](${link(r.apkFile)})|`).join('\n')}\n`);
+  return { destination, uniqueArtifactCount: records.length, inputPathCount: files.length, newlyCopiedBytes, latestDebug: current.apkFile, latestDebugSha256: current.apkSha256, stableAuthoritySha256: stableSha, deletionPerformed: false };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

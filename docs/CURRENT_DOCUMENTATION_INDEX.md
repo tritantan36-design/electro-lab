@@ -6,7 +6,7 @@
 
 见[人工验收记录](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)与[Stable晋升报告](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)。冻结executable commit仍5b26010，source `985b0b3805f724a2e1f6b2a7ef17674efa1731578f7e4f35e3bd9501340355dc`；docs-only提交不改变包内来源。安全仍为已批准单braces verified-backport CONDITIONAL PASS，不是audit clean。
 
-旧1.0.59/vc60保持Historical Stable；旧07ee RC保留NOT PROMOTED。收录工具STABLE_SHA只是历史基线，不是当前authority；查找Stable优先使用上述独立指针，见[交付规则更新](APK_DELIVERY_RULES.md)。offline recovery PENDING / NOT VERIFIED，无tag/push/GitHub Release/public distribution；A08更广债务及A09–A11仍open。
+旧1.0.59/vc60保持Historical Stable；旧07ee RC保留NOT PROMOTED。交付工具的硬编码历史Stable P3风险已定向修复：collector动态读取并验证canonical authority，无历史/Debug/RC fallback；失败保留输出。见[定向修复报告](STABLE_DELIVERY_AUTHORITY_HARDCODED_REFERENCE_REMEDIATION.md)及[交付规则更新](APK_DELIVERY_RULES.md)。本轮工具/scripts/tests source digest合法变化，不改变已验收Stable APK绑定的5b26010 / 985b0b38 provenance，真实交付outputs原字节保留。offline recovery PENDING / NOT VERIFIED，无tag/push/GitHub Release/public distribution；A08更广债务及A09–A11仍open。
 
 下方为发布准备/旧阶段的历史快照，其PENDING或旧authority描述不认证当前状态。
 

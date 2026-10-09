@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STABLE_SHA, categoryFor, deliveryLocation, assertDebugSource, signerCertificateForSdk } from '../../scripts/apk-delivery.mjs';
+import { categoryFor, deliveryLocation, assertDebugSource, signerCertificateForSdk } from '../../scripts/apk-delivery.mjs';
 
 const apk = { applicationId: 'cn.minc.electrocatalysislab', debuggable: true, appVersion: '1.0.59', versionCode: 60, sha256: 'a'.repeat(64) };
 const git = { gitCommit: 'b'.repeat(40), gitDirty: true, gitAvailable: true };
@@ -8,10 +8,12 @@ const current = { git, sourceSha256: embedded.sourceSha256, versions: { appVersi
 
 describe('APK delivery boundary', () => {
   it('only references the exact accepted non-Debug artifact as Stable', () => {
+    const STABLE_SHA = 'f'.repeat(64), accepted = new Set([STABLE_SHA]);
     expect(categoryFor(apk)).toBe('debug');
     expect(categoryFor({ ...apk, debuggable: false })).toBe('release-history');
-    expect(categoryFor({ ...apk, debuggable: false, sha256: STABLE_SHA })).toBe('stable-reference');
-    expect(categoryFor({ ...apk, sha256: STABLE_SHA })).toBe('debug');
+    expect(categoryFor({ ...apk, debuggable: false, sha256: STABLE_SHA }, accepted)).toBe('stable-reference');
+    expect(categoryFor({ ...apk, sha256: STABLE_SHA }, accepted)).toBe('debug');
+    expect(categoryFor({ ...apk, debuggable: false, sha256: STABLE_SHA })).toBe('release-history');
   });
   it('separates same-version builds by hash and identifies missing historical provenance', () => {
     expect(deliveryLocation(apk, embedded).directory).not.toBe(deliveryLocation({ ...apk, sha256: 'd'.repeat(64) }, embedded).directory);
