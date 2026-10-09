@@ -201,5 +201,6 @@ export function curveSignalLabel(type: StandardCurveType): string {
 }
 
 export function curveEquationLabel(type: StandardCurveType): string {
-  return type === "oxime" ? "Irelative" : "A";
+  // Compact display symbol only; NMR signal semantics and calculations are unchanged.
+  return type === "oxime" ? "I" : "A";
 }

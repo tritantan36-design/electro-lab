@@ -237,7 +237,7 @@ function curveTypeHelp(type: StandardCurveType) {
     unit: "mmol/L",
     x: "环己酮肟浓度",
     y: "NMR 相对积分面积",
-    symbol: "Irelative",
+    symbol: "I",
   };
 }
 
@@ -336,7 +336,7 @@ function StandardCurveTypePage({ lab, group, onBack, onCreate, onOpen, creationF
       return <section className="calibration-group-sections" data-curve-group={item.peak ?? item.type} key={item.peak ?? item.type}>
         {groups.length > 1 ? <h2 className="card-title">{item.peak} ppm</h2> : null}
         <section className="curve-management-section">
-          <div className="section-heading-row"><h2 className="card-title">当前标曲</h2><button className="calibration-create-action" onClick={onCreate}>新建标曲</button></div>
+          <div className="section-heading-row calibration-current-heading"><h2 className="card-title">当前标曲</h2><button className="calibration-create-action" onClick={onCreate}>新建标曲</button></div>
           <div className="curve-list">{current ? <CalibrationSummaryCard curve={current} onOpen={() => onOpen(current.id)} /> : <p className="empty-state">暂无当前标曲</p>}</div>
         </section>
         <section className="curve-management-section">

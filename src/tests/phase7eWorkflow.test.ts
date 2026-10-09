@@ -111,6 +111,57 @@ describe("Phase 7E real application workflow", () => {
     await page.waitForTimeout(100);
     expect((await page.evaluate(() => window.phase7eCurves()) as StandardCurve[]).filter((item) => item.type === "ammonia" && item.isDefault)).toHaveLength(1);
   }, 45000);
+  it("manual and fitted calibration basic rows retain separators after the name and around read-only units", async () => {
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+    for (let index = 0; index < 4; index++) {
+      await page.locator(".calibration-group-link").nth(index).click();
+      for (const mode of ["手动输入参数", "标准点拟合"]) {
+        await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+        await page.getByRole("button").filter({ hasText: mode }).click();
+        const rows = page.locator(".calibration-editor > section.card").first().locator(".form-row");
+        const spacing = await rows.first().evaluate((el: Element) => {
+          const form = el.parentElement!;
+          const title = form.previousElementSibling!;
+          return { headingGap: form.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
+            rowPadding: parseFloat(getComputedStyle(el).paddingTop),
+            headingMargin: getComputedStyle(title).marginBottom };
+        });
+        expect(spacing).toEqual({ headingGap: 8, rowPadding: 7, headingMargin: "0px" });
+        expect(spacing.headingGap + spacing.rowPadding).toBeGreaterThan(2 * spacing.rowPadding);
+        const borders = await rows.evaluateAll((els: Element[]) => els.map((el) => getComputedStyle(el).borderTopWidth));
+        expect(borders[0]).toBe("0px");
+        expect(borders.slice(1), `group ${index}, ${mode}`).toEqual(borders.slice(1).map(() => "1px"));
+        await page.getByRole("button", { name: "返回", exact: true }).click();
+      }
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+    }
+  }, 30000);
+  it("calibration current heading and create action stay vertically centered on one row at mobile widths", async () => {
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+    for (let index = 0; index < 4; index++) {
+      await page.locator(".calibration-group-link").nth(index).click();
+      for (const width of [320, 360, 375, 390, 520]) {
+        await page.setViewportSize({ width, height: 812 });
+        const heading = await page.getByRole("heading", { name: "当前标曲", exact: true }).boundingBox();
+        const action = await page.locator(".calibration-create-action").boundingBox();
+        expect(heading).not.toBeNull();
+        expect(action).not.toBeNull();
+        expect(Math.abs(heading!.y + heading!.height / 2 - action!.y - action!.height / 2), `group ${index}, width ${width}`).toBeLessThanOrEqual(1);
+        expect(action!.x).toBeGreaterThanOrEqual(heading!.x + heading!.width);
+        expect(action!.height).toBeGreaterThanOrEqual(44);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+      if (index >= 2) {
+        expect(await page.locator(".calibration-summary-equation").first().textContent()).toMatch(/^I = /);
+        await page.locator(".calibration-summary-card").first().click();
+        expect(await page.locator(".calibration-summary-equation").textContent()).toMatch(/^I = /);
+        await page.getByRole("button", { name: "返回", exact: true }).click();
+      }
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+    }
+  }, 30000);
   it("all four summaries open independent details and keep three rows, equal heading levels and narrow scaled layout", async () => {
     await page.setViewportSize({ width: 320, height: 812 });
     await page.getByRole("button", { name: "设置", exact: true }).click();
@@ -158,6 +209,15 @@ describe("Phase 7E real application workflow", () => {
       expect(await detailSummary.locator(":scope > *").count()).toBe(2);
       expect(await detailSummary.locator(".calibration-summary-quality").count()).toBe(0);
       const detailHeadingSize = await page.locator(".calibration-detail-section .card-title").first().evaluate((el: Element) => getComputedStyle(el).fontSize);
+      const sectionSpacing = await page.locator(".calibration-detail-section .detail-list").evaluateAll((els: Element[]) => els.map((el) => ({
+        headingGap: el.getBoundingClientRect().top - el.previousElementSibling!.getBoundingClientRect().bottom,
+        rowGap: parseFloat(getComputedStyle(el).rowGap),
+      })));
+      for (const spacing of sectionSpacing) {
+        expect(spacing.headingGap).toBe(16);
+        expect(spacing.rowGap).toBe(12);
+        expect(spacing.headingGap).toBeGreaterThan(spacing.rowGap);
+      }
       expect(await detailSummary.locator(".calibration-summary-heading > strong").evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(detailHeadingSize);
       expect(await detailSummary.locator(".calibration-summary-heading > span").evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(detailHeadingSize);
       expect(await detailSummary.locator(".calibration-summary-equation").evaluate((el: Element) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(parseFloat(detailHeadingSize));

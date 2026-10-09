@@ -1,6 +1,20 @@
 # Stable preparation checklist
 
-## Current post-remediation baseline — 2026-10-09
+## Current 1.0.61/vc62 Release Candidate — 2026-10-09 LF restart
+
+**RELEASE PREPARATION PASS / EXACT-APK DEVICE ACCEPTANCE PENDING / NOT STABLE.** 见[本轮成功报告](RELEASE_PREPARATION_1_0_61_VC62_LF_RESTART_REPORT.md)。
+
+- [x] clean冻结a666059；root lock LF raw SHA与fresh一致，无依赖语义/版本变更。
+- [x] 新独立fresh npm ci、861全量/440专项、所有工程门、实时四audit及standing CONDITIONAL PASS。
+- [x] 批准legacy signer、non-debuggable Release、manifest/embedded provenance、artifact-aware full及冻结副本核验。
+- [x] exact RC SHA `07ee5c75217949009166e507697d886794bf5a9eb693bedb90ebbf7e281590bf`，统一outputs/apk入口与清单。
+- [ ] 本exact APK人工覆盖安装/数据保留验收（不得卸载/清数据或继承旧PASS）。
+- [ ] 另行授权Stable promotion；本轮只到RC。
+- [ ] Offline recovery **PENDING / NOT VERIFIED**，不宣称public/immutable readiness。
+
+A08更广债务、A09–A11仍open；旧Stable authority18a53e保持。以下准备/阻断状态原样作为历史，不是本轮RC结论。
+
+## Historical post-remediation baseline — 2026-10-09
 
 本轮发布准备已尝试并 **BLOCKED BEFORE BUILD**：clean `37d6294`、fresh npm ci PASS，root lock raw SHA因main CRLF/fresh LF不一致，fresh identity未通过；未进入本轮工程/完整安全/Release/manifest/artifact gates。见[阻断报告](RELEASE_PREPARATION_1_0_61_VC62_REPORT.md)。以下READY是审计资格，不是本轮RC生成结果；后续需新授权处理exact lock再重新验证。
 

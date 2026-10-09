@@ -4387,19 +4387,28 @@ input::placeholder {
 .calibration-summary-quality > span { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
 .calibration-summary-quality strong { color: var(--text); text-align: right; overflow-wrap: anywhere; }
 .calibration-create-action { border: 0; background: transparent; color: var(--accent); font-size: 16px; font-weight: 850; min-height: 44px; padding: 0; }
+/* Keep text centered despite the action's 44px hit target and narrow-screen heading rules. */
+.calibration-current-heading { display: flex; align-items: center; flex-wrap: nowrap; }
+.calibration-current-heading .card-title { margin: 0; white-space: nowrap; }
+.calibration-current-heading .calibration-create-action { flex-shrink: 0; white-space: nowrap; }
 .calibration-manager .curve-type-list > section,
 .calibration-group-sections { display: grid; gap: 12px; min-width: 0; }
 .calibration-manager .curve-type-list { display: grid; gap: 18px; }
 .calibration-detail-section .card-title,
 .calibration-editor .card-title,
-.calibration-editor .section-heading h2 { font-size: 16px; font-weight: 850; line-height: 1.5; margin: 0 0 12px; }
+.calibration-editor .section-heading h2 { font-size: 16px; font-weight: 850; line-height: 1.5; margin: 0; }
 .calibration-editor .section-heading h2 { margin-bottom: 0; }
-.calibration-detail-section .detail-list { font-size: 14px; }
+/* Avoid adding heading and content margins together; keep a modest hierarchy gap. */
+.calibration-detail-section .card-title,
+.calibration-editor .card-title { display: flex; }
+.calibration-detail-section .detail-list { font-size: 14px; margin-top: 16px; }
+.calibration-editor .curve-editor-form { margin-top: 8px; }
+.calibration-editor .section-heading { margin-bottom: 12px; }
+.calibration-editor .curve-chart { margin-top: 16px; }
 .calibration-detail-section .detail-list strong { overflow-wrap: anywhere; min-width: 0; }
 .calibration-detail-actions { display: grid; gap: 10px; }
 .calibration-version-note { font-size: 13px; line-height: 1.5; }
 .calibration-readonly-row > strong { min-width: 0; text-align: right; overflow-wrap: anywhere; font-size: 19px; font-weight: 850; }
-.calibration-editor .calibration-readonly-row { border-top: 0; }
 .calibration-add-point { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #fff; flex-shrink: 0; }
 .calibration-add-point::before { content: ""; position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); }
 .calibration-add-point > svg { position: relative; }

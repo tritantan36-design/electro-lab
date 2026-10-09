@@ -153,7 +153,7 @@ describe("standard curve linear regression", () => {
     expect(curveTypeLabel("nitrite")).toBe("亚硝酸根标曲");
     expect(curveTypeLabel("oxime")).toBe("肟标曲");
     expect(curveSignalLabel("ammonia")).toBe("吸光度");
-    expect(curveEquationLabel("oxime")).toBe("Irelative");
+    expect(curveEquationLabel("oxime")).toBe("I");
     expect(convertSignalToConcentration(0.6339, { slope: 0.2929, intercept: 0.0481 })).toBeCloseTo(2, 6);
     expect(() => convertSignalToConcentration(1, { slope: 0, intercept: 0 })).toThrow("标曲斜率不能为0");
   });

@@ -1,6 +1,12 @@
 # Current documentation index
 
-## Current — 2026-10-09 / Release Preparation 1.0.61 / vc62
+## Current RC — 2026-10-09 / 1.0.61 / vc62 LF restart
+
+**RELEASE PREPARATION PASS / VERIFIED SIGNED RELEASE CANDIDATE / READY FOR EXACT-APK DEVICE ACCEPTANCE / NOT STABLE.** clean冻结HEAD `a666059`，授权仅root lock行尾CRLF→LF（内容与已提交blob一致、无可提交diff）；新fresh完整861测试/全部工程门、440专项、实时安全、旧signer及artifact-aware full通过。root full仍真实exit1/单braces advisory/8High条目，另三组零，standing CONDITIONAL PASS。exact RC SHA256 `07ee5c75217949009166e507697d886794bf5a9eb693bedb90ebbf7e281590bf`；统一交付见outputs/apk/INDEX.md及LATEST_RELEASE_CANDIDATE.json，manifest与待真机清单同目录。见[LF重启实际报告](RELEASE_PREPARATION_1_0_61_VC62_LF_RESTART_REPORT.md)。
+
+新exact artifact真机验收PENDING，offline recovery PENDING / NOT VERIFIED；旧18a53e Stable authority不变，无Stable promotion/tag/push/公开分发。A08更广债务及A09–A11仍open。下方CRLF阻断及其他失败为历史记录，不改写或移用为PASS。
+
+## Earlier preparation baseline and attempts — historical snapshots
 
 **本轮执行结果：RELEASE PREPARATION BLOCKED / PRE-BUILD GATE FAILED / NO NEW RC。** 冻结docs-only HEAD `37d6294`，fresh npm ci成功，但root lock raw SHA不一致（main CRLF、fresh/committed LF，JSON与canonical source SHA相同），依要求在fresh identity门停止，未构建Release/manifest或运行本轮完整工程/安全门。见[本轮实际报告](RELEASE_PREPARATION_1_0_61_VC62_REPORT.md)。下方READY仅指此前独立审计的进入资格，不是本轮执行PASS；需另行授权行尾规范化后重新冻结验证，不静默修复。
 
