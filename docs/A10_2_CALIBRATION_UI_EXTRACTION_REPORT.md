@@ -16,6 +16,12 @@
 
 提交 `refactor: extract calibration manager ui`，精确文件由 Git 历史记录。此时后续创建流程及编辑器迁出尚未执行。
 
+## A10-2b — creation flow — PASS
+
+迁出 `CalibrationCreationFlow.tsx`，移除 manager 的过渡 CreationFlow prop，直接复用独立组件。state初始化、类型→峰位→创建方式、选择后返回 false 与关闭回调逐字保持；没有重建 wizard/router。回移函数体对比完全一致。
+
+验证：calibrationInteractionUi、phase7eWorkflow、calculateManagementWorkflow、auditRemediationPhase1Browser，4文件 / 55测试 PASS；typecheck / lint / diff-check PASS。精确提交 `refactor: extract calibration creation flow`。此步骤结束时 manual/fitted 仍未迁出。
+
 ## Immutable boundary
 
 当前 Local Stable 仍 1.0.61 / vc62，APK SHA256 `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`，原 manifest / authority / archive / executable provenance 不变。后续步骤完成后追加实测保护检查及验证，不回写旧历史报告。
