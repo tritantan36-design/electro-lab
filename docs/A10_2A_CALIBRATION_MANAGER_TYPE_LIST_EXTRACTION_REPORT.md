@@ -78,7 +78,9 @@ APK SHA256 `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`；
 
 ## 13. Source identity after change
 
-最终实现及回归源码摘要：`b39f6387266639b6c4efbab6c3eb53c100f3b66dcc8c93f9608c9422cf493ba5`，格式 electrocatalysis-source-v2-lf。文档不参与摘要；这是正常开发身份变化，不改 frozen Stable provenance。
+最终 clean commit `3edb8b29560cded30dbf2b577f3d2ae149b48cf8` 后源码摘要：`edfa66c7d282834150a528c454d8d58abe7cd6d5f065c8ef3ea40cfabf6e7235`，格式 electrocatalysis-source-v2-lf。文档不参与摘要；这是正常开发身份变化，不改 frozen Stable provenance。
+
+提交前工作区摘要为 `b39f6387266639b6c4efbab6c3eb53c100f3b66dcc8c93f9608c9422cf493ba5`：canonical脚本此时仍对已跟踪但已删除的 CalibrationCreationFlow.tsx计入 `<deleted>`占位；提交删除后该路径不再由git ls-files枚举，因此最终摘要变化。这不是commit后再次修改源码。报告此身份补充为独立精确docs-only提交，随后再次确认clean及source不变。
 
 ## 14. Commit / stopping point
 
