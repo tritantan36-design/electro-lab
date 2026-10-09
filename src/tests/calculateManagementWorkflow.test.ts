@@ -89,6 +89,27 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
     expect(await page.getByRole("dialog").locator(".current-curve-row").textContent()).toContain("0.456");
   });
 
+  it("A10-2c-M new manual dirty Back cancel/discard preserves persisted curves and Calculate draft", async () => {
+    const before = await draft();
+    const curves = await page.evaluate(() => window.managementTest.curves());
+    await openCurve();
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "手动输入参数" }).click();
+    const name = page.locator(".form-row").filter({ hasText: "标曲名称" }).locator("input");
+    await name.fill("A10 manual unsaved");
+    await back();
+    await page.getByRole("dialog", { name: "放弃未保存的修改？" }).getByRole("button", { name: "取消", exact: true }).last().click();
+    expect(await name.inputValue()).toBe("A10 manual unsaved");
+    expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
+    await back();
+    await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+    await page.getByRole("heading", { name: "氨标曲", exact: true }).waitFor();
+    await back(); await returned("curves-primary");
+    expect(await draft()).toEqual(before);
+    expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
+  });
+
   it.each(["no2-to-nh3", "no3-to-nh3", "no2-to-oxime", "no3-to-oxime"])("%s scopes all three managers and returns unchanged draft", async (id) => {
     await load(id);
     const before = await draft();

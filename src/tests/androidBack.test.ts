@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createBackController, resolveBackAction, type BackKind } from "@/src/navigation/backController";
 
 const native = vi.hoisted(() => ({ enabled: false, platform: "web", callback: undefined as undefined | (() => void), remove: vi.fn(), exit: vi.fn(), add: vi.fn() }));
@@ -79,7 +79,9 @@ describe("Android Back priority", () => {
     expect(readFileSync("src/ui/pages/RecordDetailPage.tsx", "utf8")).toContain('useBackLayer("internal", onBack)');
     const app = readFileSync("src/app/ElectroCatalysisApp.tsx", "utf8");
     expect(app).toContain("useEffect(() => startAndroidBackListener(appBackController.handle), [])");
-    expect((readFileSync("src/ui/settings/SettingsPageContent.tsx", "utf8").match(/const session = useCurveEditorSession/g) ?? [])).toHaveLength(2);
+    const editorSources = ["src/ui/settings/SettingsPageContent.tsx", ...readdirSync("src/ui/settings/calibration").filter(name => name.endsWith(".tsx")).map(name => `src/ui/settings/calibration/${name}`)]
+      .map(path => readFileSync(path, "utf8")).join("\n");
+    expect((editorSources.match(/const session = useCurveEditorSession/g) ?? [])).toHaveLength(2);
     expect(readFileSync("src/ui/settings/useCurveEditorSession.tsx", "utf8")).toContain('useBackLayer("editor", requestBack)');
   });
 });

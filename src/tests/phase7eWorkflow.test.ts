@@ -169,6 +169,13 @@ describe("Phase 7E real application workflow", () => {
     expect(first.find((item) => item.id === original.id)).toEqual({ ...original, isDefault: false });
     const v2 = first.find((item) => item.type === "ammonia" && item.isDefault)!;
     expect(v2.slope).toBe(.123456789);
+      expect(v2.id).not.toBe(original.id);
+      expect(v2.parentCurveId).toBe(original.id);
+      expect(v2.sourceType).toBe("manual");
+      expect(v2.points).toEqual([]);
+      expect(v2.pointCount).toBe(0);
+      expect(v2.includesBlank).toBe(false);
+      expect(v2.residualVariance).toBeNull();
     await page.getByRole("button", { name: "基于此创建新版本", exact: true }).first().click();
     expect(await field("斜率 k").inputValue()).toBe(String(original.slope));
     await field("截距 b").fill("0.06");

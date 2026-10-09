@@ -3,6 +3,16 @@ import type { OximeNmrPeak, StandardCurve, StandardCurveType } from "@/src/types
 export type LabApi = ReturnType<typeof useElectroLab>;
 export type CurveEditorMode = "new" | "edit" | "copy";
 export type CurveEditorSourceMode = "manual" | "fitted";
+export interface CalibrationEditorDependencies {
+  getTypeHelp: (type: StandardCurveType) => {
+    analyte: string;
+    signalType: "absorbance" | "nmrRatio";
+    unit: string;
+    x: string;
+    y: string;
+    symbol: string;
+  };
+}
 export interface CurveEditorProps {
   lab: LabApi;
   type: StandardCurveType;
