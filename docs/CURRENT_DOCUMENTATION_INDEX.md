@@ -2,6 +2,8 @@
 
 ## Current — 2026-10-09 / Release Preparation 1.0.61 / vc62
 
+**本轮执行结果：RELEASE PREPARATION BLOCKED / PRE-BUILD GATE FAILED / NO NEW RC。** 冻结docs-only HEAD `37d6294`，fresh npm ci成功，但root lock raw SHA不一致（main CRLF、fresh/committed LF，JSON与canonical source SHA相同），依要求在fresh identity门停止，未构建Release/manifest或运行本轮完整工程/安全门。见[本轮实际报告](RELEASE_PREPARATION_1_0_61_VC62_REPORT.md)。下方READY仅指此前独立审计的进入资格，不是本轮执行PASS；需另行授权行尾规范化后重新冻结验证，不静默修复。
+
 **POST-REMEDIATION FULL AUDIT PASS / NO P0/P1 BLOCKERS / READY FOR RELEASE PREPARATION / NOT STABLE.** 当前科学/数据整改与依赖整改已经独立复审：70文件/861测试及全部工程门PASS，production/tooling audits零；root full真实exit1，仅既有braces单advisory/8High受影响条目，standing backport经新live/fresh验证CONDITIONAL PASS。旧签名readiness PASS。此为进入发布准备资格，不是新Release或真机验收PASS。
 
 依据：[Phase1科学与数据](AUDIT_REMEDIATION_PHASE_1_SCIENTIFIC_DATA_INTEGRITY_REPORT.md)、[Phase2依赖安全](AUDIT_REMEDIATION_PHASE_2_DEPENDENCY_SECURITY_REPORT.md)、[Post-remediation独立复审](POST_REMEDIATION_FULL_AUDIT_2026_10_09.md)。当前标曲契约唯一入口：[CURRENT_CALIBRATION_UI_CONTRACT](CURRENT_CALIBRATION_UI_CONTRACT.md)；冲突的旧局部UI MUST均为superseded / historical，不触发产品改动。

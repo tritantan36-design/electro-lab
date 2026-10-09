@@ -2,6 +2,8 @@
 
 ## Current post-remediation baseline — 2026-10-09
 
+本轮发布准备已尝试并 **BLOCKED BEFORE BUILD**：clean `37d6294`、fresh npm ci PASS，root lock raw SHA因main CRLF/fresh LF不一致，fresh identity未通过；未进入本轮工程/完整安全/Release/manifest/artifact gates。见[阻断报告](RELEASE_PREPARATION_1_0_61_VC62_REPORT.md)。以下READY是审计资格，不是本轮RC生成结果；后续需新授权处理exact lock再重新验证。
+
 **READY FOR RELEASE PREPARATION / NOT STABLE.** [Phase1](AUDIT_REMEDIATION_PHASE_1_SCIENTIFIC_DATA_INTEGRITY_REPORT.md)、[Phase2](AUDIT_REMEDIATION_PHASE_2_DEPENDENCY_SECURITY_REPORT.md)及[独立复审](POST_REMEDIATION_FULL_AUDIT_2026_10_09.md)完成；当前1.0.61/vc62，861测试、全部工程门、signing readiness PASS；root full原始exit1仅exact braces，production/tooling零，standing validator CONDITIONAL PASS。下方整改前阻断是历史状态，不能替代当前实证。
 
 - [x] Phase1修复、Phase2依赖整改及独立全审计重新验证。
