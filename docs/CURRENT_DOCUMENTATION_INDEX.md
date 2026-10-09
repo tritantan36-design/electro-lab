@@ -1,6 +1,14 @@
 # Current documentation index
 
-## Current RC — 2026-10-09 / 1.0.61 / vc62 LF restart
+## Current RC — 2026-10-09 / 1.0.61 / vc62 latest calibration UI
+
+**RELEASE PREPARATION PASS / VERIFIED SIGNED RELEASE CANDIDATE / READY FOR EXACT-APK DEVICE ACCEPTANCE / NOT STABLE.** 用户授权精确提交8文件后，冻结 clean HEAD `5b26010`，source SHA `985b0b3805f724a2e1f6b2a7ef17674efa1731578f7e4f35e3bd9501340355dc`。新独立 fresh 安装、70文件/863全量、27文件/485专项、完整工程门、实时安全 CONDITIONAL PASS、旧签名及 artifact-aware full 全部通过。
+
+当前 exact RC SHA256：`37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`。包含全部最新标曲UI修复；统一交付见 outputs/apk/INDEX.md 与 LATEST_RELEASE_CANDIDATE.json。见[新RC实际报告](RELEASE_PREPARATION_1_0_61_VC62_UI_REFRESH_REPORT.md)。
+
+本exact新 APK 人工验收现为 **PASS — OWNER CONFIRMED / READY FOR STABLE PROMOTION**，见[验收记录](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)。没有伪造未提供的设备或逐项元数据。Promotion完成前Stable authority仍18a53e；旧07ee候选保留。offline recovery PENDING / NOT VERIFIED，无tag/push/public distribution；A08更广债务及A09–A11仍open。
+
+## Previous RC — historical LF restart snapshot
 
 **RELEASE PREPARATION PASS / VERIFIED SIGNED RELEASE CANDIDATE / READY FOR EXACT-APK DEVICE ACCEPTANCE / NOT STABLE.** clean冻结HEAD `a666059`，授权仅root lock行尾CRLF→LF（内容与已提交blob一致、无可提交diff）；新fresh完整861测试/全部工程门、440专项、实时安全、旧signer及artifact-aware full通过。root full仍真实exit1/单braces advisory/8High条目，另三组零，standing CONDITIONAL PASS。exact RC SHA256 `07ee5c75217949009166e507697d886794bf5a9eb693bedb90ebbf7e281590bf`；统一交付见outputs/apk/INDEX.md及LATEST_RELEASE_CANDIDATE.json，manifest与待真机清单同目录。见[LF重启实际报告](RELEASE_PREPARATION_1_0_61_VC62_LF_RESTART_REPORT.md)。
 

@@ -1,6 +1,21 @@
 # Stable preparation checklist
 
-## Current 1.0.61/vc62 Release Candidate — 2026-10-09 LF restart
+## Current 1.0.61/vc62 Release Candidate — latest calibration UI — 2026-10-09
+
+**RELEASE PREPARATION PASS / EXACT-APK DEVICE ACCEPTANCE PASS — OWNER CONFIRMED / READY FOR STABLE PROMOTION.** 见[新RC报告](RELEASE_PREPARATION_1_0_61_VC62_UI_REFRESH_REPORT.md)及[人工验收记录](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)。
+
+- [x] 用户授权的8文件精确提交，clean冻结5b26010；source/两个locks在独立fresh核对一致。
+- [x] 新fresh npm ci、70文件/863全量、27文件/485专项及完整工程门通过，无跳过。
+- [x] 实时四audit真实exit1/0/0/0；单braces advisory standing CONDITIONAL PASS。
+- [x] 批准旧signer、non-debuggable Release、manifest/embedded identity及artifact-aware full通过。
+- [x] exact RC SHA `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`，冻结/统一副本一致，完整验收清单已生成。
+- [x] 此新exact APK人工覆盖安装/数据保留/核心功能/最新UI验收PASS — OWNER CONFIRMED；不是旧artifact PASS的继承，未提供的细分元数据未补造。
+- [ ] 新exact验收PASS后另行执行Stable晋升；当前authority仍旧18a53e。
+- [ ] Offline recovery PENDING / NOT VERIFIED，无public/immutable readiness声明。
+
+旧07ee RC及原Stable保留，无tag/push/公开分发。A08更广债务和A09–A11仍open。以下为历史快照，不认证当前新包。
+
+## Previous Release Candidate — historical LF restart snapshot
 
 **RELEASE PREPARATION PASS / EXACT-APK DEVICE ACCEPTANCE PENDING / NOT STABLE.** 见[本轮成功报告](RELEASE_PREPARATION_1_0_61_VC62_LF_RESTART_REPORT.md)。
 
