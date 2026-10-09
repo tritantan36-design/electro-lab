@@ -7,6 +7,8 @@ import type {
 } from "@/src/types/domain";
 import type { OximeElectrolyteTemplate, ReactionElectrolyteTemplateMap } from "@/src/features/experiments/electrolytes";
 import { validateCurveSemantics, validateInput, validateRecordNested, validateTemplateSemantics } from "./nestedValidation";
+import { inferCurveType, oximeNmrPeakForCurve } from "@/src/features/standardCurves/curves";
+import { defaultStandardCurves } from "@/src/features/templates/templates";
 
 export const BACKUP_FORMAT = "electrocatalysis-app-backup";
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -386,6 +388,22 @@ export function validateBackup(value: unknown): BackupValidation {
     const templates = payload.data.reactionTemplates as ReactionTemplate[];
       experiments.forEach((record, index) => errors.push(...validateRecord(record, index)));
       curves.forEach((curve, index) => errors.push(...validateCurve(curve, index)));
+    const currentGroups = new Set<string>();
+    for (const curve of curves) {
+      if (!isRecord(curve)) continue;
+      const type = inferCurveType(curve);
+      // Preserve legacy builtin current inference, without rewriting incoming curves.
+      const current = curve.isDefault ?? curve.id === defaultStandardCurves.find(item => item.type === type)?.id;
+      if (!current) continue;
+      const peak = type === "oxime" ? oximeNmrPeakForCurve({ ...curve, type }) : null;
+      if (type === "oxime" && peak === null) {
+        errors.push("当前肟标曲缺少可识别的峰位，无法确定 selection group");
+        continue;
+      }
+      const group = `${type}:${peak ?? ""}`;
+      if (currentGroups.has(group)) errors.push(`标曲组 ${group} 存在多个 current/当前标曲，无法安全恢复`);
+      currentGroups.add(group);
+    }
       revisions.forEach((revision, index) => errors.push(...validateRevision(revision, index)));
       templates.forEach((template, index) => errors.push(...validateTemplate(template, index)));
     const curveIds = new Set(curves.filter(isRecord).map((curve) => curve.id));

@@ -53,6 +53,7 @@ import {
   buildStandardCurveSnapshot,
   curveForTemplateType,
   normalizeStandardCurve,
+  oximeNmrPeakForCurve,
   resolveCalculationCurve,
 } from "@/src/features/standardCurves/curves";
 import { defaultTemplates, findTemplate } from "@/src/features/templates/templates";
@@ -295,9 +296,12 @@ export function useElectroLab() {
     window.location.reload();
   }, []);
 
+  const derivedSource = useMemo(() => input.sourceExperimentId ? records.find(item => item.id === input.sourceExperimentId) : undefined, [input.sourceExperimentId, records]);
   const baseTemplate = useMemo(
-    () => templates.find((item) => item.id === input.reactionTemplateId) ?? findTemplate(input.reactionTemplateId),
-    [input.reactionTemplateId, templates],
+    () => derivedSource?.parameterSnapshot.template.id === input.reactionTemplateId
+      ? derivedSource.parameterSnapshot.template
+      : templates.find((item) => item.id === input.reactionTemplateId) ?? findTemplate(input.reactionTemplateId),
+    [input.reactionTemplateId, templates, derivedSource],
   );
 
   const template = useMemo(
@@ -308,9 +312,15 @@ export function useElectroLab() {
   const curve = useMemo(
     () => {
       const type = curveForTemplateType(template.product);
-      return resolveCalculationCurve(curves, type, input.standardCurveId);
+      if (input.sourceExperimentId && (!derivedSource || derivedSource.parameterSnapshot.template.id !== input.reactionTemplateId || !input.standardCurveId)) return null;
+      const saved = derivedSource?.parameterSnapshot;
+      const savedId = saved?.standardCurveSnapshot?.standardCurveId ?? saved?.standardCurveId ?? saved?.standardCurve.id;
+      const expectedPeak = saved && input.standardCurveId === savedId
+        ? saved.standardCurveSnapshot?.oximeNmrPeak ?? oximeNmrPeakForCurve(saved.standardCurve) ?? undefined
+        : undefined;
+      return resolveCalculationCurve(curves, type, input.standardCurveId, expectedPeak);
     },
-    [curves, input.standardCurveId, template.product],
+    [curves, input.standardCurveId, input.sourceExperimentId, input.reactionTemplateId, template.product, derivedSource],
   );
 
   const replicateCalculation = useMemo(() => {
@@ -327,8 +337,9 @@ export function useElectroLab() {
   const isNitriteByproductApplicable = template.id === "no3-to-nh3";
   const nitriteCurve = useMemo(() => {
     const selectedId = input.nitriteByproduct?.standardCurveId;
+    if (input.sourceExperimentId && input.nitriteByproduct?.enabled && !selectedId) return null;
     return resolveCalculationCurve(curves, "nitrite", selectedId);
-  }, [curves, input.nitriteByproduct?.standardCurveId]);
+  }, [curves, input.nitriteByproduct?.standardCurveId, input.nitriteByproduct?.enabled, input.sourceExperimentId]);
 
   const nitriteByproductCalculation = useMemo<NitriteByproductResult | null>(() => {
     if (!isNitriteByproductApplicable || !input.nitriteByproduct?.enabled) return null;
@@ -371,8 +382,9 @@ export function useElectroLab() {
   const ammoniaAdditionalInput = getAdditionalAnalyteInput(input, "ammonia");
   const ammoniaCurve = useMemo(() => {
     const selectedId = ammoniaAdditionalInput?.standardCurveId;
+    if (input.sourceExperimentId && ammoniaAdditionalInput?.enabled && !selectedId) return null;
     return resolveCalculationCurve(curves, "ammonia", selectedId);
-  }, [ammoniaAdditionalInput?.standardCurveId, curves]);
+  }, [ammoniaAdditionalInput?.standardCurveId, ammoniaAdditionalInput?.enabled, input.sourceExperimentId, curves]);
   const ammoniaAdditionalCalculation = useMemo(() => {
     if (!isAmmoniaAdditionalAnalyteApplicable || !ammoniaAdditionalInput?.enabled) return null;
     return calculateAmmoniaAdditionalAnalyte({
@@ -386,13 +398,15 @@ export function useElectroLab() {
 
   const calculationError = useMemo(() => {
     try {
+      if (input.sourceExperimentId && !derivedSource) return "原实验的保存时模板不可用，请重新选择参数创建实验";
+      if (!curve && (input.standardCurveId || input.sourceExperimentId)) return "原实验所选标曲不可用或类型/峰位不匹配，请在本次高级参数中重新选择标曲";
       if (!curve) return "NO_ACTIVE_CALIBRATION：请先设置或启用当前标曲";
       calculateExperimentReplicates({ input, template, standardCurve: curve });
       return "";
     } catch (error) {
       return error instanceof Error ? error.message : "计算失败";
     }
-  }, [curve, input, template]);
+  }, [curve, input, template, derivedSource]);
 
   const updateInput = useCallback((patch: Partial<ExperimentInput>) => {
     if (restoreRef.current.busy) return;
@@ -455,8 +469,13 @@ export function useElectroLab() {
   }, [electrolyteTemplates]);
 
   const prepareDerivedRecord = useCallback((record: ExperimentRecord) => {
-    if (restoreRef.current.busy) return;
-    setInput(createDerivedExperimentDraft(record));
+    if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
+    try {
+      setInput(createDerivedExperimentDraft(record));
+      return { ok: true, message: "已载入为新实验草稿；保存后不会修改原记录" };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "无法恢复原实验参数，请重新选择" };
+    }
   }, []);
 
   const prepareContinuation = useCallback((record: ExperimentRecord, testMode: ExperimentTestMode) => {
@@ -465,7 +484,7 @@ export function useElectroLab() {
   }, []);
 
   const performSaveRecord = useCallback(async (): Promise<SaveResult> => {
-    if (!curve) return { ok: false, message: "NO_ACTIVE_CALIBRATION：请先设置或启用当前标曲" };
+    if (!curve) return { ok: false, message: calculationError || "NO_ACTIVE_CALIBRATION：请先设置或启用当前标曲" };
     const saved = await saveExperiment({
       input,
       template,

@@ -194,7 +194,7 @@ describe("Phase 7E real application workflow", () => {
     expect(await page.locator(".oxime-peak-selector button.active").textContent()).toBe("1.95 ppm");
     expect(await page.locator(".oxime-peak-selector button.active").isDisabled()).toBe(true);
     expect(await page.locator(".calibration-editor > section.card").count()).toBe(2);
-    const typeFont = await page.locator(".calibration-readonly-row > strong").evaluate((el: Element) => getComputedStyle(el).fontSize);
+    const typeFont = await page.locator(".calibration-readonly-row").filter({ hasText: "标曲类型" }).locator("strong").evaluate((el: Element) => getComputedStyle(el).fontSize);
     expect(await page.locator(".curve-editor-form input").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(typeFont);
     expect(await page.locator(".calibration-editor").textContent()).not.toContain("历史实验不变");
     await page.getByRole("button", { name: "保存标准曲线", exact: true }).scrollIntoViewIfNeeded();

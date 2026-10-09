@@ -19,6 +19,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { CALIBRATION_UNITS, assertCalibrationUnit } from "@/src/calculations/calibrationUnits";
+import { encodeDateOnly, decodeDateOnly } from "@/src/utils/dateOnly";
+import { validateCurveRange } from "@/src/features/standardCurves/editorValidation";
 import { useBackLayer } from "@/src/navigation/useBackLayer";
 import type { CalculateManagementContext } from "@/src/navigation/calculateManagement";
 import { getRuntimePlatform, isNativeRuntime } from "@/src/platform/runtime";
@@ -117,6 +120,20 @@ function TextRow({
 
 type CurveEditorMode = "new" | "edit" | "copy";
 type CurveEditorSourceMode = "manual" | "fitted";
+
+function CalibrationUnitRow({ type, unit, onChange }: { type: StandardCurveType; unit: string; onChange: (unit: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const supported = CALIBRATION_UNITS[type].includes(unit);
+  return <>
+    <div className="form-row calibration-readonly-row">
+      <span className="form-label">浓度单位</span>
+      <strong>{type === "nitrite" ? <button className="form-select-button" style={{ fontSize: "inherit" }} onClick={() => setOpen(true)} aria-label="浓度单位">{unit}</button> : unit}
+        {!supported ? "（不支持，请重新创建标曲）" : ""}
+      </strong>
+    </div>
+    {open ? <SingleSelectSheet title="选择浓度单位" options={CALIBRATION_UNITS[type].map(value => ({ value, label: value }))} value={unit} onSelect={onChange} onClose={() => setOpen(false)} /> : null}
+  </>;
+}
 
 function CalibrationCreationFlow({
   initialType,
@@ -375,7 +392,7 @@ function ManualStandardCurveEditorPage({
   );
   const [unit, setUnit] = useState(normalizedSource?.concentrationUnit ?? help.unit);
   const [note, setNote] = useState(normalizedSource?.note ?? "");
-  const [establishedAt, setEstablishedAt] = useState((normalizedSource?.establishedAt ?? normalizedSource?.createdAt ?? now).slice(0, 10));
+  const [establishedAt, setEstablishedAt] = useState(decodeDateOnly(normalizedSource?.establishedAt ?? normalizedSource?.createdAt ?? now));
   const [slope, setSlope] = useState<number | null>(normalizedSource?.slope ?? null);
   const [intercept, setIntercept] = useState<number | null>(normalizedSource?.intercept ?? 0);
   const [rSquared, setRSquared] = useState<number | null>(normalizedSource?.rSquared ?? null);
@@ -405,6 +422,10 @@ function ManualStandardCurveEditorPage({
       onToast("标曲斜率不能为0");
       return;
     }
+    try { assertCalibrationUnit(type, unit); encodeDateOnly(establishedAt); }
+    catch (error) { onToast((error as Error).message); return; }
+    const rangeError = validateCurveRange(validMin, validMax);
+    if (rangeError) { onToast(rangeError); return; }
     const base = normalizedSource;
     const draftCurve: StandardCurve = {
       id: createId("curve"),
@@ -439,7 +460,7 @@ function ManualStandardCurveEditorPage({
       version: nextCurveVersion(lab.curves, type),
       createdAt: now,
       updatedAt: now,
-      establishedAt: new Date(`${establishedAt}T00:00:00.000`).toISOString(),
+      establishedAt: encodeDateOnly(establishedAt),
       archivedAt: null,
       note: note.trim() || undefined,
     };
@@ -488,7 +509,7 @@ function ManualStandardCurveEditorPage({
               </div>
             </div>
           ) : null}
-          <TextRow label="浓度单位" value={unit} placeholder={help.unit} onChange={setUnit} />
+          <CalibrationUnitRow type={type} unit={unit} onChange={setUnit} />
           <TextRow label="建立日期" value={establishedAt} placeholder="2026-07-31" onChange={setEstablishedAt} />
           <TextRow label="备注" value={note} placeholder="可选" onChange={setNote} />
         </div>
@@ -539,13 +560,13 @@ function FittedStandardCurveEditorPage({
   );
   const [unit, setUnit] = useState(normalizedSource?.concentrationUnit ?? help.unit);
   const [note, setNote] = useState(normalizedSource?.note ?? "");
-  const [establishedAt, setEstablishedAt] = useState((normalizedSource?.establishedAt ?? normalizedSource?.createdAt ?? now).slice(0, 10));
+  const [establishedAt, setEstablishedAt] = useState(decodeDateOnly(normalizedSource?.establishedAt ?? normalizedSource?.createdAt ?? now));
   const setAsDefault = true;
   const [oximeNmrPeak, setOximeNmrPeak] = useState<OximeNmrPeak>(
     normalizedSource ? oximeNmrPeakForCurve(normalizedSource) ?? "1.35" : initialOximeNmrPeak ?? "1.35",
   );
-  const [validMin] = useState<number | null>(normalizedSource?.validMin ?? null);
-  const [validMax] = useState<number | null>(normalizedSource?.validMax ?? null);
+  const [validMin, setValidMin] = useState<number | null>(normalizedSource?.validMin ?? null);
+  const [validMax, setValidMax] = useState<number | null>(normalizedSource?.validMax ?? null);
   const [points, setPoints] = useState<CurvePointDraft[]>(curvePointsToDraft(normalizedSource?.points));
   const session = useCurveEditorSession(JSON.stringify({ name, unit, note, establishedAt, oximeNmrPeak, validMin, validMax, points }), Boolean(normalizedSource), onBack, onToast);
   const fit = fitForDisplay(points, lab.curveR2WarningThreshold);
@@ -594,16 +615,12 @@ function FittedStandardCurveEditorPage({
       onToast("至少需要两个有效标准点生成标曲");
       return;
     }
-    const minLimit = validMin ?? fit.validMin ?? normalizedSource?.validMin;
-    const maxLimit = validMax ?? fit.validMax ?? normalizedSource?.validMax;
-    if (fit.validMin !== null && minLimit !== undefined && minLimit < fit.validMin) {
-      onToast("有效下限不能低于标准点最低浓度");
-      return;
-    }
-    if (fit.validMax !== null && maxLimit !== undefined && maxLimit > fit.validMax) {
-      onToast("有效上限不能高于标准点最高浓度");
-      return;
-    }
+    try { assertCalibrationUnit(type, unit); encodeDateOnly(establishedAt); }
+    catch (error) { onToast((error as Error).message); return; }
+    const minLimit = validMin ?? undefined;
+    const maxLimit = validMax ?? undefined;
+    const rangeError = validateCurveRange(validMin, validMax, fit.validMin, fit.validMax);
+    if (rangeError) { onToast(rangeError); return; }
 
     const base = normalizedSource;
     const draftCurve: StandardCurve = {
@@ -646,7 +663,7 @@ function FittedStandardCurveEditorPage({
       version: nextCurveVersion(lab.curves, type),
       createdAt: now,
       updatedAt: now,
-      establishedAt: new Date(`${establishedAt}T00:00:00.000`).toISOString(),
+      establishedAt: encodeDateOnly(establishedAt),
       archivedAt: null,
       note: note.trim() || undefined,
     };
@@ -695,9 +712,11 @@ function FittedStandardCurveEditorPage({
               </div>
             </div>
           ) : null}
-          <TextRow label="浓度单位" value={unit} placeholder={help.unit} onChange={setUnit} />
+          <CalibrationUnitRow type={type} unit={unit} onChange={setUnit} />
           <TextRow label="建立日期" value={establishedAt} placeholder="2026-07-31" onChange={setEstablishedAt} />
           <TextRow label="备注" value={note} placeholder="可选" onChange={setNote} />
+          <NumericRow label="有效下限" value={validMin} allowNegative placeholder="可选" onChange={setValidMin} />
+          <NumericRow label="有效上限" value={validMax} allowNegative placeholder="可选" onChange={setValidMax} />
           <NumericRow
             label="R²提醒阈值"
             value={lab.curveR2WarningThreshold}

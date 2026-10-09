@@ -1,4 +1,5 @@
 import { collectCommonAnomalies } from "@/src/calculations/anomalies";
+import { assertCalibrationUnit } from "@/src/calculations/calibrationUnits";
 import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
 import { assertFiniteNumber, assertPositive, secondsToHours } from "@/src/calculations/units";
 import type { CalculationResult, OximeNmrPeak, ReactionTemplate, StandardCurve } from "@/src/types/domain";
@@ -68,6 +69,7 @@ export function calculateOximeYieldRate(
 
 export function calculateOximeResult(input: OximeInput): CalculationResult {
   const { nmrRatio, chargeC, durationSeconds, template, standardCurve } = input;
+  assertCalibrationUnit("oxime", standardCurve.concentrationUnit);
   assertPositive(chargeC, "总电荷量必须大于0");
   const concentration = calculateOximeConcentration(
     nmrRatio,

@@ -137,6 +137,10 @@ export function buildContinuationExperimentInput(
 /** Builds a new draft from a record without changing the source record or its revisions. */
 export function buildDerivedExperimentInput(record: ExperimentRecord): ExperimentInput {
   const source = normalizeLegacyRecord(record);
+  const saved = source.parameterSnapshot;
+  const savedTemplate = saved.template;
+  const curveId = saved.standardCurveSnapshot?.standardCurveId ?? saved.standardCurveId ?? saved.standardCurve?.id;
+  if (!curveId || !savedTemplate) throw new Error("原实验缺少保存时的标曲或模板参数，不能自动派生；请重新选择参数创建实验");
   return {
     ...source.inputSnapshot,
     reactionTemplateId: source.reactionTemplateId,
@@ -148,6 +152,24 @@ export function buildDerivedExperimentInput(record: ExperimentRecord): Experimen
     signalValues: [...source.signalValues],
     signalValue: source.signalValues[0] ?? null,
     sourceExperimentId: source.id,
+    standardCurveId: curveId,
+    parameterOverrides: {
+      dilutionFactor: saved.dilutionFactor ?? savedTemplate.dilutionFactor,
+      electrolyteVolumeMl: saved.electrolyteVolumeMl ?? savedTemplate.electrolyteVolumeMl,
+      electrodeAreaCm2: saved.electrodeAreaCm2 ?? savedTemplate.electrodeAreaCm2,
+      voltageReference: saved.voltageReference ?? savedTemplate.voltageReference,
+      replicateRsdWarningPercent: savedTemplate.replicateRsdWarningPercent,
+      nitriteByproductDilutionFactor: saved.nitriteByproductSnapshot?.dilutionFactor ?? saved.nitriteDilutionFactor ?? savedTemplate.nitriteByproductDilutionFactor,
+    },
+    nitriteByproduct: source.inputSnapshot.nitriteByproduct ? {
+      ...structuredClone(source.inputSnapshot.nitriteByproduct),
+      standardCurveId: saved.nitriteCurveSnapshot?.standardCurveId ?? saved.nitriteByproductSnapshot?.standardCurveId ?? saved.nitriteCurveId ?? source.inputSnapshot.nitriteByproduct.standardCurveId,
+      dilutionFactor: saved.nitriteByproductSnapshot?.dilutionFactor ?? saved.nitriteDilutionFactor ?? source.inputSnapshot.nitriteByproduct.dilutionFactor,
+    } : undefined,
+    additionalAnalytes: source.inputSnapshot.additionalAnalytes?.map(item => {
+      const snapshot = saved.additionalAnalyteSnapshots?.find(snapshot => snapshot.analyte === item.analyte);
+      return { ...structuredClone(item), standardCurveId: snapshot?.standardCurveSnapshot?.standardCurveId ?? snapshot?.standardCurveId ?? item.standardCurveId, dilutionFactor: snapshot?.dilutionFactor ?? item.dilutionFactor };
+    }),
     experimentalConditions: structuredClone(source.inputSnapshot.experimentalConditions ?? source.experimentalConditions ?? {}),
   };
 }

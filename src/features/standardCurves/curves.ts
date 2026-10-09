@@ -73,8 +73,9 @@ export function normalizeStandardCurve(curve: StandardCurve): StandardCurve {
     qualityFlags:
       curve.qualityFlags ??
       (sourceType === "manual" ? ["手动参数标曲，未记录原始标准点"] : fit?.qualityFlags ?? []),
-    validMin: curve.validMin ?? fit?.validMin ?? fallback?.validMin,
-    validMax: curve.validMax ?? fit?.validMax ?? fallback?.validMax,
+    // Effective limits are saved/user data, not the fit's point extent or builtin limits.
+    validMin: curve.validMin,
+    validMax: curve.validMax,
     isDefault: status === "archived" ? false : isDefault,
     isActive,
     archivedAt: curve.archivedAt ?? null,
@@ -99,10 +100,10 @@ export function oximeCalibrationForPeak(curves: StandardCurve[], peak: OximeNmrP
 }
 
 /** Explicit IDs are exact selections; absence of ID means current calibration, never a hidden builtin. */
-export function resolveCalculationCurve(curves: StandardCurve[], type: StandardCurveType, curveId?: string, peak: OximeNmrPeak = DEFAULT_OXIME_NMR_PEAK): StandardCurve | null {
+export function resolveCalculationCurve(curves: StandardCurve[], type: StandardCurveType, curveId?: string, peak?: OximeNmrPeak): StandardCurve | null {
   const available = curves.filter((curve) => curve.isActive !== false && curve.status !== "archived" && curve.status !== "draft").map(normalizeStandardCurve).filter((curve) => curve.type === type && curve.isActive && curve.status !== "archived" && curve.qualityStatus !== "invalid" && (type !== "oxime" || oximeNmrPeakForCurve(curve) !== null));
-  if (curveId) return available.find((curve) => curve.id === curveId) ?? null;
-  return available.find((curve) => curve.isDefault && (type !== "oxime" || oximeNmrPeakForCurve(curve) === peak)) ?? null;
+  if (curveId) return available.find((curve) => curve.id === curveId && (type !== "oxime" || peak === undefined || oximeNmrPeakForCurve(curve) === peak)) ?? null;
+  return available.find((curve) => curve.isDefault && (type !== "oxime" || oximeNmrPeakForCurve(curve) === (peak ?? DEFAULT_OXIME_NMR_PEAK))) ?? null;
 }
 
 export function resolveSelectedOximeNmrPeak(curves: StandardCurve[], curveId?: string): OximeNmrPeak {

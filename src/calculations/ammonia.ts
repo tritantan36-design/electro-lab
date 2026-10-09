@@ -1,4 +1,5 @@
 import { collectCommonAnomalies } from "@/src/calculations/anomalies";
+import { assertCalibrationUnit } from "@/src/calculations/calibrationUnits";
 import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
 import {
   FARADAY_CONSTANT,
@@ -60,6 +61,7 @@ export function calculateYieldRateMgN(massMg: number, durationSeconds: number, a
 
 export function calculateAmmoniaResult(input: AmmoniaInput): CalculationResult {
   const { absorbance, chargeC, durationSeconds, template, standardCurve } = input;
+  assertCalibrationUnit("ammonia", standardCurve.concentrationUnit);
   const c0 = calculateStandardConcentration(
     absorbance,
     standardCurve.slope,

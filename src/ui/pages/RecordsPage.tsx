@@ -203,9 +203,9 @@ export function RecordsPage({
         onBack={back}
         onOpenSource={openSource}
         onEdit={() => {
-          lab.prepareDerivedRecord(selected);
-          onToast("已载入为新实验草稿；保存后不会修改原记录");
-          onOpenCalculator();
+          const response = lab.prepareDerivedRecord(selected);
+          onToast(response.message);
+          if (response.ok) onOpenCalculator();
         }}
         onRestoreRevision={async (revisionId, reason) => {
           const response = await lab.restoreRevision(selected.id, revisionId, reason);

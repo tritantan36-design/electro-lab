@@ -6,7 +6,7 @@ import { SettingsSubpageHeader } from "@/src/ui/settings/shared/SettingsPrimitiv
 import { CalibrationSummary, curveForDisplay, curveNumber } from "@/src/ui/settings/CalibrationSummaryCard";
 import { CalibrationRulesNote } from "@/src/ui/settings/CalibrationRulesNote";
 import type { StandardCurve } from "@/src/types/domain";
-import { formatDateTime } from "@/src/utils/format";
+import { decodeDateOnly } from "@/src/utils/dateOnly";
 
 export function StandardCurveDetailPage({ curve: raw, curves, onBack, onEdit, onSetCurrent, onToast }: {
   curve?: StandardCurve;
@@ -39,7 +39,7 @@ export function StandardCurveDetailPage({ curve: raw, curves, onBack, onEdit, on
     <section className="card calibration-detail-section"><h2 className="card-title">基本信息</h2><div className="detail-list">
       <span>标曲类型</span><strong>{curveTypeLabel(type)}{peak ? ` · ${peak} ppm` : ""}</strong>
       <span>浓度单位</span><strong>{curve.concentrationUnit || "—"}</strong>
-      <span>建立日期</span><strong>{raw.establishedAt ? formatDateTime(raw.establishedAt) : "—"}</strong>
+        <span>建立日期</span><strong>{raw.establishedAt ? decodeDateOnly(raw.establishedAt) : "—"}</strong>
       <span>备注</span><strong>{curve.note || "—"}</strong>
     </div></section>
     <section className="card calibration-detail-section"><h2 className="card-title">科学参数</h2><div className="detail-list">

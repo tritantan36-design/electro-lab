@@ -11,6 +11,7 @@ import {
 } from "@/src/features/standardCurves/lifecycle";
 import { nextCurveVersion, normalizeStandardCurve, oximeNmrPeakForCurve } from "@/src/features/standardCurves/curves";
 import type { StandardCurve } from "@/src/types/domain";
+import { assertCalibrationUnit } from "@/src/calculations/calibrationUnits";
 
 export interface StandardCurveCommandResult {
   ok: boolean;
@@ -30,6 +31,9 @@ export async function saveStandardCurveCommand(curve: StandardCurve, setAsDefaul
   // Optional limits are user/source data, not implicit built-in display defaults.
   normalized.validMin = curve.validMin;
   normalized.validMax = curve.validMax;
+
+  try { assertCalibrationUnit(normalized.type!, normalized.concentrationUnit); }
+  catch (error) { return { ok: false, message: (error as Error).message }; }
 
   return runStandardCurveTransaction(async (repository) => {
     // Save is insert-only. Explicit current selection remains a separate command.
@@ -71,6 +75,8 @@ export async function setDefaultStandardCurveCommand(curveId: string): Promise<S
     const source = await repository.get(curveId);
     if (!source) return { ok: false, message: "标曲不存在" };
     const target = normalizeStandardCurve(source);
+    try { assertCalibrationUnit(target.type!, target.concentrationUnit); }
+    catch (error) { return { ok: false, message: (error as Error).message }; }
     if (target.qualityStatus === "invalid") return { ok: false, message: "无效标曲不能设为当前" };
     if (target.type === "oxime" && !oximeNmrPeakForCurve(target)) {
       return { ok: false, message: "旧版肟标曲未记录 NMR 峰位，不能设为当前标曲" };

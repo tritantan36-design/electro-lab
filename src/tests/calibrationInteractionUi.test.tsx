@@ -70,8 +70,8 @@ describe("calibration summary / independent detail / creation information contra
       expect(html).toContain("拟合图");
       expect(html.match(/class="curve-point-row"/g)).toHaveLength(5);
       expect(html).not.toContain("适用范围");
-      expect(html).not.toContain("有效下限");
-      expect(html).not.toContain("有效上限");
+      expect(html).toContain("有效下限");
+      expect(html).toContain("有效上限");
       expect(html).toContain('class="calibration-add-point" aria-label="添加标准点"');
       expect(html).not.toContain('type="checkbox"');
       expect(html.match(/class="curve-point-column-header"/g)).toHaveLength(1);
