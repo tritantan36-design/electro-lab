@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10-2a / 2026-10-09
+
+Manager/type-list已独立为 `calibration/StandardCurveManagerPage.tsx`，显式组件 props 复用仍留在父文件的 CreationFlow/EditorPage；没有 parent import cycle，state/Back/context与业务调用保持不变。Owner新文档收口为仅 A10-2a，已恢复先前创建流程迁出，撤回未提交的编辑器迁出；后续 A10-2b/2c 未作为当前实现保留。见 [A10-2a 执行报告](A10_2A_CALIBRATION_MANAGER_TYPE_LIST_EXTRACTION_REPORT.md)。A10整体仍OPEN，不自动继续其他阶段；下文为原阶段快照。
+
 ## Execution update — A10-1 / 2026-10-09
 
 Owner已授权并执行A10-1：仅迁出设置首页分组展示至 `SettingsHomeSections`，原header、SettingsRow、openSection/openCurveManager回调及所有state/Back/context/modal owners保持原位。执行证据见[A10-1报告](A10_1_SETTINGS_HOME_EXTRACTION_REPORT.md)。下文是原规划时点快照，不代表后续阶段已执行；A10-2a及其他阶段仍待另行授权。冻结Stable及其provenance不变，NO RELEASE WORK / NO VERSION BUMP / NO STABLE MODIFICATION。

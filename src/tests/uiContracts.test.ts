@@ -3,6 +3,11 @@ import { formatDuration } from "@/src/calculations/units";
 import { calculateNitriteYieldRate } from "@/src/calculations/nitriteByproduct";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StandardCurveManagerPage } from "@/src/ui/settings/calibration/StandardCurveManagerPage";
+import { StandardCurveEditorPage } from "@/src/ui/settings/SettingsPageContent";
+import { defaultStandardCurves } from "@/src/features/templates/templates";
 
 describe("frozen UI calculation contracts", () => {
   it("compacts only Calculate input whitespace and retains accessible detection actions", () => {
@@ -147,6 +152,13 @@ describe("frozen UI calculation contracts", () => {
 
   it("presents standard curves as calibration profiles with one creation entry", () => {
     const page = readFileSync(resolve(process.cwd(), "src/ui/settings/SettingsPageContent.tsx"), "utf8");
+    // Closed creation flow is not rendered here; real creation/detail/peak navigation is covered by browser workflows.
+    const renderManager = (initialType?: "ammonia" | "oxime", initialPeak?: "1.35" | "1.95") => renderToStaticMarkup(createElement(StandardCurveManagerPage, {
+      lab: { curves: defaultStandardCurves } as never, onBack: () => {}, onToast: () => {},
+      EditorPage: StandardCurveEditorPage, CreationFlow: () => null, initialType, initialPeak,
+    }));
+    const overview = renderManager();
+    const typePage = renderManager("ammonia");
     const lifecycle = readFileSync(resolve(process.cwd(), "src/features/standardCurves/lifecycle.ts"), "utf8");
 
     const rules = readFileSync(resolve(process.cwd(), "src/ui/settings/CalibrationRulesNote.tsx"), "utf8");
@@ -155,14 +167,15 @@ describe("frozen UI calculation contracts", () => {
     expect(page).not.toContain('className="card curve-rule-disclosure"');
     const summary = readFileSync(resolve(process.cwd(), "src/ui/settings/CalibrationSummaryCard.tsx"), "utf8");
     const detail = readFileSync(resolve(process.cwd(), "src/ui/settings/StandardCurveDetailPage.tsx"), "utf8");
-    expect(page).toContain("新建标曲");
-    expect(page).toContain('className="calibration-create-action"');
+    expect(overview.match(/>新建标曲<\/button>/g)).toHaveLength(1);
+    expect(typePage.match(/>新建标曲<\/button>/g)).toHaveLength(1);
+    expect(typePage).toContain('class="calibration-create-action"');
     expect(page).toContain('title="选择标准曲线类型"');
     expect(page).toContain('title="选择 NMR 峰位"');
     expect(page).toContain('title="创建方式"');
-    expect(page).toContain("当前标曲");
-    expect(page).toContain("以往标曲");
-    expect(page).toContain("StandardCurveDetailPage");
+    expect(typePage).toContain("当前标曲");
+    expect(typePage).toContain("以往标曲");
+    expect(typePage).toContain('class="curve-card calibration-summary-card"');
     expect(page).not.toContain("查看与编辑");
     expect(page).not.toContain("curve-detail-disclosure");
     expect(page).not.toContain("参数结果");
@@ -180,7 +193,11 @@ describe("frozen UI calculation contracts", () => {
     expect(detail).toContain("设为当前");
     expect(page.indexOf('title="选择标准曲线类型"')).toBeLessThan(page.indexOf('title="选择 NMR 峰位"'));
     expect(page.indexOf('title="选择 NMR 峰位"')).toBeLessThan(page.indexOf('title="创建方式"'));
-    expect(page).toContain('initialOximeNmrPeak={editor.oximeNmrPeak}');
+    for (const peak of ["1.35", "1.95"] as const) {
+      const groupPage = renderManager("oxime", peak);
+      expect(groupPage).toContain(`data-curve-group="${peak}"`);
+      expect(groupPage).not.toContain(`data-curve-group="${peak === "1.35" ? "1.95" : "1.35"}"`);
+    }
     expect(page).toContain('const setAsDefault = true');
     expect(lifecycle).toMatch(/sameDefaultGroup[\s\S]*?status: "active",[\s\S]*?isActive: true,[\s\S]*?isDefault: false/);
     expect(page).not.toContain('<h2 className="card-title">可用标曲</h2>');

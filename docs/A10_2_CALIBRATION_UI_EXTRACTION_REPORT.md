@@ -1,5 +1,9 @@
 # A10-2 Calibration UI Extraction
 
+## Current scope correction — 2026-10-09
+
+Owner随后提供明确限定 A10-2a 的文档并要求继续。按最新指令，已将 A10-2b 的创建流程迁出恢复为原位置，未提交的 manual/shared-fields 迁出已撤回；最终只保留 manager/type-list。`86cb5f9` 和 `b9fd93f` 仍保留真实历史，不 reset/rewrite。下文 A10-2b PASS 是当时执行快照，不代表当前实现仍迁出该模块。当前最终依据见 [A10-2a 专项报告](A10_2A_CALIBRATION_MANAGER_TYPE_LIST_EXTRACTION_REPORT.md)；停在 A10-2a，后续需要另行授权。
+
 2026-10-09。Owner授权“执行 A10-2”；按原计划分步迁出并独立验证/提交，不执行 A10-3，不构建 Release，不改 Stable。
 
 起点 clean HEAD `f2973b52b635d25acb0b74c2361c99cbd350531f`，source digest `f41c061c40538bcf3f3dd66f517439061a6a46eca1ce6f0b1976cee2a8b92909`。

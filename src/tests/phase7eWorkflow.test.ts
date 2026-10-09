@@ -47,6 +47,43 @@ describe("Phase 7E real application workflow", () => {
     }
     expect(await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }))).toEqual(before);
   });
+  it("A10-2a manager navigation preserves all four groups, current/history detail and Settings return without writes", async () => {
+    const before: { curves: StandardCurve[]; records: unknown[] } = await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }));
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+    await page.getByRole("heading", { name: "标准曲线管理", exact: true }).waitFor();
+    expect(await page.locator(".calibration-group-link").count()).toBe(4);
+    for (const group of [
+      { type: "ammonia", label: "氨标曲" }, { type: "nitrite", label: "亚硝酸根标曲" },
+      { type: "oxime", label: "肟标曲 · 1.35 ppm", peak: "1.35" }, { type: "oxime", label: "肟标曲 · 1.95 ppm", peak: "1.95" },
+    ]) {
+      await page.getByRole("button", { name: `管理${group.label}`, exact: true }).click();
+      await page.getByRole("heading", { name: group.label, exact: true }).waitFor();
+      expect(await page.locator("[data-curve-group]").count()).toBe(1);
+      expect(await page.locator("[data-curve-group]").getAttribute("data-curve-group")).toBe(group.peak ?? group.type);
+      const curves = before.curves.filter((curve) => curve.type === group.type && (!group.peak || curve.oximeNmrPeak === group.peak));
+      const current = curves.find((curve) => curve.isDefault)!;
+      await page.getByRole("button", { name: `查看${current.name} v${current.version}`, exact: true }).click();
+      await page.getByRole("heading", { name: "标曲详情", exact: true }).waitFor();
+      expect(await page.getByLabel("标曲摘要", { exact: true }).textContent()).toContain(current.name);
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await page.getByRole("heading", { name: group.label, exact: true }).waitFor();
+      for (const history of curves.filter((curve) => !curve.isDefault)) {
+        await page.getByRole("button", { name: `查看${history.name} v${history.version}`, exact: true }).click();
+        await page.getByRole("heading", { name: "标曲详情", exact: true }).waitFor();
+        expect(await page.getByLabel("标曲摘要", { exact: true }).textContent()).toContain(history.name);
+        expect(await page.getByRole("button", { name: "基于此创建新版本", exact: true }).count()).toBe(1);
+        await page.getByRole("button", { name: "返回", exact: true }).click();
+        await page.getByRole("heading", { name: group.label, exact: true }).waitFor();
+      }
+      if (group.peak === "1.95") expect(curves.some((curve) => !curve.isDefault)).toBe(true);
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await page.getByRole("heading", { name: "标准曲线管理", exact: true }).waitFor();
+    }
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("heading", { name: "设置", exact: true }).waitFor();
+    expect(await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }))).toEqual(before);
+  });
   it("current/history editor prefills manual and fitted inputs, discards safely and saves immutable new versions", async () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByRole("button").filter({ hasText: "标准曲线" }).click();

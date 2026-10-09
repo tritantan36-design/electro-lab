@@ -2,6 +2,8 @@
 
 ## Current development cycle — post-1.0.61 — 2026-10-09
 
+**A10-2a CALIBRATION MANAGER / TYPE LIST EXTRACTION COMPLETE**。仅管理器/类型列表独立迁出，创建流程、两编辑器和 session 原位不变；新增四组 current/history→detail→Back 行为回归，增强 Calculate 双峰 detail/return/草稿验证。Owner新文档已将范围收口为仅A10-2a，之前创建流程迁出已恢复、未提交编辑器迁出已撤回，Git历史保留。见 [A10-2a 专项报告](A10_2A_CALIBRATION_MANAGER_TYPE_LIST_EXTRACTION_REPORT.md)。A10仍OPEN；下一步A10-2b待授权。Stable 1.0.61/vc62 exact artifact/provenance不变，不做Release。
+
 **A10-1 SETTINGS HOME PRESENTATION EXTRACTION COMPLETE**。设置首页分组已机械迁出为纯展示 `SettingsHomeSections`；原导航回调、state、Back、Calculate管理上下文及业务入口不变。见[A10-1执行与验证报告](A10_1_SETTINGS_HOME_EXTRACTION_REPORT.md)。仅完成A10-1，不自动进入A10-2a；版本和冻结Stable authority/artifact未修改。下段保留原规划快照。
 
 **NEXT DEVELOPMENT BASELINE ESTABLISHED / ARCHITECTURE PLAN COMPLETE**。见[开发基线](POST_1_0_61_NEXT_DEVELOPMENT_BASELINE.md)与[Settings架构计划](POST_1_0_61_ARCHITECTURE_PLAN.md)。调查起点clean `c094f97`，开发source `8bfb1556151e1db75c8881d56bef97fb93d901b21ede24f5e95ca144ad3d8316`；后续HEAD可变化，冻结1.0.61 Stable与原5b26010/985b0b38 provenance不可变。本轮只规划/docs-only，不执行A10、不bump或Release。推荐另行授权A10-1纯Settings shell/home导航呈现提取；A09跟随A10，A11先测量，A08最低优先级，A08–A11仍OPEN / NON-BLOCKING P3。Owner将offline recovery **DEFER / SKIP FOR NOW**，保持PENDING / NOT VERIFIED、不阻断本轮开发；不因此认证public/immutable distribution readiness。

@@ -11,8 +11,7 @@ import { CalibrationRulesNote } from "@/src/ui/settings/CalibrationRulesNote";
 import { SettingsRow } from "@/src/ui/settings/shared/SettingsPrimitives";
 import { downloadText, standardCurvesToCsv } from "@/src/utils/export";
 import type { OximeNmrPeak, StandardCurve, StandardCurveType } from "@/src/types/domain";
-import type { LabApi, CurveEditorMode, CurveEditorSourceMode, CurveEditorProps } from "@/src/ui/settings/calibration/CalibrationUiTypes";
-import { CalibrationCreationFlow } from "@/src/ui/settings/calibration/CalibrationCreationFlow";
+import type { LabApi, CurveEditorMode, CurveEditorSourceMode, CurveEditorProps, CalibrationCreationFlowProps } from "@/src/ui/settings/calibration/CalibrationUiTypes";
 
 interface CalibrationGroup { type: StandardCurveType; peak?: OximeNmrPeak }
 const calibrationGroups: CalibrationGroup[] = [
@@ -22,10 +21,10 @@ function calibrationGroupLabel(group: CalibrationGroup) {
   return `${curveTypeLabel(group.type)}${group.peak ? ` · ${group.peak} ppm` : ""}`;
 }
 
-export function StandardCurveManagerPage({ lab, onBack, onToast, initialType, initialPeak, EditorPage }: {
+export function StandardCurveManagerPage({ lab, onBack, onToast, initialType, initialPeak, EditorPage, CreationFlow }: {
   lab: LabApi; onBack: () => void; onToast: (message: string) => void;
   initialType?: StandardCurveType; initialPeak?: OximeNmrPeak;
-  EditorPage: ComponentType<CurveEditorProps>;
+  EditorPage: ComponentType<CurveEditorProps>; CreationFlow: ComponentType<CalibrationCreationFlowProps>;
 }) {
   const [group, setGroup] = useState<CalibrationGroup | null>(initialType ? { type: initialType, peak: initialPeak } : null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -36,7 +35,7 @@ export function StandardCurveManagerPage({ lab, onBack, onToast, initialType, in
     const source = curveForDisplay(curve);
     setEditor({ type: source.type ?? "ammonia", curve, mode: source.isDefault ? "edit" : "copy", sourceMode: source.sourceType === "fitted" || source.points?.length ? "fitted" : "manual", oximeNmrPeak: source.oximeNmrPeak });
   }
-  const flow = showCreationFlow ? <CalibrationCreationFlow initialType={group?.type} initialPeak={group?.peak}
+  const flow = showCreationFlow ? <CreationFlow initialType={group?.type} initialPeak={group?.peak}
     onComplete={(selection) => { setShowCreationFlow(false); setGroup({ type: selection.type, peak: selection.oximeNmrPeak }); setEditor({ ...selection, mode: "new" }); }}
     onClose={() => setShowCreationFlow(false)} /> : null;
   if (editor) return <EditorPage lab={lab} type={editor.type} sourceCurve={editor.curve} mode={editor.mode}

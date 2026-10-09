@@ -175,12 +175,19 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
 
   it.each(["1.35", "1.95"])("Oxime %s context filters manager peak and retains advanced draft", async (peak) => {
     await load("no2-to-oxime");
+    const before = await draft();
     await openCurve("primary", peak);
     await page.getByRole("button", { name: "管理标曲", exact: true }).click();
     expect(await page.getByRole("heading", { level: 1 }).textContent()).toContain(`${peak} ppm`);
     expect(await page.locator(`[data-curve-group="${peak}"] .calibration-summary-card`).count()).toBeGreaterThan(0);
     expect(await page.locator(`[data-curve-group="${peak === "1.35" ? "1.95" : "1.35"}"]`).count()).toBe(0);
+    await page.locator(".calibration-summary-card").first().click();
+    await page.getByRole("heading", { name: "标曲详情", exact: true }).waitFor();
+    expect(await page.locator(".calibration-detail-page").textContent()).toContain(`${peak} ppm`);
+    await back();
+    await page.getByRole("heading", { level: 1 }).filter({ hasText: `${peak} ppm` }).waitFor();
     await back(); await returned("curves-primary");
+    expect(await draft()).toEqual(before);
     await page.locator('[data-management-return="curves-primary"]').click();
     await page.getByRole("dialog").locator(".current-curve-row").filter({ hasText: `${peak} ppm` }).click();
     expect(await page.getByRole("dialog").last().textContent()).not.toContain(`${peak === "1.35" ? "1.95" : "1.35"} ppm`);
