@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10-2c / 2026-10-09
+
+Manual 与 Fitted editor 已依次独立迁至 calibration 目录，各有验证后的独立提交（b88508b / 948ddf8）。两个共享表单行在 CalibrationEditorSharedFields；Fitted 专用 CurveFitCard/点草稿/展示 helpers 保持为其文件私有。StandardCurveEditorPage dispatcher 和 curveTypeHelp 仍在 SettingsPageContent，后者通过极窄 getTypeHelp props 桥接；LabApi 显式传入，无父文件反向 import 或新 hook owner。CreationFlow、Manager、Detail、useCurveEditorSession、canonical 科学计算与事务均不变。见 [A10-2c 报告](A10_2C_CALIBRATION_EDITOR_EXTRACTION_REPORT.md)。Manual 全量 899 / Fitted 全量 900 及其他门 PASS，冻结 Stable 无变化。A10 overall OPEN，停止在 2c，未执行 A10-3；以下为历史规划/阶段快照。
+
 ## Execution update — A10-2b / 2026-10-09
 
 Owner新文档授权后，从clean e147c0e重新迁出 `calibration/CalibrationCreationFlow.tsx`，不cherry-pick历史b9fd93f、不带入编辑器/shared-fields迁移。只保留两个原UI state与原选择分支，manager持有showCreationFlow及editor handoff，现有组件bridge/Back关闭语义不变。见 [A10-2b报告](A10_2B_CALIBRATION_CREATION_FLOW_EXTRACTION_REPORT.md)。下一阶段A10-2c待另行授权；以下原规划及阶段记录保持为历史快照。

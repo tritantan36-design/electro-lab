@@ -2,6 +2,8 @@
 
 ## Current development cycle — post-1.0.61 — 2026-10-09
 
+**A10-2c CALIBRATION EDITOR EXTRACTION PASS**。Manual（b88508b）与 Fitted（948ddf8）分别完成机械迁出、完整验证和独立提交；共享纯字段 UI 独立，dispatcher/元数据 helper 原位，CreationFlow/Manager/Detail/session/科学算法/保存事务不变。Manual 179 targeted / 899 full，Fitted 180 targeted / 900 full，lint/typecheck/diff 全部通过；126 份 protected 文件路径和 SHA256 无变化。见 [A10-2c 执行报告](A10_2C_CALIBRATION_EDITOR_EXTRACTION_REPORT.md)。开发 source 为 `128bdcde7b04b0984fc6b1284393cc94e67891a6eefd89236213c3d33fab7d45`，不覆盖冻结 Stable provenance。无 APK/Release，A10 仍 OPEN，已停止，A10-3 待另行授权。下文保留各此前阶段快照。
+
 **A10-2b CALIBRATION CREATION FLOW EXTRACTION PASS**。从实际clean e147c0e基线重新机械迁出CreationFlow，保留manager的稳定component bridge；Manual/Fitted、dispatcher、session、保存和科学规则原位不变。167 baseline / 178 targeted / 898 full测试及lint/typecheck通过，126份受保护文件无变化。见 [A10-2b 执行报告](A10_2B_CALIBRATION_CREATION_FLOW_EXTRACTION_REPORT.md)。A10整体OPEN，已停在本阶段，A10-2c需另行授权；Stable 1.0.61/vc62 exact artifact/provenance未变，无Release。下文保留A10-2a及更早阶段快照。
 
 **A10-2a CALIBRATION MANAGER / TYPE LIST EXTRACTION COMPLETE**。仅管理器/类型列表独立迁出，创建流程、两编辑器和 session 原位不变；新增四组 current/history→detail→Back 行为回归，增强 Calculate 双峰 detail/return/草稿验证。Owner新文档已将范围收口为仅A10-2a，之前创建流程迁出已恢复、未提交编辑器迁出已撤回，Git历史保留。见 [A10-2a 专项报告](A10_2A_CALIBRATION_MANAGER_TYPE_LIST_EXTRACTION_REPORT.md)。A10仍OPEN；下一步A10-2b待授权。Stable 1.0.61/vc62 exact artifact/provenance不变，不做Release。
