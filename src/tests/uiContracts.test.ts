@@ -167,9 +167,13 @@ describe("frozen UI calculation contracts", () => {
     const choosePeak = renderFlow("oxime");
     const chooseMode = renderFlow("oxime", "1.35");
     const lifecycle = readFileSync(resolve(process.cwd(), "src/features/standardCurves/lifecycle.ts"), "utf8");
+    const editors = (["manual", "fitted"] as const).map(sourceMode => renderToStaticMarkup(createElement(StandardCurveEditorPage, {
+      lab: { curves: defaultStandardCurves, records: [], curveR2WarningThreshold: .99 } as never,
+      type: "ammonia", mode: "new", sourceMode, onBack: () => {}, onToast: () => {},
+    })));
 
     const rules = readFileSync(resolve(process.cwd(), "src/ui/settings/CalibrationRulesNote.tsx"), "utf8");
-    expect(page).toContain("CalibrationRulesNote");
+    for (const editor of editors) expect(editor).toMatch(/calibration-rules-note">[^<]+<\/p><\/main>$/);
     expect(rules).toContain("坐标与计算规则");
     expect(page).not.toContain('className="card curve-rule-disclosure"');
     const summary = readFileSync(resolve(process.cwd(), "src/ui/settings/CalibrationSummaryCard.tsx"), "utf8");
@@ -214,7 +218,12 @@ describe("frozen UI calculation contracts", () => {
       expect(groupPage).toContain(`data-curve-group="${peak}"`);
       expect(groupPage).not.toContain(`data-curve-group="${peak === "1.35" ? "1.95" : "1.35"}"`);
     }
-    expect(page).toContain('const setAsDefault = true');
+    // Default activation is verified through production saves in phase7eWorkflow;
+    // neither real editor introduces a competing default-selection control.
+    for (const editor of editors) {
+      expect(editor).not.toContain("设为当前");
+      expect(editor).not.toContain('type="checkbox"');
+    }
     expect(lifecycle).toMatch(/sameDefaultGroup[\s\S]*?status: "active",[\s\S]*?isActive: true,[\s\S]*?isDefault: false/);
     expect(page).not.toContain('<h2 className="card-title">可用标曲</h2>');
     expect(page).not.toContain('<h2 className="card-title">历史标曲</h2>');

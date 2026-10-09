@@ -110,6 +110,50 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
     expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
   });
 
+  it("A10-2c-F fitted dirty discard, partial row, failed save and retry retain canonical data", async () => {
+    const before = await draft();
+    const curves = await page.evaluate(() => window.managementTest.curves());
+    await openCurve();
+    await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+    await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准点拟合" }).click();
+    const rows = page.locator(".curve-point-row");
+    await rows.first().locator("input").first().fill("0");
+    expect(await page.getByRole("button", { name: "保存标准曲线", exact: true }).isDisabled()).toBe(true);
+    await back();
+    await page.getByRole("dialog", { name: "放弃未保存的修改？" }).getByRole("button", { name: "取消", exact: true }).last().click();
+    expect(await rows.first().locator("input").first().inputValue()).toBe("0");
+    expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
+    await back();
+    await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+    await page.getByRole("heading", { name: "氨标曲", exact: true }).waitFor();
+    expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
+    expect(await draft()).toEqual(before);
+    await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准点拟合" }).click();
+    for (let index = 0; index < 3; index++) {
+      await rows.nth(index).locator("input").nth(0).fill(String(index));
+      await rows.nth(index).locator("input").nth(1).fill(String(.1 + index * .3));
+    }
+    expect(await rows.first().getAttribute("data-blank")).toBe("true");
+    await page.evaluate(() => window.managementTest.failNextCurveSave());
+    await page.getByRole("button", { name: "保存标准曲线", exact: true }).click();
+    await page.getByText("标曲未能保存，请重试；未保存的输入已保留", { exact: true }).waitFor();
+    expect(await rows.nth(1).locator("input").nth(1).inputValue()).toBe("0.4");
+    expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
+    await page.getByRole("button", { name: "保存标准曲线", exact: true }).click();
+    await page.getByRole("heading", { name: "氨标曲", exact: true }).waitFor();
+    const after = await page.evaluate(() => window.managementTest.curves());
+    expect(after.length).toBe(curves.length + 1);
+    const saved = after.find((curve: { type: string; isDefault?: boolean }) => curve.type === "ammonia" && curve.isDefault)!;
+    expect(saved.sourceType).toBe("fitted");
+    expect(saved.slope).toBeCloseTo(.3, 12);
+    expect(saved.intercept).toBeCloseTo(.1, 12);
+    expect(saved.rSquared).toBeCloseTo(1, 12);
+    await back(); await returned("curves-primary");
+    expect(await draft()).toEqual(before);
+  });
+
   it.each(["no2-to-nh3", "no3-to-nh3", "no2-to-oxime", "no3-to-oxime"])("%s scopes all three managers and returns unchanged draft", async (id) => {
     await load(id);
     const before = await draft();
