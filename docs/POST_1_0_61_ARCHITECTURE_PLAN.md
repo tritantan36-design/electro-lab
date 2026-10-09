@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10-2b / 2026-10-09
+
+Owner新文档授权后，从clean e147c0e重新迁出 `calibration/CalibrationCreationFlow.tsx`，不cherry-pick历史b9fd93f、不带入编辑器/shared-fields迁移。只保留两个原UI state与原选择分支，manager持有showCreationFlow及editor handoff，现有组件bridge/Back关闭语义不变。见 [A10-2b报告](A10_2B_CALIBRATION_CREATION_FLOW_EXTRACTION_REPORT.md)。下一阶段A10-2c待另行授权；以下原规划及阶段记录保持为历史快照。
+
 ## Execution update — A10-2a / 2026-10-09
 
 Manager/type-list已独立为 `calibration/StandardCurveManagerPage.tsx`，显式组件 props 复用仍留在父文件的 CreationFlow/EditorPage；没有 parent import cycle，state/Back/context与业务调用保持不变。Owner新文档收口为仅 A10-2a，已恢复先前创建流程迁出，撤回未提交的编辑器迁出；后续 A10-2b/2c 未作为当前实现保留。见 [A10-2a 执行报告](A10_2A_CALIBRATION_MANAGER_TYPE_LIST_EXTRACTION_REPORT.md)。A10整体仍OPEN，不自动继续其他阶段；下文为原阶段快照。

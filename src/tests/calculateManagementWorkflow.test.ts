@@ -193,6 +193,28 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
     expect(await page.getByRole("dialog").last().textContent()).not.toContain(`${peak === "1.35" ? "1.95" : "1.35"} ppm`);
   });
 
+  it.each([{ peak: "1.35", mode: "手动输入参数" }, { peak: "1.95", mode: "标准点拟合" }])(
+    "A10-2b Calculate creation $peak $mode preserves target and exits without saving", async ({ peak, mode }) => {
+      await load("no2-to-oxime");
+      const before = await draft();
+      const curves = await page.evaluate(() => window.managementTest.curves());
+      await openCurve("primary", peak);
+      await page.getByRole("button", { name: "管理标曲", exact: true }).click();
+      await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+      const selection = page.getByRole("dialog", { name: "创建方式", exact: true });
+      await selection.waitFor();
+      expect(await page.getByRole("dialog", { name: "选择标准曲线类型", exact: true }).count()).toBe(0);
+      expect(await page.getByRole("dialog", { name: "选择 NMR 峰位", exact: true }).count()).toBe(0);
+      await selection.getByRole("button").filter({ hasText: mode }).click();
+      await page.getByRole("heading", { name: mode, exact: true }).waitFor();
+      expect(await page.getByRole("group", { name: "环己酮肟标曲峰位", exact: true }).getByRole("button", { name: `${peak} ppm`, exact: true }).getAttribute("aria-pressed")).toBe("true");
+      expect(await page.locator(".calibration-version-note").count()).toBe(0);
+      await back();
+      await page.getByRole("heading", { level: 1 }).filter({ hasText: `${peak} ppm` }).waitFor();
+      await back(); await returned("curves-primary");
+      expect(await draft()).toEqual(before);
+      expect(await page.evaluate(() => window.managementTest.curves())).toEqual(curves);
+    });
   it("unsaved dilution survives shortcut, while Cancel still does not submit it", async () => {
     const before = await draft();
     await page.getByText("本次高级参数", { exact: true }).click();

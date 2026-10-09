@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StandardCurveManagerPage } from "@/src/ui/settings/calibration/StandardCurveManagerPage";
+import { CalibrationCreationFlow } from "@/src/ui/settings/calibration/CalibrationCreationFlow";
 import { StandardCurveEditorPage } from "@/src/ui/settings/SettingsPageContent";
 import { defaultStandardCurves } from "@/src/features/templates/templates";
 
@@ -152,13 +153,19 @@ describe("frozen UI calculation contracts", () => {
 
   it("presents standard curves as calibration profiles with one creation entry", () => {
     const page = readFileSync(resolve(process.cwd(), "src/ui/settings/SettingsPageContent.tsx"), "utf8");
-    // Closed creation flow is not rendered here; real creation/detail/peak navigation is covered by browser workflows.
+    // Render the real creation component independently at each existing initial step.
     const renderManager = (initialType?: "ammonia" | "oxime", initialPeak?: "1.35" | "1.95") => renderToStaticMarkup(createElement(StandardCurveManagerPage, {
       lab: { curves: defaultStandardCurves } as never, onBack: () => {}, onToast: () => {},
-      EditorPage: StandardCurveEditorPage, CreationFlow: () => null, initialType, initialPeak,
+      EditorPage: StandardCurveEditorPage, CreationFlow: CalibrationCreationFlow, initialType, initialPeak,
     }));
     const overview = renderManager();
     const typePage = renderManager("ammonia");
+    const renderFlow = (initialType?: "ammonia" | "oxime", initialPeak?: "1.35" | "1.95") => renderToStaticMarkup(createElement(CalibrationCreationFlow, {
+      initialType, initialPeak, onComplete: () => {}, onClose: () => {},
+    }));
+    const chooseType = renderFlow();
+    const choosePeak = renderFlow("oxime");
+    const chooseMode = renderFlow("oxime", "1.35");
     const lifecycle = readFileSync(resolve(process.cwd(), "src/features/standardCurves/lifecycle.ts"), "utf8");
 
     const rules = readFileSync(resolve(process.cwd(), "src/ui/settings/CalibrationRulesNote.tsx"), "utf8");
@@ -170,9 +177,16 @@ describe("frozen UI calculation contracts", () => {
     expect(overview.match(/>新建标曲<\/button>/g)).toHaveLength(1);
     expect(typePage.match(/>新建标曲<\/button>/g)).toHaveLength(1);
     expect(typePage).toContain('class="calibration-create-action"');
-    expect(page).toContain('title="选择标准曲线类型"');
-    expect(page).toContain('title="选择 NMR 峰位"');
-    expect(page).toContain('title="创建方式"');
+    expect(chooseType).toContain('aria-label="选择标准曲线类型"');
+    expect(chooseType).toContain("氨吸光度标准曲线");
+    expect(chooseType).toContain("亚硝酸根吸光度标准曲线");
+    expect(chooseType).toContain("NMR 相对积分标准曲线");
+    expect(choosePeak).toContain('aria-label="选择 NMR 峰位"');
+    expect(choosePeak).toContain("1.35 ppm");
+    expect(choosePeak).toContain("1.95 ppm");
+    expect(chooseMode).toContain('aria-label="创建方式"');
+    expect(chooseMode).toContain("手动输入参数");
+    expect(chooseMode).toContain("标准点拟合");
     expect(typePage).toContain("当前标曲");
     expect(typePage).toContain("以往标曲");
     expect(typePage).toContain('class="curve-card calibration-summary-card"');
@@ -191,8 +205,10 @@ describe("frozen UI calculation contracts", () => {
     expect(detail).toContain("基于此修改");
     expect(detail).toContain("基于此创建新版本");
     expect(detail).toContain("设为当前");
-    expect(page.indexOf('title="选择标准曲线类型"')).toBeLessThan(page.indexOf('title="选择 NMR 峰位"'));
-    expect(page.indexOf('title="选择 NMR 峰位"')).toBeLessThan(page.indexOf('title="创建方式"'));
+    expect(chooseType).not.toContain('aria-label="创建方式"');
+    expect(choosePeak).not.toContain('aria-label="创建方式"');
+    expect(chooseMode).not.toContain('aria-label="选择 NMR 峰位"');
+    expect(renderFlow("ammonia")).toContain('aria-label="创建方式"');
     for (const peak of ["1.35", "1.95"] as const) {
       const groupPage = renderManager("oxime", peak);
       expect(groupPage).toContain(`data-curve-group="${peak}"`);

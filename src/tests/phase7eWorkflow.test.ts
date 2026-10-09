@@ -84,6 +84,55 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("heading", { name: "设置", exact: true }).waitFor();
     expect(await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }))).toEqual(before);
   });
+  it.each([
+    { analyte: "NH₃", label: "氨标曲" }, { analyte: "NO₂⁻", label: "亚硝酸根标曲" },
+    { analyte: "环己酮肟", label: "肟标曲", peak: "1.35" }, { analyte: "环己酮肟", label: "肟标曲", peak: "1.95" },
+  ].flatMap((target) => ["手动输入参数", "标准点拟合"].map((mode) => ({ ...target, mode }))))(
+    "A10-2b overview creation $analyte $peak $mode hands off a new editor and cancels without writes", async ({ analyte, label, peak, mode }) => {
+      const before = await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }));
+      await page.getByRole("button", { name: "设置", exact: true }).click();
+      await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+      await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+      await page.getByRole("dialog", { name: "选择标准曲线类型", exact: true }).getByRole("button").filter({ hasText: analyte }).click();
+      if (peak) await page.getByRole("dialog", { name: "选择 NMR 峰位", exact: true }).getByRole("button").filter({ hasText: `${peak} ppm` }).click();
+      else expect(await page.getByRole("dialog", { name: "选择 NMR 峰位", exact: true }).count()).toBe(0);
+      await page.getByRole("dialog", { name: "创建方式", exact: true }).getByRole("button").filter({ hasText: mode }).click();
+      await page.getByRole("heading", { name: mode, exact: true }).waitFor();
+      expect(await page.locator(".calibration-version-note").count()).toBe(0);
+      expect(await page.locator(".form-row").filter({ hasText: "标曲类型" }).textContent()).toContain(label);
+      if (peak) {
+        const selector = page.getByRole("group", { name: "环己酮肟标曲峰位", exact: true });
+        expect(await selector.getByRole("button", { name: `${peak} ppm`, exact: true }).getAttribute("aria-pressed")).toBe("true");
+        expect(await selector.getByRole("button", { name: `${peak === "1.35" ? "1.95" : "1.35"} ppm`, exact: true }).getAttribute("aria-pressed")).toBe("false");
+      }
+      if (mode === "手动输入参数") expect(await page.locator(".form-row").filter({ hasText: "斜率 k" }).locator("input").inputValue()).toBe("");
+      else expect(await page.locator(".curve-point-row input").evaluateAll((inputs: Element[]) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(Array(10).fill(""));
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await page.getByRole("heading", { name: `${label}${peak ? ` · ${peak} ppm` : ""}`, exact: true }).waitFor();
+      expect(await page.getByRole("dialog").count()).toBe(0);
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await page.getByRole("heading", { name: "标准曲线管理", exact: true }).waitFor();
+      expect(await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }))).toEqual(before);
+    });
+  it("A10-2b Escape closes each existing creation sheet and reopening starts a fresh type selection", async () => {
+    const before = await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }));
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
+    for (const step of ["选择标准曲线类型", "选择 NMR 峰位", "创建方式"]) {
+      await page.getByRole("button", { name: "新建标曲", exact: true }).click();
+      const typeSheet = page.getByRole("dialog", { name: "选择标准曲线类型", exact: true });
+      await typeSheet.waitFor();
+      if (step !== "选择标准曲线类型") await typeSheet.getByRole("button").filter({ hasText: "环己酮肟" }).click();
+      if (step === "创建方式") await page.getByRole("dialog", { name: "选择 NMR 峰位", exact: true }).getByRole("button").filter({ hasText: "1.95 ppm" }).click();
+      const currentSheet = page.getByRole("dialog", { name: step, exact: true });
+      await currentSheet.waitFor();
+      await page.keyboard.press("Escape");
+      await currentSheet.waitFor({ state: "hidden" });
+      expect(await page.getByRole("dialog").count()).toBe(0);
+      expect(await page.getByRole("heading", { name: "标准曲线管理", exact: true }).isVisible()).toBe(true);
+    }
+    expect(await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }))).toEqual(before);
+  });
   it("current/history editor prefills manual and fitted inputs, discards safely and saves immutable new versions", async () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
@@ -93,6 +142,9 @@ describe("Phase 7E real application workflow", () => {
     const field = (label: string) => page.locator(".form-row").filter({ hasText: label }).locator("input");
     await page.locator(".calibration-summary-card").first().click();
     await page.getByRole("button", { name: "基于此修改", exact: true }).click();
+    expect(await page.getByRole("heading", { name: "修改标曲", exact: true }).count()).toBe(1);
+    expect(await page.getByRole("dialog").count()).toBe(0);
+    expect(await page.locator(".calibration-version-note").textContent()).toContain(`基于 v${original.version}`);
     expect(await field("斜率 k").inputValue()).toBe(String(original.slope));
     await page.getByRole("button", { name: "保存为新版本", exact: true }).click();
     await page.getByText("没有需要保存的修改", { exact: true }).waitFor();
