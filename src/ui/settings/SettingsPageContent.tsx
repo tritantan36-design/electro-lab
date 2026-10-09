@@ -14,7 +14,6 @@ import {
   Plus,
   RotateCcw,
   Smartphone,
-  SlidersHorizontal,
   Sun,
   Trash2,
 } from "lucide-react";
@@ -66,6 +65,7 @@ import { useCurveEditorSession } from "@/src/ui/settings/useCurveEditorSession";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useSettingsPageState } from "@/src/hooks/useSettingsPageState";
 import { ElectrolyteTemplatesPage } from "@/src/ui/settings/ElectrolyteTemplatesPage";
+import { SettingsHomeSections } from "@/src/ui/settings/SettingsHomeSections";
 import type {
   CurveQualityStatus,
   OximeNmrPeak,
@@ -1071,16 +1071,7 @@ export function SettingsPageContent({
       {section === "home" ? (
         <>
           <div className="topbar page-header app-topbar"><h1 className="page-title">设置</h1></div>
-          <div className="settings-home-groups">
-            <section className="settings-list-group"><h2>实验与计算</h2><div className="settings-list-surface">
-              <button onClick={() => openSection("templates")}><SettingsRow icon={<FlaskConical size={20} />} title="反应模板" detail="配置各反应的默认高级参数" /></button>
-              <button onClick={openCurveManager}><SettingsRow icon={<LineChartIcon size={20} />} title="标准曲线" detail="管理 NH₃、NO₂⁻、Oxime 定量曲线" /></button>
-              <button onClick={() => openSection("electrolytes")}><SettingsRow icon={<FlaskConical size={20} />} title="电解液母版" detail="按反应独立管理常用条件" /></button>
-            </div></section>
-            <section className="settings-list-group"><h2>数据</h2><div className="settings-list-surface"><button onClick={() => openSection("data")}><SettingsRow icon={<DatabaseBackup size={20} />} title="数据管理" detail="备份、恢复、导出与回收站" /></button></div></section>
-            <section className="settings-list-group"><h2>高级</h2><div className="settings-list-surface"><button onClick={() => openSection("advanced")}><SettingsRow icon={<SlidersHorizontal size={20} />} title="高级设置" detail="显示、默认参数与界面恢复" /></button><button onClick={() => openSection("diagnostics")}><SettingsRow icon={<Info size={20} />} title="诊断信息" detail="构建、平台与数据版本" /></button></div></section>
-            <section className="settings-list-group"><h2>关于</h2><div className="settings-list-surface"><button onClick={() => openSection("about")}><SettingsRow icon={<Info size={20} />} title="应用信息" detail="版本、存储与应用说明" /></button></div></section>
-          </div>
+          <SettingsHomeSections onOpenSection={openSection} onOpenCurveManager={openCurveManager} />
         </>
       ) : null}
 

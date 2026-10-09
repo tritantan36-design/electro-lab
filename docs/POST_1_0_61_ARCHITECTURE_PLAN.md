@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10-1 / 2026-10-09
+
+Owner已授权并执行A10-1：仅迁出设置首页分组展示至 `SettingsHomeSections`，原header、SettingsRow、openSection/openCurveManager回调及所有state/Back/context/modal owners保持原位。执行证据见[A10-1报告](A10_1_SETTINGS_HOME_EXTRACTION_REPORT.md)。下文是原规划时点快照，不代表后续阶段已执行；A10-2a及其他阶段仍待另行授权。冻结Stable及其provenance不变，NO RELEASE WORK / NO VERSION BUMP / NO STABLE MODIFICATION。
+
 2026-10-09。分析与计划，非实现指令；未执行A10重构。依据当前 c094f97 源码、实际模块/调用者/测试及当前标曲UI契约，不以行数减少作为成功标准。
 
 ## 1. Current Stable Boundary

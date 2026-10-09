@@ -33,6 +33,20 @@ describe("Phase 7E real application workflow", () => {
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
+  it("A10-1 home entries retain their destinations and Back returns without mutating curves or records", async () => {
+    const before = await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }));
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    for (const [entry, title] of [
+      ["反应模板", "反应模板"], ["标准曲线", "标准曲线管理"], ["电解液母版", "电解液母版"],
+      ["数据管理", "数据管理"], ["高级设置", "高级设置"], ["诊断信息", "诊断信息"], ["应用信息", "应用信息"],
+    ]) {
+      await page.getByRole("button").filter({ hasText: entry }).click();
+      await page.getByRole("heading", { name: title, exact: true }).waitFor();
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await page.getByRole("heading", { name: "设置", exact: true }).waitFor();
+    }
+    expect(await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }))).toEqual(before);
+  });
   it("current/history editor prefills manual and fitted inputs, discards safely and saves immutable new versions", async () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByRole("button").filter({ hasText: "标准曲线" }).click();
