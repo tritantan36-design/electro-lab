@@ -13,4 +13,4 @@
 - 手动基本信息/参数与拟合基本信息/标准点/单一拟合结果/图表按现有组件分工，不新增重复参数卡。已有曲线编辑总是新ID/版本，历史科学值、点、时间戳、实验快照不回写；dirty退出确认、保存中防重入。
 - Back逐层返回；Calculate快捷入口保留类型/峰位及草稿context，直接进入相同第二层。坐标、反算和R²显示不改变科学计算。
 
-本次仅消除当前入口歧义，不宣称A08全部解决；更广泛文档合并、A09测试脆弱性、A10架构/旧helper、A11性能/工具链债务仍OPEN / NON-BLOCKING P3。依据：[独立复审](POST_REMEDIATION_FULL_AUDIT_2026_10_09.md)。
+上述产品契约不变。A08/A10 已 RESOLVED；A09 IMPROVED / ONGOING / NON-BLOCKING；A11 BASELINE COMPLETE、A11-2 DEFERRED。见 [当前工程基线](CURRENT_ENGINEERING_BASELINE.md)。[独立复审](POST_REMEDIATION_FULL_AUDIT_2026_10_09.md)中的旧 OPEN 是当时证据，不是当前待办。

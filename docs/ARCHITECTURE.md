@@ -1,6 +1,6 @@
 # 电催化实验数据 App 架构
 
-> CURRENT · 源码核对：2026-10-01（Phase 7G）。文档索引见 [CURRENT_DOCUMENTATION_INDEX](CURRENT_DOCUMENTATION_INDEX.md)，发布规则唯一入口为 [RELEASE_GOVERNANCE](RELEASE_GOVERNANCE.md)。
+> CURRENT · 基础边界为 Phase 7G，Settings 部分由 2026-10-10 A10 收尾更新。文档索引见 [CURRENT_DOCUMENTATION_INDEX](CURRENT_DOCUMENTATION_INDEX.md)，发布规则唯一入口为 [RELEASE_GOVERNANCE](RELEASE_GOVERNANCE.md)。
 
 本文按当前代码说明项目，不改变生产代码。阅读顺序建议是：先看入口，再看 `useElectroLab`，然后看计算、数据库和页面。
 
@@ -35,6 +35,10 @@
 Android启动在首次React绘制前设置runtime并安装键盘reveal，缓存迁移完成后render。AndroidImeViewport独占持久systemBars/cutout CSS px；IME只提供遮挡量，不写安全区，导航不随键盘移动。Back优先级为Overlay→Editor→Secondary→Internal→Root Exit；共享Sheet管理焦点与最上层Escape。完整约束引用GLOBAL_UI_SPEC，不叠加本地补偿。
 
 `worker/index.ts` 为配置中的Vinext SSR/RSC及图片优化入口；`db` 为Web/D1边界。它们不是Android主业务路径，但不是dead code。模块清单不是所有dynamic/external路径的绝对缺席证明。
+
+## A10 current Settings boundary
+
+A10 已 RESOLVED。Home、calibration manager/type-list/creation/manual/fitted、reaction template UI 和 backup 纯呈现已独立，Electrolyte 现有边界无需新提取；顶层保留 route/context/confirm/file/preview 协调，科学/保存/恢复单一来源不变。详见 [Settings 架构](SETTINGS_PAGE_ARCHITECTURE.md)、[A10 收尾证据](A10_ARCHITECTURE_REFACTOR_CLOSEOUT_REVIEW.md)。当前开发状态见 [工程基线](CURRENT_ENGINEERING_BASELINE.md)，本文不是发布或性能认证。
 
 ## Settings ownership
 

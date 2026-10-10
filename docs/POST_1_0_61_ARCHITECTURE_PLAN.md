@@ -1,5 +1,15 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## 当前维护结论 — A08 / 2026-10-10
+
+当前工程状态仅以 [CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md) 为准。**A10 RESOLVED**：Settings shell 保留导航、Calculate context、confirm/file/preview 接线；Home、Calibration manager/type-list/creation/manual/fitted、Reaction templates 及 backup 纯展示已独立；Electrolyte 经审查无需进一步提取。科学规则、事务和业务入口仍是原单一来源。见 [A10 closeout](A10_ARCHITECTURE_REFACTOR_CLOSEOUT_REVIEW.md)，不再执行下方旧路线。
+
+**A11 BASELINE COMPLETE；A11-2 DEFERRED / NOT JUSTIFIED AT EXPECTED NORMAL SCALE**。大历史组/200 点是压力候选，不是日用 blocker；没有新的真实规模/可感知卡顿与明确授权，不实施 cache、memo、virtualization 或 index 改造。A09 IMPROVED / ONGOING / NON-BLOCKING，随相关修改局部维护行为回归，保留科学/事务负例。A08 RESOLVED；offline recovery DEFERRED / PENDING / NOT VERIFIED。下一步正常功能/UI 开发，不继续结构收口或 Release 工作。
+
+## Historical plan and execution journal
+
+以下原定位、OPEN、pending、“仍在大文件”、推荐 A10-1 等均为当时快照，不是当前架构或待执行命令。
+
 ## Execution update — A11 measurement / 2026-10-10
 
 **A11 BASELINE COMPLETE / OPTIMIZATION NOT PERFORMED**。真实 App/IndexedDB/headless Chromium 完成 balanced/heavy 100/500/1000 curves 和 5/50/200 points，独立 warm/count/cold-ish 结果。Group 实测 N+G normalize（1000 heavy=1700），detail仅2；大历史组DOM与200点editor/chart是条件性候选，不能据桌面dev数字认证Android表现或强制采用virtualization。见 [A11 性能报告](A11_PERFORMANCE_MEASUREMENT_BASELINE_REPORT.md)及独立复现 harness。A11 MEASURED/BASELINE COMPLETE/OPTIMIZATION DECISION PENDING；只有确认用户规模并后续授权才实施A11-2，本轮停止。A10 RESOLVED、Stable exact authority/provenance及offline pending不变；以下为历史阶段状态。

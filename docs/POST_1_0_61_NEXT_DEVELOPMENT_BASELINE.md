@@ -1,5 +1,7 @@
 # Post-1.0.61 Next Development Baseline
 
+> HISTORICAL / SUPERSEDED as current entry：保留 2026-10-09 规划与冻结来源快照。唯一当前工程状态入口为 [CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md)；下方 A10/A11 OPEN 与建议不是当前待办。
+
 建立日期：2026-10-09。状态：POST-1.0.61 NEXT DEVELOPMENT BASELINE ESTABLISHED。
 本阶段只读调查、规划及 docs-only 提交，不执行 A10 拆分。
 

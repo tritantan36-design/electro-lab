@@ -1,5 +1,29 @@
 # Current documentation index
 
+## 当前导航 — A08 / 2026-10-10
+
+唯一工程状态入口：[CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md)。本索引仅导航，不另立工程/Stable authority。逐文件分类见 [inventory](A08_DOCUMENTATION_INVENTORY.md)，验证见 [A08 report](A08_DOCUMENTATION_BASELINE_CONSOLIDATION_REPORT.md)。
+
+| 角色 | 当前入口 / 分类 |
+| --- | --- |
+| 当前工程基线 | CURRENT_ENGINEERING_BASELINE：A08/A10 RESOLVED；A09 IMPROVED / ONGOING / NON-BLOCKING；A11 BASELINE COMPLETE，A11-2 DEFERRED / NOT JUSTIFIED AT EXPECTED NORMAL SCALE |
+| 当前架构/路线 | [Architecture](ARCHITECTURE.md)、[Settings](SETTINGS_PAGE_ARCHITECTURE.md)、[plan](POST_1_0_61_ARCHITECTURE_PLAN.md) 当前摘要；计划下方旧路线 HISTORICAL |
+| 当前标曲契约 | [CURRENT_CALIBRATION_UI_CONTRACT](CURRENT_CALIBRATION_UI_CONTRACT.md) 优先于 DESIGN/GLOBAL_UI_SPEC/SETTINGS_PAGE_SPEC 冲突的旧标曲段；未冲突全局 token、安全区/导航仍有效 |
+| UI/数据契约 | [DESIGN](DESIGN.md)、[Global](ui/GLOBAL_UI_SPEC.md)、[Calculate](ui/CALCULATE_PAGE_SPEC.md)、[Records](ui/RECORDS_PAGE_SPEC.md)、[Detail](ui/RECORD_DETAIL_SPEC.md)、[Insights](ui/INSIGHTS_PAGE_SPEC.md)、[Settings](ui/SETTINGS_PAGE_SPEC.md)、[traceability](data/DATA_TRACEABILITY_SPEC.md)、[export/backup](data/EXPORT_AND_BACKUP_SPEC.md)；不是新验收证明 |
+| 发布/安全规则 | [治理](RELEASE_GOVERNANCE.md)、[签名](RELEASE_SIGNING_SETUP.md)、[交付](APK_DELIVERY_RULES.md)、[standing braces decision](BRACES_STANDING_VERIFIED_BACKPORT_EXCEPTION_DECISION.md)；政策不变，不宣称新 audit clean |
+| Current Local Stable | [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json)，1.0.61 / vc62 / 37936e2db212…；outputs/apk/LATEST_STABLE.json 是原字节镜像，不是第二权威 |
+| Exact Stable EVIDENCE | [验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)、[promotion](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)、[closeout](STABLE_CLOSEOUT_AUDIT_1_0_61_VC62.md)、[RC preparation](RELEASE_PREPARATION_1_0_61_VC62_UI_REFRESH_REPORT.md)；冻结证据不随开发改写 |
+| A10 EVIDENCE | [closeout](A10_ARCHITECTURE_REFACTOR_CLOSEOUT_REVIEW.md)及各专项；旧 A10_2 综合报告 SUPERSEDED scope，不代表编辑器未迁出 |
+| A11 EVIDENCE | [measurement](A11_PERFORMANCE_MEASUREMENT_BASELINE_REPORT.md)、[复现方法](../scripts/performance/README.md)；旧 decision pending 为当时状态，当前优化暂缓 |
+| Historical / Superseded | 旧 [NEXT baseline](POST_1_0_61_NEXT_DEVELOPMENT_BASELINE.md)、root DEVELOPMENT_STATUS、旧指南/阶段报告；1.0.59 Historical Stable、07ee NOT PROMOTED RC、Debug 非 Stable |
+| Deferred | offline recovery DEFERRED / PENDING / NOT VERIFIED；A11-2 暂缓；不是正常开发 blocker，public/immutable readiness 未认证 |
+
+后续更新当前基线和本导航，执行报告保留阶段证据；不追改旧 SHA、PASS/FAIL、版本或 F7H-01 历史污染。
+
+## Historical index journal — 非当前状态权威
+
+以下全部为按日期保留的旧入口快照，包括写有 “Current”、OPEN、pending、readiness 的旧标题/表格；不能覆盖上方入口或要求再次执行 A10/A11 优化。
+
 ## Current development cycle — post-1.0.61 — 2026-10-10
 
 **A11 PERFORMANCE MEASUREMENT BASELINE COMPLETE / MEASUREMENT PASS**。见 [性能基线报告](A11_PERFORMANCE_MEASUREMENT_BASELINE_REPORT.md)。真实 Chromium/App/IndexedDB，100/500/1000 balanced/history-heavy 与 5/50/200 points；正式 warm/count/cold 三组独立证据，3 warm-up/10 measured、20 次详情往返。压力规模热点为 history-heavy group（约248ms）及200点fitted UI（open241/update203ms），不是单次OLS；Settings/manager入口、单条详情不建议优化。仅新增测试测量 harness/结果/docs，0 production optimization；开发 source 72b01e0d…，不覆盖冻结 Stable provenance。A11 MEASURED/BASELINE COMPLETE/OPTIMIZATION DECISION PENDING，A11-2 未执行，需单独授权并确认真实规模。A10 RESOLVED，A08/A09/offline 状态不变；以下保留历史快照。

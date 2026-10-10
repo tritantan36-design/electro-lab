@@ -1,5 +1,7 @@
 # 当前开发状态
 
+> HISTORICAL：本文是 2026-07-31 开发状态快照，原标题/状态不作为当前结论。请从 [当前工程基线](docs/CURRENT_ENGINEERING_BASELINE.md) 开始。
+
 项目名称：电催化实验数据 App
 
 状态日期：2026-07-31

@@ -13,7 +13,9 @@
 - [ ] Offline recovery PENDING / NOT VERIFIED；不宣称public/immutable readiness。
 - [x] 已授权定向解决收录工具硬编码历史Stable风险：canonical authority驱动、验证失败封闭、动态历史发现、Debug/RC隔离；RED→GREEN、真实隔离collector与全部工程门验证。见[修复报告](STABLE_DELIVERY_AUTHORITY_HARDCODED_REFERENCE_REMEDIATION.md)。仅工具源码维护，真实Stable/RC/Debug证据及生产派生outputs不变；非重新晋升。
 
-A08更广债务和A09–A11继续open。以下为历史快照。
+A08/A10 RESOLVED；A09 IMPROVED / ONGOING / NON-BLOCKING；A11 BASELINE COMPLETE，A11-2 DEFERRED / NOT JUSTIFIED AT EXPECTED NORMAL SCALE。当前状态见 [工程基线](CURRENT_ENGINEERING_BASELINE.md)。Offline recovery 继续 DEFERRED / PENDING / NOT VERIFIED。以上是既有 Stable 汇总，不是新 Release 门禁执行。
+
+以下全部为历史快照，包括旧 “Current RC” 标题。已晋升的 37936e artifact 不再待晋升；07ee RC 从未晋升。
 
 ## Current 1.0.61/vc62 Release Candidate — latest calibration UI — 2026-10-09
 

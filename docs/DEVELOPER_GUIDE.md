@@ -1,5 +1,7 @@
 # 开发者指南
 
+> HISTORICAL onboarding snapshot：下方测试数量、旧源码路线与“本轮”保留当时含义，不认证当前覆盖或边界。当前开发先读 [README](../README.md)、[当前工程基线](CURRENT_ENGINEERING_BASELINE.md)和[A10 收尾](A10_ARCHITECTURE_REFACTOR_CLOSEOUT_REVIEW.md)。
+
 ## 1. 先理解再修改
 
 推荐顺序：

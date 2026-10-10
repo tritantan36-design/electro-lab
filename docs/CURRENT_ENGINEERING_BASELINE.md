@@ -1,0 +1,46 @@
+# Current Engineering Baseline
+
+CURRENT · 2026-10-10 · A08。这是唯一当前工程状态入口；[索引](CURRENT_DOCUMENTATION_INDEX.md)只负责导航，[架构计划](POST_1_0_61_ARCHITECTURE_PLAN.md)保留当前摘要与历史路线。本文不替代机器 Stable authority、安全政策或科学/UI 契约，也不授权下一阶段变更。
+
+## Development 与冻结 Local Stable
+
+开发起点为 clean `1728d61ae48f4d430a1db6f38b838f7588cd5816`，canonical source `72b01e0dcf90051d406fe8489b2be23eff642c70b01fc8b5d6a0a7e283390750`。这是 A11 完成后的开发身份，不是包内 provenance。A08 为 docs-only，最终 Git/source 见 [A08 报告](A08_DOCUMENTATION_BASELINE_CONSOLIDATION_REPORT.md)；以后 HEAD 可继续变化。
+
+Current Local Stable 仅以 [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json) 为准；`outputs/apk/LATEST_STABLE.json` 是 byte-identical 交付镜像。
+
+| 冻结身份 | 值 |
+| --- | --- |
+| App | 1.0.61 / vc62；cn.minc.electrocatalysislab；non-debuggable Release |
+| APK SHA256 | `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a` |
+| Manifest SHA256 | `0a89829f2d6f62acb21e758050aa5e630c6da7d190383c4c89081942dce03362` |
+| 冻结 executable commit | `5b26010ceef4f13f4dc0297c3230c26a59533d3d` |
+| 冻结 source SHA256 | `985b0b3805f724a2e1f6b2a7ef17674efa1731578f7e4f35e3bd9501340355dc` |
+| Archive | `outputs/releases/1.0.61-vc62-2026-10-09-local-stable-37936e2db212/` |
+| Device acceptance | PASS — OWNER CONFIRMED，仅该 exact artifact |
+
+1.0.59 / vc60 / 18a53e…为 Historical Stable；07ee…为 Superseded RC / NOT PROMOTED；Debug 从未因此成为 Stable。任何后续源码维护不能写回这份包的 commit/source/manifest，也不能把旧验收代替新包验收。
+
+## Current maintenance decisions
+
+| 工作项 | 当前结论 / 边界 |
+| --- | --- |
+| A08 | RESOLVED：当前入口、历史分类与治理引用整理；不是旧报告删除或所有历史文档重写 |
+| A10 | RESOLVED：[架构收尾](A10_ARCHITECTURE_REFACTOR_CLOSEOUT_REVIEW.md)通过；Settings 保留合理协调，子域提取完成，业务单一来源、恢复链原位；不继续机械拆分 |
+| A11 | MEASURED / BASELINE COMPLETE；[测量报告](A11_PERFORMANCE_MEASUREMENT_BASELINE_REPORT.md)及独立 warm/count/cold-ish 证据有效，非 Android SLA |
+| A11-2 | DEFERRED / NOT JUSTIFIED AT EXPECTED NORMAL SCALE；当前决策来自本轮 owner 文档，不是新的正常规模实测结论 |
+| A09 | IMPROVED / ONGOING / NON-BLOCKING；源码位置型断言已随 A10 转为 SSR/browser 行为覆盖，保留科学、事务、恢复和非法输入负例；后续相关修改局部维护，不做大规模重写 |
+| Offline recovery | DEFERRED / PENDING / NOT VERIFIED；独立工作，非日常功能/UI 开发 blocker |
+
+A11 压力数据提示 history-heavy 大组及 200 点 fitted UI 是条件性热点；没有确认正常使用 blocker。当前不实施 memo/cache/virtualization/index/refactor，不将桌面 dev latency 当真机结论。只有真实大规模需求或可感知卡顿反馈，并另获授权，才重开 A11-2；沿原 harness 先复现、测量，再提出等价性验证方案。
+
+## Contracts 与 governance
+
+UI 按 [DESIGN](DESIGN.md)及页面规格；标曲冲突以 [CURRENT_CALIBRATION_UI_CONTRACT](CURRENT_CALIBRATION_UI_CONTRACT.md) 为准，其他全局 token、安全区、导航不被废止。科学计算、单位、快照、schema 和事务规则不得因文档分类改变。
+
+[RELEASE_GOVERNANCE](RELEASE_GOVERNANCE.md)、[APK_DELIVERY_RULES](APK_DELIVERY_RULES.md)、[签名政策说明](RELEASE_SIGNING_SETUP.md)继续有效；旧签名延续，新 RSA 不启用。Braces standing verified-backport exception v2 保持原范围/失效条件，每次新 Release 须 live/fresh 验证；既有 root-full EXIT 1 / 单 advisory / 8 High entries 的 CONDITIONAL PASS 不等于 audit clean。本轮未重跑安全审计，不续发验收或治理 receipt。
+
+Offline recovery 未验证，不能宣称 public / immutable Stable distribution readiness。无新版本、构建、签名、tag、push、GitHub Release 或公开分发。
+
+## Next action
+
+回到正常新功能/UI 开发，遵循对应契约和按风险分级的工程门禁。不是自动执行 A10、性能优化、离线恢复或 Release。阶段报告作为 dated EVIDENCE；旧 OPEN、FAIL/PASS、SHA、版本及 F7H-01 保留，不能覆盖本入口当前状态。
