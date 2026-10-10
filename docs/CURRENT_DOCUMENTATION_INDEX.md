@@ -2,6 +2,8 @@
 
 ## 当前导航 — A08 / 2026-10-10
 
+Post-A08 一次性历史残留卫生：见 [cleanup report](HISTORICAL_RESIDUAL_CLEANUP_REPORT.md)、[inventory](HISTORICAL_RESIDUAL_CLEANUP_INVENTORY.md)、[exact delete manifest](HISTORICAL_RESIDUAL_DELETE_MANIFEST.md)。仅清理无引用的生成缓存，不更改当前工程/Stable authority 或重开技术阶段。
+
 唯一工程状态入口：[CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md)。本索引仅导航，不另立工程/Stable authority。逐文件分类见 [inventory](A08_DOCUMENTATION_INVENTORY.md)，验证见 [A08 report](A08_DOCUMENTATION_BASELINE_CONSOLIDATION_REPORT.md)。
 
 | 角色 | 当前入口 / 分类 |
