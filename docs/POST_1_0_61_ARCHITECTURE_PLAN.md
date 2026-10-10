@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10-5 / 2026-10-10
+
+**BACKUP / RESTORE UI EXTRACTION PASS**。经边界审查，仅将 data rows/storage counts 与 preview body 迁至 backup/BackupRestorePresentation（两个纯 props 组件）。SettingsPageContent 保留 route/context、fileRef/hidden input、import parse/validation、preview/confirm state、BottomSheet/ConfirmSheet owner、exportJson/restoreBackup 与 toast timing；原三回调、input 与 confirm JSX 对比起点原字节一致。LabApi/useElectroLab、RestoreCoordinator、DraftPersistence、snapshot/replacement、settings/UI compensation 与 platform delivery 都没迁移/改写。242 targeted / 911 full（maxWorkers=2）及静态门 PASS；两个新增真实 Chromium 测试不 mock 核心恢复链。126 protected 文件路径/hash 不变，Stable/provenance 不动，无构建/Release。见 [A10-5 报告](A10_5_BACKUP_RESTORE_UI_EXTRACTION_REPORT.md)。A10-1～5 执行 COMPLETE / READY FOR CLOSEOUT REVIEW；尚未将架构债务标为 RESOLVED，下一步需另行授权 A10 Architecture Refactor Closeout Review。已停止，不进入 A11/A08/新功能或发布；以下保留历史记录。
+
 ## Execution update — A10-4 / 2026-10-10
 
 **BOUNDARY REVIEW PASS / NO FURTHER EXTRACTION NEEDED**。ElectrolyteTemplatesPage 持有列表、owner、editor 和确认浮层 UI；ElectrolyteTemplateEditor 是纯受控表单；useTemplatePointerSort 唯一持有 pointer/keyboard/scroll 生命周期。SettingsPageContent 仅 section/Calculate context/六个窄 props 接线，无电解液业务/存储/排序 owner；A–E=NO、F=YES。不新增 Shell/Container/Coordinator，不修改生产源码。仅既有 Chromium suite 增加一项键盘排序回归，原 fixture/owner commands/preferences/Back 保持。168 targeted / 909 full 和 lint/typecheck/diff PASS；126 protected 文件路径与 SHA 无变化，Stable 不动、无构建。见 [A10-4 边界报告](A10_4_ELECTROLYTE_TEMPLATE_MANAGEMENT_BOUNDARY_REVIEW_REPORT.md)。A10 overall OPEN，停止在 A10-4；下一步 A10-5 Backup/Restore UI boundary review 需另行授权，未执行。以下为此前历史规划和阶段记录。

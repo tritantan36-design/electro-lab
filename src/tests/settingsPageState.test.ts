@@ -68,6 +68,16 @@ describe("settings page UI state", () => {
     expect(hookSource).not.toContain("downloadText");
     expect(pageSource).toContain("lab.createBackup");
     expect(pageSource).toContain("lab.importBackup");
+    const backupUi = readFileSync("src/ui/settings/backup/BackupRestorePresentation.tsx", "utf8");
+    expect(pageSource).toContain("<BackupRestoreSection");
+    expect(pageSource).toContain("<BackupPreviewContent");
+    expect(pageSource).toContain("const fileRef = useRef<HTMLInputElement>(null)");
+    expect(pageSource).toContain("const [confirmRestore, setConfirmRestore] = useState(false)");
+    expect(pageSource).toContain("await deliverBackup(lab.createBackup");
+    expect(pageSource).toContain("const report = await lab.importBackup(backupPreview)");
+    for (const forbidden of ["useElectroLab", "localStorage", "RestoreCoordinator", "replaceDatabaseFromBackup", "validateBackup(", "useState(", "<BottomSheet", "useBackLayer"]) {
+      expect(backupUi).not.toContain(forbidden);
+    }
     const templateUi = readFileSync("src/ui/settings/reaction-templates/ReactionTemplateDetailPage.tsx", "utf8");
     expect(templateUi).toContain("lab.updateTemplateSettings");
     expect(templateUi).not.toContain("localStorage");

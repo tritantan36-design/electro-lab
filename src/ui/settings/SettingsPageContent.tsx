@@ -1,16 +1,12 @@
 "use client";
 
 import {
-  DatabaseBackup,
-  Download,
-  FileDown,
   HardDrive,
   Info,
   LineChart as LineChartIcon,
   RotateCcw,
   Smartphone,
   Sun,
-  Trash2,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { CalculateManagementContext } from "@/src/navigation/calculateManagement";
@@ -36,6 +32,7 @@ import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useSettingsPageState } from "@/src/hooks/useSettingsPageState";
 import { ElectrolyteTemplatesPage } from "@/src/ui/settings/ElectrolyteTemplatesPage";
 import { SettingsHomeSections } from "@/src/ui/settings/SettingsHomeSections";
+import { BackupRestoreSection, BackupPreviewContent } from "@/src/ui/settings/backup/BackupRestorePresentation";
 import { ReactionTemplateManagement, ReactionTemplateDefaultsList } from "@/src/ui/settings/reaction-templates/ReactionTemplateManagement";
 import { TemplateDetailPage } from "@/src/ui/settings/reaction-templates/ReactionTemplateDetailPage";
 import type {
@@ -218,12 +215,10 @@ export function SettingsPageContent({
         />
       ) : null}
 
-      {section === "data" ? <><SettingsSubpageHeader title="数据管理" onBack={backHome} /><section className="settings-list-surface">
-        <button onClick={exportJson}><SettingsRow icon={<DatabaseBackup size={20} />} title="创建完整备份" detail="包含记录、模板、标曲、修订与回收站" /></button>
-        <button onClick={() => fileRef.current?.click()}><SettingsRow icon={<Download size={20} />} title="从备份文件恢复" detail="校验并确认后替换当前本地数据" /></button>
-        <button onClick={() => onToast("请在“实验记录”页使用导出按钮选择当前结果或全部记录")}><SettingsRow icon={<FileDown size={20} />} title="导出实验记录" detail={`前往记录页导出当前结果或全部 ${activeRecords.length} 条记录`} action={<span className="status-chip subtle">记录页</span>} /></button>
-        <button onClick={() => onToast("请在“实验记录”页右上角打开现有回收站")}><SettingsRow icon={<Trash2 size={20} />} title="回收站" detail={`${lab.records.filter((record) => record.deletedAt).length} 条已删除记录 · 复用实验记录页回收站`} action={<span className="status-chip subtle">记录页</span>} /></button>
-      </section><section className="card settings-detail-section"><h2 className="card-title">存储信息</h2><div className="detail-list"><span>实验记录</span><strong>{lab.records.length} 条</strong><span>反应模板</span><strong>{lab.templates.length} 个</strong><span>标准曲线</span><strong>{lab.curves.length} 条</strong><span>数据库版本</span><strong>Dexie v{DATABASE_VERSION}</strong><span>存储位置</span><strong>本机离线数据库</strong></div></section>
+      {section === "data" ? <><BackupRestoreSection recordCount={lab.records.length} activeRecordCount={activeRecords.length} deletedRecordCount={lab.records.filter((record) => record.deletedAt).length} templateCount={lab.templates.length} curveCount={lab.curves.length} databaseVersion={DATABASE_VERSION}
+        onBack={backHome} onExport={exportJson} onImport={() => fileRef.current?.click()}
+        onExportRecords={() => onToast("请在“实验记录”页使用导出按钮选择当前结果或全部记录")}
+        onRecycleBin={() => onToast("请在“实验记录”页右上角打开现有回收站")} />
         <input ref={fileRef} hidden type="file" accept="application/json,.json" onChange={(event) => importJson(event.target.files?.[0])} />
       </> : null}
 
@@ -263,16 +258,7 @@ export function SettingsPageContent({
       ) : null}
       {backupPreview && !confirmRestore ? (
         <BottomSheet title="预览 JSON 备份" onClose={() => setBackupPreview(null)}>
-          <div className="saved-record-summary">
-            <strong>{backupPreview.createdAt.slice(0, 19).replace("T", " ")} · {backupPreview.appVersion}</strong>
-            <span>数据库 v{backupPreview.databaseVersion} · buildId {backupPreview.buildId}</span>
-            <span>实验记录 {backupPreview.data.experiments.length} 条 · 标准曲线 {backupPreview.data.standardCurves.length} 条 · 修订记录 {backupPreview.data.experimentRevisions.length} 条</span>
-          </div>
-          <div className="confirm-actions">
-            <button className="secondary-button" onClick={() => setBackupPreview(null)}>取消</button>
-            <button className="primary-button" onClick={() => setConfirmRestore(true)}>恢复此备份</button>
-          </div>
-          <p className="muted-copy">恢复采用 Replace 策略，不合并、不去重。确认后会在单一事务中替换当前本地用户数据。</p>
+          <BackupPreviewContent preview={backupPreview} onCancel={() => setBackupPreview(null)} onConfirm={() => setConfirmRestore(true)} />
         </BottomSheet>
       ) : null}
       {confirmRestore ? <ConfirmSheet title="恢复备份？" message="这会用所选备份替换当前本地数据。数据库写入失败会回滚；设置或后续同步失败会尝试补偿，并明确提示结果。" confirmText="确认恢复" busy={lab.isRestoreInProgress} danger onCancel={() => setConfirmRestore(false)} onConfirm={restoreBackup} /> : null}

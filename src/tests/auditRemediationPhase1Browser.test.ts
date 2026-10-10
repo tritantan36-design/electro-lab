@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
 import type { StandardCurve } from "@/src/types/domain";
 
 const require = createRequire(import.meta.url);
@@ -150,6 +151,65 @@ describe("Phase 1 real browser editor regressions", () => {
       expect(await page.evaluate(async () => (await window.phase1Integrity.readData()).records.find(record => record.id === "phase1-legacy-source"))).toEqual(original);
     } finally { await page.close(); }
   }, 45000);
+
+  it("A10-5 export delivery failure shows failure only and preserves database/settings", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(url); await page.waitForSelector(".calculate-page");
+      await page.getByRole("button", { name: "设置", exact: true }).click();
+      await page.getByRole("button").filter({ hasText: "数据管理" }).click();
+      const snapshot = () => page.evaluate(`(async () => {
+        const { readDatabaseSnapshot } = await import("/src/features/backup/databaseSnapshot.ts");
+        return { database: await readDatabaseSnapshot(), settings: { ...localStorage } };
+      })()`);
+      const before = await snapshot();
+      await page.evaluate(() => { URL.createObjectURL = () => { throw new Error("A10-5 delivery failure"); }; });
+      await page.getByRole("button").filter({ hasText: "创建完整备份" }).click();
+      await page.getByText("备份导出失败，请重试", { exact: true }).waitFor();
+      expect(await page.getByText(/^备份已导出：/).count()).toBe(0);
+      expect(await snapshot()).toEqual(before);
+    } finally { await page.close(); }
+  }, 30000);
+
+  it("A10-5 preview Back and confirm cancel do not restore; success resets input for selecting the same backup", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(url); await page.waitForSelector(".calculate-page");
+      await page.getByRole("button", { name: "设置", exact: true }).click();
+      await page.getByRole("button").filter({ hasText: "数据管理" }).click();
+      const downloading = page.waitForEvent("download");
+      await page.getByRole("button").filter({ hasText: "创建完整备份" }).click();
+      const download = await downloading;
+      const content = await readFile((await download.path())!, "utf8");
+      await page.getByText(/^备份已导出：/).waitFor();
+      const snapshot = () => page.evaluate(`(async () => {
+        const { readDatabaseSnapshot } = await import("/src/features/backup/databaseSnapshot.ts");
+        return { database: await readDatabaseSnapshot(), settings: { ...localStorage } };
+      })()`);
+      const before = await snapshot();
+      const file = { name: "same-backup.json", mimeType: "application/json", buffer: Buffer.from(content) };
+      const input = page.locator('input[type="file"]');
+      await input.setInputFiles(file);
+      await page.getByRole("dialog", { name: "预览 JSON 备份", exact: true }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.waitForSelector('[role="dialog"]', { state: "detached" });
+      expect(await page.getByRole("heading", { name: "数据管理", exact: true }).isVisible()).toBe(true);
+      expect(await snapshot()).toEqual(before);
+      // Preserve the original file value after cancel; explicitly clear before another selection.
+      expect(await input.inputValue()).toContain("same-backup.json");
+      await input.setInputFiles([]); await input.setInputFiles(file);
+      await page.getByRole("button", { name: "恢复此备份", exact: true }).click();
+      await page.getByRole("dialog", { name: "恢复备份？", exact: true }).locator(".confirm-actions").getByRole("button", { name: "取消", exact: true }).click();
+      await page.getByRole("dialog", { name: "预览 JSON 备份", exact: true }).waitFor();
+      expect(await snapshot()).toEqual(before);
+      await page.getByRole("button", { name: "恢复此备份", exact: true }).click();
+      await page.getByRole("button", { name: "确认恢复", exact: true }).click();
+      await page.getByText(/^恢复完成：/).waitFor();
+      expect(await input.inputValue()).toBe("");
+      await input.setInputFiles(file);
+      await page.getByRole("dialog", { name: "预览 JSON 备份", exact: true }).waitFor();
+    } finally { await page.close(); }
+  }, 30000);
 
   it("A07 real restore coordinator rejects duplicate-current before changing database, settings or input", async () => {
     const page = await browser.newPage();
