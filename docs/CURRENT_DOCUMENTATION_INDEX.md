@@ -1,6 +1,8 @@
 # Current documentation index
 
-## Current development cycle — post-1.0.61 — 2026-10-09
+## Current development cycle — post-1.0.61 — 2026-10-10
+
+**A10-4 BOUNDARY REVIEW PASS / NO FURTHER EXTRACTION NEEDED**。现有 ElectrolyteTemplatesPage、纯 Editor 和 PointerSort 已独立；Settings 只转接 route/context/entry，耦合清单 A–E=NO、F=YES。不修改生产代码、不造 forwarding-only wrapper；仅复用原 Chromium fixture 补一项键盘排序行为回归。147 baseline / 168 targeted / 909 full 及 lint/typecheck/diff 全部 PASS；重新枚举126份 protected 文件路径与 SHA 无变化，冻结 Stable/manifest/authority 原字节不变。见 [A10-4 边界报告](A10_4_ELECTROLYTE_TEMPLATE_MANAGEMENT_BOUNDARY_REVIEW_REPORT.md)。测试文件计入 canonical source，开发 digest 合法更新为 `693cb115a4805985e5b6e95043e3c40dc67685e13c5bb28e4cfd3ab29b561be8`，不覆盖 Stable provenance。A10 overall OPEN，已停止在 A10-4；A10-5 Backup/Restore UI boundary review 未执行、需另行授权。下文保留历史阶段快照。
 
 **A10-3 REACTION TEMPLATE MANAGEMENT EXTRACTION PASS**。模板列表、详情和高级设置恢复入口的纯展示已迁至 reaction-templates；父层继续持有 Settings/editor/confirm state、Calculate context 与业务协调。只读定义/固定电子数、未来默认值、旧草稿冻结、历史快照、独立 FE preference/partial-success 和单模板 restore 不变。源码提交 f1875be，198 baseline / 206 targeted / 908 full 及 lint/typecheck/diff 全部 PASS；126 protected 路径/hash 无变化，冻结 Stable 未动，无构建/Release。见 [A10-3 执行报告](A10_3_REACTION_TEMPLATE_MANAGEMENT_EXTRACTION_REPORT.md)。开发 source 为 `e96b3524a5e483f51bbd65a40500f9be43cae75b231c71edcca61a2c4bef0723`，不覆盖 Stable provenance。A10 overall OPEN，已停止，A10-4 boundary review 待另行授权；下文保留历史阶段快照。
 

@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10-4 / 2026-10-10
+
+**BOUNDARY REVIEW PASS / NO FURTHER EXTRACTION NEEDED**。ElectrolyteTemplatesPage 持有列表、owner、editor 和确认浮层 UI；ElectrolyteTemplateEditor 是纯受控表单；useTemplatePointerSort 唯一持有 pointer/keyboard/scroll 生命周期。SettingsPageContent 仅 section/Calculate context/六个窄 props 接线，无电解液业务/存储/排序 owner；A–E=NO、F=YES。不新增 Shell/Container/Coordinator，不修改生产源码。仅既有 Chromium suite 增加一项键盘排序回归，原 fixture/owner commands/preferences/Back 保持。168 targeted / 909 full 和 lint/typecheck/diff PASS；126 protected 文件路径与 SHA 无变化，Stable 不动、无构建。见 [A10-4 边界报告](A10_4_ELECTROLYTE_TEMPLATE_MANAGEMENT_BOUNDARY_REVIEW_REPORT.md)。A10 overall OPEN，停止在 A10-4；下一步 A10-5 Backup/Restore UI boundary review 需另行授权，未执行。以下为此前历史规划和阶段记录。
+
 ## Execution update — A10-3 / 2026-10-09
 
 反应模板 UI 已在 reaction-templates 子域独立：ReactionTemplateManagement（列表与 shortcut 高亮）、ReactionTemplateDefaultsList（advanced 恢复入口纯展示）、TemplateDetailPage（原表单）和两个纯展示 helpers。SettingsPageContent/useSettingsPageState 仍持有选中模板、内部/Calculate 返回和恢复确认；详情仅显式调用原 LabApi.updateTemplateSettings，并通过父层传入原 FE read/save 函数，无 storage/repository/new hook owner。没有新业务层。future defaults、原 freezeExistingDraftDefaults、固定电子数、历史 snapshot、FE partial-success、restore 和 Back 完全保持。源码 f1875be，206 targeted / 908 full 与静态门 PASS，Stable/provenance 不变。见 [A10-3 报告](A10_3_REACTION_TEMPLATE_MANAGEMENT_EXTRACTION_REPORT.md)。A10 overall OPEN，停止在 A10-3；下一步 A10-4 先做 boundary review，未执行、不预设必须再拆现有独立电解液模块。以下为此前历史规划和阶段记录。
