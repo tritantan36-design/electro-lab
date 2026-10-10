@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A10 closeout / 2026-10-10
+
+**A10 ARCHITECTURE REFACTOR CLOSEOUT PASS / A10 RESOLVED**。实际阶段提交、最终依赖方向、业务实现和测试差异独立复核通过；SettingsPageContent 是合理导航/context/confirm/file/preview/data 接线 owner，Calibration/Reaction/Electrolyte/Backup 子域边界明确，恢复链没有被 UI 拆分侵入。静态 runtime 图及含 type-only 图均无循环，没有子文件反向导入父实现；20 suite/318 targeted、72 suite/911 full、lint/typecheck PASS。126 protected 文件路径与 SHA256 原样，Stable exact APK/manifest/provenance 不变。详见 [A10 收尾审计](A10_ARCHITECTURE_REFACTOR_CLOSEOUT_REVIEW.md)。接受宽 props、薄 dispatcher、parent metadata helper 等非阻断结构，不继续拆。A08 OPEN NON-BLOCKING；A09 IMPROVED/ONGOING；A11 OPEN/MEASURE BEFORE OPTIMIZE；offline DEFERRED/PENDING/NOT VERIFIED。下一步建议新功能/UI→按需另行授权 A11 测量→A08 文档；本轮 docs-only 后停止，无构建/发布。以下保留历史规划及阶段状态，不改写旧 OPEN/PASS。
+
 ## Execution update — A10-5 / 2026-10-10
 
 **BACKUP / RESTORE UI EXTRACTION PASS**。经边界审查，仅将 data rows/storage counts 与 preview body 迁至 backup/BackupRestorePresentation（两个纯 props 组件）。SettingsPageContent 保留 route/context、fileRef/hidden input、import parse/validation、preview/confirm state、BottomSheet/ConfirmSheet owner、exportJson/restoreBackup 与 toast timing；原三回调、input 与 confirm JSX 对比起点原字节一致。LabApi/useElectroLab、RestoreCoordinator、DraftPersistence、snapshot/replacement、settings/UI compensation 与 platform delivery 都没迁移/改写。242 targeted / 911 full（maxWorkers=2）及静态门 PASS；两个新增真实 Chromium 测试不 mock 核心恢复链。126 protected 文件路径/hash 不变，Stable/provenance 不动，无构建/Release。见 [A10-5 报告](A10_5_BACKUP_RESTORE_UI_EXTRACTION_REPORT.md)。A10-1～5 执行 COMPLETE / READY FOR CLOSEOUT REVIEW；尚未将架构债务标为 RESOLVED，下一步需另行授权 A10 Architecture Refactor Closeout Review。已停止，不进入 A11/A08/新功能或发布；以下保留历史记录。
