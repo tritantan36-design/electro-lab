@@ -1,0 +1,6783 @@
+{
+  "startedAt": "2026-10-10T10:21:04.098Z",
+  "sourceSha256": "72b01e0dcf90051d406fe8489b2be23eff642c70b01fc8b5d6a0a7e283390750",
+  "head": "6554e2e7e0a4bdab1944b1a94d6e6a21739ae6e7",
+  "mode": "Vite development / real app / real IndexedDB / headless / no StrictMode",
+  "counted": true,
+  "coldOnly": false,
+  "warmup": 3,
+  "measuredRuns": 1,
+  "environment": {
+    "os": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12800HX",
+    "logicalCpus": 24,
+    "ramBytes": 16898142208,
+    "node": "v24.18.0",
+    "npm": "11.16.0",
+    "chromium": "151.0.7922.34",
+    "playwright": "1.62.1"
+  },
+  "scenarios": [
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        72.10000002384186
+      ],
+      "minMs": 72.10000002384186,
+      "maxMs": 72.10000002384186,
+      "medianMs": 72.10000002384186,
+      "p95Ms": 72.10000002384186
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        82.5
+      ],
+      "minMs": 82.5,
+      "maxMs": 82.5,
+      "medianMs": 82.5,
+      "p95Ms": 82.5,
+      "diagnostic": [
+        {
+          "ms": 82.5,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        85.09999996423721
+      ],
+      "minMs": 85.09999996423721,
+      "maxMs": 85.09999996423721,
+      "medianMs": 85.09999996423721,
+      "p95Ms": 85.09999996423721,
+      "diagnostic": [
+        {
+          "ms": 85.09999996423721,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        100
+      ],
+      "minMs": 100,
+      "maxMs": 100,
+      "medianMs": 100,
+      "p95Ms": 100,
+      "diagnostic": [
+        {
+          "ms": 100,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 125,
+            "normalizeStandardCurve": 125,
+            "linearRegression": 120,
+            "validCurvePoints": 120,
+            "numeric-linearRegression": 120
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        98.5
+      ],
+      "minMs": 98.5,
+      "maxMs": 98.5,
+      "medianMs": 98.5,
+      "p95Ms": 98.5,
+      "diagnostic": [
+        {
+          "ms": 98.5,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 125,
+            "normalizeStandardCurve": 125,
+            "linearRegression": 120,
+            "validCurvePoints": 120,
+            "numeric-linearRegression": 120
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        83.19999998807907
+      ],
+      "minMs": 83.19999998807907,
+      "maxMs": 83.19999998807907,
+      "medianMs": 83.19999998807907,
+      "p95Ms": 83.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 83.19999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 125,
+            "normalizeStandardCurve": 125,
+            "linearRegression": 120,
+            "validCurvePoints": 120,
+            "numeric-linearRegression": 120
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        82
+      ],
+      "minMs": 82,
+      "maxMs": 82,
+      "medianMs": 82,
+      "p95Ms": 82,
+      "diagnostic": [
+        {
+          "ms": 82,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 125,
+            "normalizeStandardCurve": 125,
+            "linearRegression": 120,
+            "validCurvePoints": 120,
+            "numeric-linearRegression": 120
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        100.60000002384186
+      ],
+      "minMs": 100.60000002384186,
+      "maxMs": 100.60000002384186,
+      "medianMs": 100.60000002384186,
+      "p95Ms": 100.60000002384186,
+      "diagnostic": [
+        {
+          "ms": 100.60000002384186,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        165.0999999642372
+      ],
+      "minMs": 165.0999999642372,
+      "maxMs": 165.0999999642372,
+      "medianMs": 165.0999999642372,
+      "p95Ms": 165.0999999642372,
+      "diagnostic": [
+        {
+          "ms": 165.0999999642372,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        220.5999999642372
+      ],
+      "minMs": 220.5999999642372,
+      "maxMs": 220.5999999642372,
+      "medianMs": 220.5999999642372,
+      "p95Ms": 220.5999999642372,
+      "diagnostic": [
+        {
+          "ms": 220.5999999642372,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 3136.599999964237,
+              "duration": 55
+            }
+          ],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        55.39999997615814
+      ],
+      "minMs": 55.39999997615814,
+      "maxMs": 55.39999997615814,
+      "medianMs": 55.39999997615814,
+      "p95Ms": 55.39999997615814,
+      "diagnostic": [
+        {
+          "ms": 55.39999997615814,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        67.30000001192093,
+        84.69999998807907,
+        83.70000004768372,
+        67.69999998807907,
+        66,
+        67.80000001192093,
+        67.39999997615814,
+        66.19999998807907,
+        67.5,
+        66.70000004768372,
+        66.40000003576279,
+        67.29999995231628,
+        83.20000004768372,
+        83.70000004768372,
+        66.69999998807907,
+        80.10000002384186,
+        64.5,
+        116.5,
+        65.89999997615814,
+        82.80000001192093
+      ],
+      "minMs": 64.5,
+      "maxMs": 116.5,
+      "medianMs": 67.44999998807907,
+      "p95Ms": 84.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 67.30000001192093,
+          "heap": 21700000
+        },
+        {
+          "ms": 84.69999998807907,
+          "heap": 21700000
+        },
+        {
+          "ms": 83.70000004768372,
+          "heap": 21700000
+        },
+        {
+          "ms": 67.69999998807907,
+          "heap": 21700000
+        },
+        {
+          "ms": 66,
+          "heap": 21700000
+        },
+        {
+          "ms": 67.80000001192093,
+          "heap": 21700000
+        },
+        {
+          "ms": 67.39999997615814,
+          "heap": 21700000
+        },
+        {
+          "ms": 66.19999998807907,
+          "heap": 21700000
+        },
+        {
+          "ms": 67.5,
+          "heap": 21700000
+        },
+        {
+          "ms": 66.70000004768372,
+          "heap": 21700000
+        },
+        {
+          "ms": 66.40000003576279,
+          "heap": 21700000
+        },
+        {
+          "ms": 67.29999995231628,
+          "heap": 21700000
+        },
+        {
+          "ms": 83.20000004768372,
+          "heap": 21700000
+        },
+        {
+          "ms": 83.70000004768372,
+          "heap": 21700000
+        },
+        {
+          "ms": 66.69999998807907,
+          "heap": 21700000
+        },
+        {
+          "ms": 80.10000002384186,
+          "heap": 21700000
+        },
+        {
+          "ms": 64.5,
+          "heap": 21700000
+        },
+        {
+          "ms": 116.5,
+          "heap": 21700000
+        },
+        {
+          "ms": 65.89999997615814,
+          "heap": 21700000
+        },
+        {
+          "ms": 82.80000001192093,
+          "heap": 21700000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.699999988079071,
+        0.9000000357627869,
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071,
+        0.6000000238418579,
+        0.699999988079071,
+        0.6000000238418579,
+        1.300000011920929
+      ],
+      "minMs": 0.6000000238418579,
+      "maxMs": 1.300000011920929,
+      "medianMs": 0.699999988079071,
+      "p95Ms": 1.300000011920929
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        6,
+        1.699999988079071,
+        1.100000023841858,
+        0.5999999642372131,
+        0.7000000476837158,
+        1.2999999523162842,
+        2.100000023841858,
+        1.899999976158142,
+        1.100000023841858,
+        3.399999976158142
+      ],
+      "minMs": 0.5999999642372131,
+      "maxMs": 6,
+      "medianMs": 1.4999999701976776,
+      "p95Ms": 6
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 100,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        81.19999998807907
+      ],
+      "minMs": 81.19999998807907,
+      "maxMs": 81.19999998807907,
+      "medianMs": 81.19999998807907,
+      "p95Ms": 81.19999998807907
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        81.89999997615814
+      ],
+      "minMs": 81.89999997615814,
+      "maxMs": 81.89999997615814,
+      "medianMs": 81.89999997615814,
+      "p95Ms": 81.89999997615814,
+      "diagnostic": [
+        {
+          "ms": 81.89999997615814,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        68.70000004768372
+      ],
+      "minMs": 68.70000004768372,
+      "maxMs": 68.70000004768372,
+      "medianMs": 68.70000004768372,
+      "p95Ms": 68.70000004768372,
+      "diagnostic": [
+        {
+          "ms": 68.70000004768372,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        97.80000001192093
+      ],
+      "minMs": 97.80000001192093,
+      "maxMs": 97.80000001192093,
+      "medianMs": 97.80000001192093,
+      "p95Ms": 97.80000001192093,
+      "diagnostic": [
+        {
+          "ms": 97.80000001192093,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 170,
+            "normalizeStandardCurve": 170,
+            "linearRegression": 165,
+            "validCurvePoints": 165,
+            "numeric-linearRegression": 165
+          },
+          "nodes": 760,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        66.80000001192093
+      ],
+      "minMs": 66.80000001192093,
+      "maxMs": 66.80000001192093,
+      "medianMs": 66.80000001192093,
+      "p95Ms": 66.80000001192093,
+      "diagnostic": [
+        {
+          "ms": 66.80000001192093,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 110,
+            "normalizeStandardCurve": 110,
+            "linearRegression": 105,
+            "validCurvePoints": 105,
+            "numeric-linearRegression": 105
+          },
+          "nodes": 160,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        82
+      ],
+      "minMs": 82,
+      "maxMs": 82,
+      "medianMs": 82,
+      "p95Ms": 82,
+      "diagnostic": [
+        {
+          "ms": 82,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 110,
+            "normalizeStandardCurve": 110,
+            "linearRegression": 105,
+            "validCurvePoints": 105,
+            "numeric-linearRegression": 105
+          },
+          "nodes": 160,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        85.29999995231628
+      ],
+      "minMs": 85.29999995231628,
+      "maxMs": 85.29999995231628,
+      "medianMs": 85.29999995231628,
+      "p95Ms": 85.29999995231628,
+      "diagnostic": [
+        {
+          "ms": 85.29999995231628,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 110,
+            "normalizeStandardCurve": 110,
+            "linearRegression": 105,
+            "validCurvePoints": 105,
+            "numeric-linearRegression": 105
+          },
+          "nodes": 160,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        100
+      ],
+      "minMs": 100,
+      "maxMs": 100,
+      "medianMs": 100,
+      "p95Ms": 100,
+      "diagnostic": [
+        {
+          "ms": 100,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        164.69999998807907
+      ],
+      "minMs": 164.69999998807907,
+      "maxMs": 164.69999998807907,
+      "medianMs": 164.69999998807907,
+      "p95Ms": 164.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 164.69999998807907,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        218
+      ],
+      "minMs": 218,
+      "maxMs": 218,
+      "medianMs": 218,
+      "p95Ms": 218,
+      "diagnostic": [
+        {
+          "ms": 218,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 2672.099999964237,
+              "duration": 53
+            }
+          ],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        126.30000001192093
+      ],
+      "minMs": 126.30000001192093,
+      "maxMs": 126.30000001192093,
+      "medianMs": 126.30000001192093,
+      "p95Ms": 126.30000001192093,
+      "diagnostic": [
+        {
+          "ms": 126.30000001192093,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 3365.7999999523163,
+              "duration": 70
+            }
+          ],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        101.89999997615814,
+        85.40000003576279,
+        131.19999998807907,
+        79.10000002384186,
+        81.90000003576279,
+        99.39999997615814,
+        101,
+        100.39999997615814,
+        82.5,
+        75.30000001192093,
+        86.29999995231628,
+        98.39999997615814,
+        81.80000001192093,
+        84.09999996423721,
+        65.30000001192093,
+        82.60000002384186,
+        84.80000001192093,
+        83.60000002384186,
+        80.09999996423721,
+        100.5
+      ],
+      "minMs": 65.30000001192093,
+      "maxMs": 131.19999998807907,
+      "medianMs": 84.44999998807907,
+      "p95Ms": 101.89999997615814,
+      "diagnostic": [
+        {
+          "ms": 101.89999997615814,
+          "heap": 20500000
+        },
+        {
+          "ms": 85.40000003576279,
+          "heap": 20500000
+        },
+        {
+          "ms": 131.19999998807907,
+          "heap": 20500000
+        },
+        {
+          "ms": 79.10000002384186,
+          "heap": 20500000
+        },
+        {
+          "ms": 81.90000003576279,
+          "heap": 20500000
+        },
+        {
+          "ms": 99.39999997615814,
+          "heap": 20500000
+        },
+        {
+          "ms": 101,
+          "heap": 20500000
+        },
+        {
+          "ms": 100.39999997615814,
+          "heap": 20500000
+        },
+        {
+          "ms": 82.5,
+          "heap": 20500000
+        },
+        {
+          "ms": 75.30000001192093,
+          "heap": 20500000
+        },
+        {
+          "ms": 86.29999995231628,
+          "heap": 20500000
+        },
+        {
+          "ms": 98.39999997615814,
+          "heap": 20500000
+        },
+        {
+          "ms": 81.80000001192093,
+          "heap": 20500000
+        },
+        {
+          "ms": 84.09999996423721,
+          "heap": 20500000
+        },
+        {
+          "ms": 65.30000001192093,
+          "heap": 20500000
+        },
+        {
+          "ms": 82.60000002384186,
+          "heap": 20500000
+        },
+        {
+          "ms": 84.80000001192093,
+          "heap": 20500000
+        },
+        {
+          "ms": 83.60000002384186,
+          "heap": 20500000
+        },
+        {
+          "ms": 80.09999996423721,
+          "heap": 20500000
+        },
+        {
+          "ms": 100.5,
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        3.300000011920929,
+        1.399999976158142,
+        1.300000011920929,
+        1.199999988079071,
+        1.199999988079071,
+        1.100000023841858,
+        1.199999988079071,
+        1.0999999642372131,
+        1,
+        1.100000023841858
+      ],
+      "minMs": 1,
+      "maxMs": 3.300000011920929,
+      "medianMs": 1.199999988079071,
+      "p95Ms": 3.300000011920929
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        1.699999988079071,
+        1,
+        1.399999976158142,
+        1,
+        1,
+        1,
+        1.4000000357627869,
+        0.800000011920929,
+        0.7999999523162842,
+        0.800000011920929
+      ],
+      "minMs": 0.7999999523162842,
+      "maxMs": 1.699999988079071,
+      "medianMs": 1,
+      "p95Ms": 1.699999988079071
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.19999998807907104,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.19999998807907104,
+      "medianMs": 0,
+      "p95Ms": 0.19999998807907104
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 100,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          70,
+          10,
+          10,
+          10
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.09999996423721313,
+      "medianMs": 0,
+      "p95Ms": 0.09999996423721313
+    },
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        104
+      ],
+      "minMs": 104,
+      "maxMs": 104,
+      "medianMs": 104,
+      "p95Ms": 104
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        83.10000002384186
+      ],
+      "minMs": 83.10000002384186,
+      "maxMs": 83.10000002384186,
+      "medianMs": 83.10000002384186,
+      "p95Ms": 83.10000002384186,
+      "diagnostic": [
+        {
+          "ms": 83.10000002384186,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        62.89999997615814
+      ],
+      "minMs": 62.89999997615814,
+      "maxMs": 62.89999997615814,
+      "medianMs": 62.89999997615814,
+      "p95Ms": 62.89999997615814,
+      "diagnostic": [
+        {
+          "ms": 62.89999997615814,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        122.80000001192093
+      ],
+      "minMs": 122.80000001192093,
+      "maxMs": 122.80000001192093,
+      "medianMs": 122.80000001192093,
+      "p95Ms": 122.80000001192093,
+      "diagnostic": [
+        {
+          "ms": 122.80000001192093,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 625,
+            "normalizeStandardCurve": 625,
+            "linearRegression": 620,
+            "validCurvePoints": 620,
+            "numeric-linearRegression": 620
+          },
+          "nodes": 1310,
+          "longTasks": [
+            {
+              "start": 1320.699999988079,
+              "duration": 52
+            }
+          ],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        113.89999997615814
+      ],
+      "minMs": 113.89999997615814,
+      "maxMs": 113.89999997615814,
+      "medianMs": 113.89999997615814,
+      "p95Ms": 113.89999997615814,
+      "diagnostic": [
+        {
+          "ms": 113.89999997615814,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 625,
+            "normalizeStandardCurve": 625,
+            "linearRegression": 620,
+            "validCurvePoints": 620,
+            "numeric-linearRegression": 620
+          },
+          "nodes": 1310,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        99
+      ],
+      "minMs": 99,
+      "maxMs": 99,
+      "medianMs": 99,
+      "p95Ms": 99,
+      "diagnostic": [
+        {
+          "ms": 99,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 625,
+            "normalizeStandardCurve": 625,
+            "linearRegression": 620,
+            "validCurvePoints": 620,
+            "numeric-linearRegression": 620
+          },
+          "nodes": 1310,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        115.69999998807907
+      ],
+      "minMs": 115.69999998807907,
+      "maxMs": 115.69999998807907,
+      "medianMs": 115.69999998807907,
+      "p95Ms": 115.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 115.69999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 625,
+            "normalizeStandardCurve": 625,
+            "linearRegression": 620,
+            "validCurvePoints": 620,
+            "numeric-linearRegression": 620
+          },
+          "nodes": 1310,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        91.89999997615814
+      ],
+      "minMs": 91.89999997615814,
+      "maxMs": 91.89999997615814,
+      "medianMs": 91.89999997615814,
+      "p95Ms": 91.89999997615814,
+      "diagnostic": [
+        {
+          "ms": 91.89999997615814,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        181.4000000357628
+      ],
+      "minMs": 181.4000000357628,
+      "maxMs": 181.4000000357628,
+      "medianMs": 181.4000000357628,
+      "p95Ms": 181.4000000357628,
+      "diagnostic": [
+        {
+          "ms": 181.4000000357628,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        425.39999997615814
+      ],
+      "minMs": 425.39999997615814,
+      "maxMs": 425.39999997615814,
+      "medianMs": 425.39999997615814,
+      "p95Ms": 425.39999997615814,
+      "diagnostic": [
+        {
+          "ms": 425.39999997615814,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 3278.199999988079,
+              "duration": 67
+            },
+            {
+              "start": 3352.199999988079,
+              "duration": 153
+            }
+          ],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        100.70000004768372
+      ],
+      "minMs": 100.70000004768372,
+      "maxMs": 100.70000004768372,
+      "medianMs": 100.70000004768372,
+      "p95Ms": 100.70000004768372,
+      "diagnostic": [
+        {
+          "ms": 100.70000004768372,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        83,
+        98,
+        83.80000001192093,
+        70.39999997615814,
+        83.80000001192093,
+        99.09999996423721,
+        99.90000003576279,
+        84.10000002384186,
+        73.59999996423721,
+        79.5,
+        112.5,
+        102,
+        102.19999998807907,
+        83.5,
+        101.40000003576279,
+        101.5,
+        99,
+        81.19999998807907,
+        93.19999998807907,
+        85.10000002384186
+      ],
+      "minMs": 70.39999997615814,
+      "maxMs": 112.5,
+      "medianMs": 89.15000000596046,
+      "p95Ms": 102.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 83,
+          "heap": 20500000
+        },
+        {
+          "ms": 98,
+          "heap": 20500000
+        },
+        {
+          "ms": 83.80000001192093,
+          "heap": 20500000
+        },
+        {
+          "ms": 70.39999997615814,
+          "heap": 20500000
+        },
+        {
+          "ms": 83.80000001192093,
+          "heap": 20500000
+        },
+        {
+          "ms": 99.09999996423721,
+          "heap": 20500000
+        },
+        {
+          "ms": 99.90000003576279,
+          "heap": 20500000
+        },
+        {
+          "ms": 84.10000002384186,
+          "heap": 20500000
+        },
+        {
+          "ms": 73.59999996423721,
+          "heap": 20500000
+        },
+        {
+          "ms": 79.5,
+          "heap": 20500000
+        },
+        {
+          "ms": 112.5,
+          "heap": 20500000
+        },
+        {
+          "ms": 102,
+          "heap": 20500000
+        },
+        {
+          "ms": 102.19999998807907,
+          "heap": 20500000
+        },
+        {
+          "ms": 83.5,
+          "heap": 20500000
+        },
+        {
+          "ms": 101.40000003576279,
+          "heap": 20500000
+        },
+        {
+          "ms": 101.5,
+          "heap": 20500000
+        },
+        {
+          "ms": 99,
+          "heap": 20500000
+        },
+        {
+          "ms": 81.19999998807907,
+          "heap": 20500000
+        },
+        {
+          "ms": 93.19999998807907,
+          "heap": 20500000
+        },
+        {
+          "ms": 85.10000002384186,
+          "heap": 20500000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        3.099999964237213,
+        2.600000023841858,
+        4.099999964237213,
+        2.400000035762787,
+        2.800000011920929,
+        3.399999976158142,
+        3.199999988079071,
+        7.699999988079071,
+        2.300000011920929,
+        2
+      ],
+      "minMs": 2,
+      "maxMs": 7.699999988079071,
+      "medianMs": 2.949999988079071,
+      "p95Ms": 7.699999988079071
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        3.399999976158142,
+        3.300000011920929,
+        2.600000023841858,
+        2.099999964237213,
+        2.300000011920929,
+        2.699999988079071,
+        4.800000011920929,
+        3.800000011920929,
+        2.100000023841858,
+        2.099999964237213
+      ],
+      "minMs": 2.099999964237213,
+      "maxMs": 4.800000011920929,
+      "medianMs": 2.6500000059604645,
+      "p95Ms": 4.800000011920929
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.09999996423721313,
+      "medianMs": 0,
+      "p95Ms": 0.09999996423721313
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.09999996423721313,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.09999996423721313,
+      "medianMs": 0,
+      "p95Ms": 0.09999996423721313
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 500,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.09999996423721313,
+      "medianMs": 0,
+      "p95Ms": 0.09999996423721313
+    },
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        98.5
+      ],
+      "minMs": 98.5,
+      "maxMs": 98.5,
+      "medianMs": 98.5,
+      "p95Ms": 98.5
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        83.30000001192093
+      ],
+      "minMs": 83.30000001192093,
+      "maxMs": 83.30000001192093,
+      "medianMs": 83.30000001192093,
+      "p95Ms": 83.30000001192093,
+      "diagnostic": [
+        {
+          "ms": 83.30000001192093,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        130
+      ],
+      "minMs": 130,
+      "maxMs": 130,
+      "medianMs": 130,
+      "p95Ms": 130,
+      "diagnostic": [
+        {
+          "ms": 130,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        216.19999998807907
+      ],
+      "minMs": 216.19999998807907,
+      "maxMs": 216.19999998807907,
+      "medianMs": 216.19999998807907,
+      "p95Ms": 216.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 216.19999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 850,
+            "normalizeStandardCurve": 850,
+            "linearRegression": 845,
+            "validCurvePoints": 845,
+            "numeric-linearRegression": 845
+          },
+          "nodes": 3560,
+          "longTasks": [
+            {
+              "start": 1369.3999999761581,
+              "duration": 146
+            }
+          ],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        117
+      ],
+      "minMs": 117,
+      "maxMs": 117,
+      "medianMs": 117,
+      "p95Ms": 117,
+      "diagnostic": [
+        {
+          "ms": 117,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 550,
+            "normalizeStandardCurve": 550,
+            "linearRegression": 545,
+            "validCurvePoints": 545,
+            "numeric-linearRegression": 545
+          },
+          "nodes": 560,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        101.70000004768372
+      ],
+      "minMs": 101.70000004768372,
+      "maxMs": 101.70000004768372,
+      "medianMs": 101.70000004768372,
+      "p95Ms": 101.70000004768372,
+      "diagnostic": [
+        {
+          "ms": 101.70000004768372,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 550,
+            "normalizeStandardCurve": 550,
+            "linearRegression": 545,
+            "validCurvePoints": 545,
+            "numeric-linearRegression": 545
+          },
+          "nodes": 560,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        101.69999998807907
+      ],
+      "minMs": 101.69999998807907,
+      "maxMs": 101.69999998807907,
+      "medianMs": 101.69999998807907,
+      "p95Ms": 101.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 101.69999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 550,
+            "normalizeStandardCurve": 550,
+            "linearRegression": 545,
+            "validCurvePoints": 545,
+            "numeric-linearRegression": 545
+          },
+          "nodes": 560,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        117.19999998807907
+      ],
+      "minMs": 117.19999998807907,
+      "maxMs": 117.19999998807907,
+      "medianMs": 117.19999998807907,
+      "p95Ms": 117.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 117.19999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        208.9000000357628
+      ],
+      "minMs": 208.9000000357628,
+      "maxMs": 208.9000000357628,
+      "medianMs": 208.9000000357628,
+      "p95Ms": 208.9000000357628,
+      "diagnostic": [
+        {
+          "ms": 208.9000000357628,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        531.5
+      ],
+      "minMs": 531.5,
+      "maxMs": 531.5,
+      "medianMs": 531.5,
+      "p95Ms": 531.5,
+      "diagnostic": [
+        {
+          "ms": 531.5,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 3695,
+              "duration": 91
+            },
+            {
+              "start": 3791.399999976158,
+              "duration": 191
+            }
+          ],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        80.30000001192093
+      ],
+      "minMs": 80.30000001192093,
+      "maxMs": 80.30000001192093,
+      "medianMs": 80.30000001192093,
+      "p95Ms": 80.30000001192093,
+      "diagnostic": [
+        {
+          "ms": 80.30000001192093,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        97.80000001192093,
+        100.90000003576279,
+        82.10000002384186,
+        99.69999998807907,
+        103,
+        102.09999996423721,
+        80.79999995231628,
+        99.69999998807907,
+        103,
+        119.5,
+        127.39999997615814,
+        98.60000002384186,
+        80.30000001192093,
+        82,
+        79.40000003576279,
+        102.60000002384186,
+        97.69999998807907,
+        100.10000002384186,
+        79.5,
+        101.89999997615814
+      ],
+      "minMs": 79.40000003576279,
+      "maxMs": 127.39999997615814,
+      "medianMs": 99.69999998807907,
+      "p95Ms": 119.5,
+      "diagnostic": [
+        {
+          "ms": 97.80000001192093,
+          "heap": 23100000
+        },
+        {
+          "ms": 100.90000003576279,
+          "heap": 23100000
+        },
+        {
+          "ms": 82.10000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 99.69999998807907,
+          "heap": 23100000
+        },
+        {
+          "ms": 103,
+          "heap": 23100000
+        },
+        {
+          "ms": 102.09999996423721,
+          "heap": 23100000
+        },
+        {
+          "ms": 80.79999995231628,
+          "heap": 23100000
+        },
+        {
+          "ms": 99.69999998807907,
+          "heap": 23100000
+        },
+        {
+          "ms": 103,
+          "heap": 23100000
+        },
+        {
+          "ms": 119.5,
+          "heap": 23100000
+        },
+        {
+          "ms": 127.39999997615814,
+          "heap": 23100000
+        },
+        {
+          "ms": 98.60000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 80.30000001192093,
+          "heap": 23100000
+        },
+        {
+          "ms": 82,
+          "heap": 23100000
+        },
+        {
+          "ms": 79.40000003576279,
+          "heap": 23100000
+        },
+        {
+          "ms": 102.60000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 97.69999998807907,
+          "heap": 23100000
+        },
+        {
+          "ms": 100.10000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 79.5,
+          "heap": 23100000
+        },
+        {
+          "ms": 101.89999997615814,
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        2.699999988079071,
+        2.199999988079071,
+        2.599999964237213,
+        10.800000011920929,
+        2.199999988079071,
+        2.200000047683716,
+        2.199999988079071,
+        2.5,
+        4.800000011920929,
+        3.899999976158142
+      ],
+      "minMs": 2.199999988079071,
+      "maxMs": 10.800000011920929,
+      "medianMs": 2.5499999821186066,
+      "p95Ms": 10.800000011920929
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        4.400000035762787,
+        7.099999964237213,
+        3.800000011920929,
+        3.5,
+        3.199999988079071,
+        2.800000011920929,
+        3.699999988079071,
+        4.300000011920929,
+        4.699999988079071,
+        4.300000011920929
+      ],
+      "minMs": 2.800000011920929,
+      "maxMs": 7.099999964237213,
+      "medianMs": 4.050000011920929,
+      "p95Ms": 7.099999964237213
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0,
+        0.19999998807907104
+      ],
+      "minMs": 0,
+      "maxMs": 0.19999998807907104,
+      "medianMs": 0,
+      "p95Ms": 0.19999998807907104
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0.10000002384185791,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 500,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          350,
+          50,
+          50,
+          50
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0.10000002384185791,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        103
+      ],
+      "minMs": 103,
+      "maxMs": 103,
+      "medianMs": 103,
+      "p95Ms": 103
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        99.60000002384186
+      ],
+      "minMs": 99.60000002384186,
+      "maxMs": 99.60000002384186,
+      "medianMs": 99.60000002384186,
+      "p95Ms": 99.60000002384186,
+      "diagnostic": [
+        {
+          "ms": 99.60000002384186,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        101.79999995231628
+      ],
+      "minMs": 101.79999995231628,
+      "maxMs": 101.79999995231628,
+      "medianMs": 101.79999995231628,
+      "p95Ms": 101.79999995231628,
+      "diagnostic": [
+        {
+          "ms": 101.79999995231628,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        199.39999997615814
+      ],
+      "minMs": 199.39999997615814,
+      "maxMs": 199.39999997615814,
+      "medianMs": 199.39999997615814,
+      "p95Ms": 199.39999997615814,
+      "diagnostic": [
+        {
+          "ms": 199.39999997615814,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1250,
+            "normalizeStandardCurve": 1250,
+            "linearRegression": 1245,
+            "validCurvePoints": 1245,
+            "numeric-linearRegression": 1245
+          },
+          "nodes": 2560,
+          "longTasks": [
+            {
+              "start": 2197.100000023842,
+              "duration": 91
+            }
+          ],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        166.30000001192093
+      ],
+      "minMs": 166.30000001192093,
+      "maxMs": 166.30000001192093,
+      "medianMs": 166.30000001192093,
+      "p95Ms": 166.30000001192093,
+      "diagnostic": [
+        {
+          "ms": 166.30000001192093,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1250,
+            "normalizeStandardCurve": 1250,
+            "linearRegression": 1245,
+            "validCurvePoints": 1245,
+            "numeric-linearRegression": 1245
+          },
+          "nodes": 2560,
+          "longTasks": [
+            {
+              "start": 2469,
+              "duration": 95
+            }
+          ],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        148.60000002384186
+      ],
+      "minMs": 148.60000002384186,
+      "maxMs": 148.60000002384186,
+      "medianMs": 148.60000002384186,
+      "p95Ms": 148.60000002384186,
+      "diagnostic": [
+        {
+          "ms": 148.60000002384186,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1250,
+            "normalizeStandardCurve": 1250,
+            "linearRegression": 1245,
+            "validCurvePoints": 1245,
+            "numeric-linearRegression": 1245
+          },
+          "nodes": 2560,
+          "longTasks": [
+            {
+              "start": 2755.5,
+              "duration": 80
+            }
+          ],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        435.7000000476837
+      ],
+      "minMs": 435.7000000476837,
+      "maxMs": 435.7000000476837,
+      "medianMs": 435.7000000476837,
+      "p95Ms": 435.7000000476837,
+      "diagnostic": [
+        {
+          "ms": 435.7000000476837,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1250,
+            "normalizeStandardCurve": 1250,
+            "linearRegression": 1245,
+            "validCurvePoints": 1245,
+            "numeric-linearRegression": 1245
+          },
+          "nodes": 2560,
+          "longTasks": [
+            {
+              "start": 3022.300000011921,
+              "duration": 312
+            }
+          ],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        133.30000001192093
+      ],
+      "minMs": 133.30000001192093,
+      "maxMs": 133.30000001192093,
+      "medianMs": 133.30000001192093,
+      "p95Ms": 133.30000001192093,
+      "diagnostic": [
+        {
+          "ms": 133.30000001192093,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [
+            {
+              "start": 3810,
+              "duration": 75
+            }
+          ],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        219.69999998807907
+      ],
+      "minMs": 219.69999998807907,
+      "maxMs": 219.69999998807907,
+      "medianMs": 219.69999998807907,
+      "p95Ms": 219.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 219.69999998807907,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        301.9000000357628
+      ],
+      "minMs": 301.9000000357628,
+      "maxMs": 301.9000000357628,
+      "medianMs": 301.9000000357628,
+      "p95Ms": 301.9000000357628,
+      "diagnostic": [
+        {
+          "ms": 301.9000000357628,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 5151.800000011921,
+              "duration": 106
+            }
+          ],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        126.60000002384186
+      ],
+      "minMs": 126.60000002384186,
+      "maxMs": 126.60000002384186,
+      "medianMs": 126.60000002384186,
+      "p95Ms": 126.60000002384186,
+      "diagnostic": [
+        {
+          "ms": 126.60000002384186,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 6001.300000011921,
+              "duration": 70
+            }
+          ],
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        99.5,
+        98.10000002384186,
+        82.60000002384186,
+        91.90000003576279,
+        75.80000001192093,
+        102.5,
+        103.19999998807907,
+        101.69999998807907,
+        83.39999997615814,
+        126.39999997615814,
+        97.89999997615814,
+        90.09999996423721,
+        82.19999998807907,
+        85.40000003576279,
+        76.69999998807907,
+        83.19999998807907,
+        99.90000003576279,
+        116.69999998807907,
+        81.80000001192093,
+        79.89999997615814
+      ],
+      "minMs": 75.80000001192093,
+      "maxMs": 126.39999997615814,
+      "medianMs": 91,
+      "p95Ms": 116.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 99.5,
+          "heap": 42100000
+        },
+        {
+          "ms": 98.10000002384186,
+          "heap": 42100000
+        },
+        {
+          "ms": 82.60000002384186,
+          "heap": 42100000
+        },
+        {
+          "ms": 91.90000003576279,
+          "heap": 42100000
+        },
+        {
+          "ms": 75.80000001192093,
+          "heap": 42100000
+        },
+        {
+          "ms": 102.5,
+          "heap": 42100000
+        },
+        {
+          "ms": 103.19999998807907,
+          "heap": 42100000
+        },
+        {
+          "ms": 101.69999998807907,
+          "heap": 42100000
+        },
+        {
+          "ms": 83.39999997615814,
+          "heap": 42100000
+        },
+        {
+          "ms": 126.39999997615814,
+          "heap": 42100000
+        },
+        {
+          "ms": 97.89999997615814,
+          "heap": 42100000
+        },
+        {
+          "ms": 90.09999996423721,
+          "heap": 42100000
+        },
+        {
+          "ms": 82.19999998807907,
+          "heap": 42100000
+        },
+        {
+          "ms": 85.40000003576279,
+          "heap": 42100000
+        },
+        {
+          "ms": 76.69999998807907,
+          "heap": 42100000
+        },
+        {
+          "ms": 83.19999998807907,
+          "heap": 42100000
+        },
+        {
+          "ms": 99.90000003576279,
+          "heap": 42100000
+        },
+        {
+          "ms": 116.69999998807907,
+          "heap": 42100000
+        },
+        {
+          "ms": 81.80000001192093,
+          "heap": 42100000
+        },
+        {
+          "ms": 79.89999997615814,
+          "heap": 42100000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        12.300000011920929,
+        11.100000023841858,
+        7.5,
+        8.199999988079071,
+        15.5,
+        10.699999988079071,
+        10.300000011920929,
+        17.19999998807907,
+        12.699999988079071,
+        11.800000011920929
+      ],
+      "minMs": 7.5,
+      "maxMs": 17.19999998807907,
+      "medianMs": 11.450000017881393,
+      "p95Ms": 17.19999998807907
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        8.800000011920929,
+        8.199999988079071,
+        6,
+        6,
+        5.699999988079071,
+        7.100000023841858,
+        9.199999988079071,
+        9.900000035762787,
+        9.899999976158142,
+        13.300000011920929
+      ],
+      "minMs": 5.699999988079071,
+      "maxMs": 13.300000011920929,
+      "medianMs": 8.5,
+      "p95Ms": 13.300000011920929
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.10000002384185791,
+        0.09999996423721313,
+        0,
+        0.10000002384185791,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 1000,
+        "heavy": false,
+        "points": 5,
+        "versions": [
+          250,
+          250,
+          250,
+          250
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        99.5
+      ],
+      "minMs": 99.5,
+      "maxMs": 99.5,
+      "medianMs": 99.5,
+      "p95Ms": 99.5
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        83.80000001192093
+      ],
+      "minMs": 83.80000001192093,
+      "maxMs": 83.80000001192093,
+      "medianMs": 83.80000001192093,
+      "p95Ms": 83.80000001192093,
+      "diagnostic": [
+        {
+          "ms": 83.80000001192093,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        83.10000002384186
+      ],
+      "minMs": 83.10000002384186,
+      "maxMs": 83.10000002384186,
+      "medianMs": 83.10000002384186,
+      "p95Ms": 83.10000002384186,
+      "diagnostic": [
+        {
+          "ms": 83.10000002384186,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        334.19999998807907
+      ],
+      "minMs": 334.19999998807907,
+      "maxMs": 334.19999998807907,
+      "medianMs": 334.19999998807907,
+      "p95Ms": 334.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 334.19999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1700,
+            "normalizeStandardCurve": 1700,
+            "linearRegression": 1695,
+            "validCurvePoints": 1695,
+            "numeric-linearRegression": 1695
+          },
+          "nodes": 7060,
+          "longTasks": [
+            {
+              "start": 2018.199999988079,
+              "duration": 190
+            }
+          ],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        97.59999996423721
+      ],
+      "minMs": 97.59999996423721,
+      "maxMs": 97.59999996423721,
+      "medianMs": 97.59999996423721,
+      "p95Ms": 97.59999996423721,
+      "diagnostic": [
+        {
+          "ms": 97.59999996423721,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        115.69999998807907
+      ],
+      "minMs": 115.69999998807907,
+      "maxMs": 115.69999998807907,
+      "medianMs": 115.69999998807907,
+      "p95Ms": 115.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 115.69999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        114.90000003576279
+      ],
+      "minMs": 114.90000003576279,
+      "maxMs": 114.90000003576279,
+      "medianMs": 114.90000003576279,
+      "p95Ms": 114.90000003576279,
+      "diagnostic": [
+        {
+          "ms": 114.90000003576279,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        132
+      ],
+      "minMs": 132,
+      "maxMs": 132,
+      "medianMs": 132,
+      "p95Ms": 132,
+      "diagnostic": [
+        {
+          "ms": 132,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [
+            {
+              "start": 3560.5,
+              "duration": 66
+            }
+          ],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        236.30000001192093
+      ],
+      "minMs": 236.30000001192093,
+      "maxMs": 236.30000001192093,
+      "medianMs": 236.30000001192093,
+      "p95Ms": 236.30000001192093,
+      "diagnostic": [
+        {
+          "ms": 236.30000001192093,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        390.19999998807907
+      ],
+      "minMs": 390.19999998807907,
+      "maxMs": 390.19999998807907,
+      "medianMs": 390.19999998807907,
+      "p95Ms": 390.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 390.19999998807907,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [
+            {
+              "start": 5443.099999964237,
+              "duration": 77
+            },
+            {
+              "start": 5523,
+              "duration": 119
+            }
+          ],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        114.69999998807907
+      ],
+      "minMs": 114.69999998807907,
+      "maxMs": 114.69999998807907,
+      "medianMs": 114.69999998807907,
+      "p95Ms": 114.69999998807907,
+      "diagnostic": [
+        {
+          "ms": 114.69999998807907,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 310,
+          "longTasks": [],
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        119.80000001192093,
+        123.20000004768372,
+        118.5,
+        147.9000000357628,
+        145.0999999642372,
+        100.19999998807907,
+        101.5,
+        128.60000002384186,
+        98.30000001192093,
+        101.89999997615814,
+        139.60000002384186,
+        101,
+        116.89999997615814,
+        126.59999996423721,
+        115.80000001192093,
+        99.69999998807907,
+        111.60000002384186,
+        120.89999997615814,
+        119.10000002384186,
+        96.60000002384186
+      ],
+      "minMs": 96.60000002384186,
+      "maxMs": 147.9000000357628,
+      "medianMs": 117.69999998807907,
+      "p95Ms": 145.0999999642372,
+      "diagnostic": [
+        {
+          "ms": 119.80000001192093,
+          "heap": 23100000
+        },
+        {
+          "ms": 123.20000004768372,
+          "heap": 23100000
+        },
+        {
+          "ms": 118.5,
+          "heap": 23100000
+        },
+        {
+          "ms": 147.9000000357628,
+          "heap": 23100000
+        },
+        {
+          "ms": 145.0999999642372,
+          "heap": 23100000
+        },
+        {
+          "ms": 100.19999998807907,
+          "heap": 23100000
+        },
+        {
+          "ms": 101.5,
+          "heap": 23100000
+        },
+        {
+          "ms": 128.60000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 98.30000001192093,
+          "heap": 23100000
+        },
+        {
+          "ms": 101.89999997615814,
+          "heap": 23100000
+        },
+        {
+          "ms": 139.60000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 101,
+          "heap": 23100000
+        },
+        {
+          "ms": 116.89999997615814,
+          "heap": 23100000
+        },
+        {
+          "ms": 126.59999996423721,
+          "heap": 23100000
+        },
+        {
+          "ms": 115.80000001192093,
+          "heap": 23100000
+        },
+        {
+          "ms": 99.69999998807907,
+          "heap": 23100000
+        },
+        {
+          "ms": 111.60000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 120.89999997615814,
+          "heap": 23100000
+        },
+        {
+          "ms": 119.10000002384186,
+          "heap": 23100000
+        },
+        {
+          "ms": 96.60000002384186,
+          "heap": 23100000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        11.300000011920929,
+        11.5,
+        10.800000011920929,
+        9.099999964237213,
+        8.700000047683716,
+        13.5,
+        9.599999964237213,
+        10,
+        8.5,
+        9.699999988079071
+      ],
+      "minMs": 8.5,
+      "maxMs": 13.5,
+      "medianMs": 9.849999994039536,
+      "p95Ms": 13.5
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        12.299999952316284,
+        8.400000035762787,
+        7.600000023841858,
+        8.100000023841858,
+        4.5,
+        5.699999988079071,
+        7.800000011920929,
+        9.699999988079071,
+        9.300000011920929,
+        9.599999964237213
+      ],
+      "minMs": 4.5,
+      "maxMs": 12.299999952316284,
+      "medianMs": 8.250000029802322,
+      "p95Ms": 12.299999952316284
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0,
+      "medianMs": 0,
+      "p95Ms": 0
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.19999998807907104,
+        0,
+        0.10000002384185791,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0.10000002384185791
+      ],
+      "minMs": 0,
+      "maxMs": 0.19999998807907104,
+      "medianMs": 0.04999998211860657,
+      "p95Ms": 0.19999998807907104
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.09999996423721313,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0.09999996423721313,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 5,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0.19999998807907104,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.19999998807907104,
+      "medianMs": 0,
+      "p95Ms": 0.19999998807907104
+    },
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        98.89999997615814
+      ],
+      "minMs": 98.89999997615814,
+      "maxMs": 98.89999997615814,
+      "medianMs": 98.89999997615814,
+      "p95Ms": 98.89999997615814
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        97.5
+      ],
+      "minMs": 97.5,
+      "maxMs": 97.5,
+      "medianMs": 97.5,
+      "p95Ms": 97.5,
+      "diagnostic": [
+        {
+          "ms": 97.5,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        97
+      ],
+      "minMs": 97,
+      "maxMs": 97,
+      "medianMs": 97,
+      "p95Ms": 97,
+      "diagnostic": [
+        {
+          "ms": 97,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        280.5
+      ],
+      "minMs": 280.5,
+      "maxMs": 280.5,
+      "medianMs": 280.5,
+      "p95Ms": 280.5,
+      "diagnostic": [
+        {
+          "ms": 280.5,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1700,
+            "normalizeStandardCurve": 1700,
+            "linearRegression": 1695,
+            "validCurvePoints": 1695,
+            "numeric-linearRegression": 1695
+          },
+          "nodes": 7060,
+          "longTasks": [
+            {
+              "start": 2616.099999964237,
+              "duration": 202
+            }
+          ],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        251.5
+      ],
+      "minMs": 251.5,
+      "maxMs": 251.5,
+      "medianMs": 251.5,
+      "p95Ms": 251.5,
+      "diagnostic": [
+        {
+          "ms": 251.5,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [
+            {
+              "start": 3017.199999988079,
+              "duration": 139
+            }
+          ],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        201.39999997615814
+      ],
+      "minMs": 201.39999997615814,
+      "maxMs": 201.39999997615814,
+      "medianMs": 201.39999997615814,
+      "p95Ms": 201.39999997615814,
+      "diagnostic": [
+        {
+          "ms": 201.39999997615814,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [
+            {
+              "start": 3384,
+              "duration": 94
+            }
+          ],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        213.60000002384186
+      ],
+      "minMs": 213.60000002384186,
+      "maxMs": 213.60000002384186,
+      "medianMs": 213.60000002384186,
+      "p95Ms": 213.60000002384186,
+      "diagnostic": [
+        {
+          "ms": 213.60000002384186,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [
+            {
+              "start": 3678.399999976158,
+              "duration": 144
+            }
+          ],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        175.79999995231628
+      ],
+      "minMs": 175.79999995231628,
+      "maxMs": 175.79999995231628,
+      "medianMs": 175.79999995231628,
+      "p95Ms": 175.79999995231628,
+      "diagnostic": [
+        {
+          "ms": 175.79999995231628,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [
+            {
+              "start": 4562.699999988079,
+              "duration": 85
+            }
+          ],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        165.5999999642372
+      ],
+      "minMs": 165.5999999642372,
+      "maxMs": 165.5999999642372,
+      "medianMs": 165.5999999642372,
+      "p95Ms": 165.5999999642372,
+      "diagnostic": [
+        {
+          "ms": 165.5999999642372,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        743.3999999761581
+      ],
+      "minMs": 743.3999999761581,
+      "maxMs": 743.3999999761581,
+      "medianMs": 743.3999999761581,
+      "p95Ms": 743.3999999761581,
+      "diagnostic": [
+        {
+          "ms": 743.3999999761581,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 1075,
+          "longTasks": [
+            {
+              "start": 6747.5,
+              "duration": 129
+            },
+            {
+              "start": 6884.5,
+              "duration": 356
+            }
+          ],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        318.80000001192093
+      ],
+      "minMs": 318.80000001192093,
+      "maxMs": 318.80000001192093,
+      "medianMs": 318.80000001192093,
+      "p95Ms": 318.80000001192093,
+      "diagnostic": [
+        {
+          "ms": 318.80000001192093,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 1075,
+          "longTasks": [
+            {
+              "start": 9099.899999976158,
+              "duration": 116
+            }
+          ],
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        82.5,
+        74.19999998807907,
+        83.5,
+        83.89999997615814,
+        99.80000001192093,
+        108.30000001192093,
+        84.19999998807907,
+        101.70000004768372,
+        117.90000003576279,
+        98.10000002384186,
+        99.69999998807907,
+        98.69999998807907,
+        103.30000001192093,
+        120.10000002384186,
+        131.70000004768372,
+        148.69999998807907,
+        81.89999997615814,
+        105,
+        104.69999998807907,
+        98.80000001192093
+      ],
+      "minMs": 74.19999998807907,
+      "maxMs": 148.69999998807907,
+      "medianMs": 99.75,
+      "p95Ms": 131.70000004768372,
+      "diagnostic": [
+        {
+          "ms": 82.5,
+          "heap": 68000000
+        },
+        {
+          "ms": 74.19999998807907,
+          "heap": 68000000
+        },
+        {
+          "ms": 83.5,
+          "heap": 68000000
+        },
+        {
+          "ms": 83.89999997615814,
+          "heap": 68000000
+        },
+        {
+          "ms": 99.80000001192093,
+          "heap": 68000000
+        },
+        {
+          "ms": 108.30000001192093,
+          "heap": 68000000
+        },
+        {
+          "ms": 84.19999998807907,
+          "heap": 68000000
+        },
+        {
+          "ms": 101.70000004768372,
+          "heap": 68000000
+        },
+        {
+          "ms": 117.90000003576279,
+          "heap": 68000000
+        },
+        {
+          "ms": 98.10000002384186,
+          "heap": 68000000
+        },
+        {
+          "ms": 99.69999998807907,
+          "heap": 68000000
+        },
+        {
+          "ms": 98.69999998807907,
+          "heap": 68000000
+        },
+        {
+          "ms": 103.30000001192093,
+          "heap": 68000000
+        },
+        {
+          "ms": 120.10000002384186,
+          "heap": 68000000
+        },
+        {
+          "ms": 131.70000004768372,
+          "heap": 68000000
+        },
+        {
+          "ms": 148.69999998807907,
+          "heap": 68000000
+        },
+        {
+          "ms": 81.89999997615814,
+          "heap": 68000000
+        },
+        {
+          "ms": 105,
+          "heap": 68000000
+        },
+        {
+          "ms": 104.69999998807907,
+          "heap": 68000000
+        },
+        {
+          "ms": 98.80000001192093,
+          "heap": 68000000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        56,
+        40.30000001192093,
+        48,
+        48.69999998807907,
+        47.69999998807907,
+        47.40000003576279,
+        43.299999952316284,
+        25.900000035762787,
+        31.30000001192093,
+        34.39999997615814
+      ],
+      "minMs": 25.900000035762787,
+      "maxMs": 56,
+      "medianMs": 45.349999994039536,
+      "p95Ms": 56
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        23.799999952316284,
+        22.80000001192093,
+        21.900000035762787,
+        24.799999952316284,
+        23.80000001192093,
+        25.900000035762787,
+        25.899999976158142,
+        23.600000023841858,
+        23.19999998807907,
+        57.59999996423721
+      ],
+      "minMs": 21.900000035762787,
+      "maxMs": 57.59999996423721,
+      "medianMs": 23.799999982118607,
+      "p95Ms": 57.59999996423721
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 50,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "cold-ish-first-settings",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        141.39999997615814
+      ],
+      "minMs": 141.39999997615814,
+      "maxMs": 141.39999997615814,
+      "medianMs": 141.39999997615814,
+      "p95Ms": 141.39999997615814
+    },
+    {
+      "name": "settings-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        116.09999996423721
+      ],
+      "minMs": 116.09999996423721,
+      "maxMs": 116.09999996423721,
+      "medianMs": 116.09999996423721,
+      "p95Ms": 116.09999996423721,
+      "diagnostic": [
+        {
+          "ms": 116.09999996423721,
+          "counts": {},
+          "nodes": 149,
+          "longTasks": [],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "manager-open",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        97.29999995231628
+      ],
+      "minMs": 97.29999995231628,
+      "maxMs": 97.29999995231628,
+      "medianMs": 97.29999995231628,
+      "p95Ms": 97.29999995231628,
+      "diagnostic": [
+        {
+          "ms": 97.29999995231628,
+          "counts": {
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 96,
+          "longTasks": [],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "group-0",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        936.3999999761581
+      ],
+      "minMs": 936.3999999761581,
+      "maxMs": 936.3999999761581,
+      "medianMs": 936.3999999761581,
+      "p95Ms": 936.3999999761581,
+      "diagnostic": [
+        {
+          "ms": 936.3999999761581,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1700,
+            "normalizeStandardCurve": 1700,
+            "linearRegression": 1695,
+            "validCurvePoints": 1695,
+            "numeric-linearRegression": 1695
+          },
+          "nodes": 7060,
+          "longTasks": [
+            {
+              "start": 8035,
+              "duration": 855
+            }
+          ],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "group-1",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        335.80000001192093
+      ],
+      "minMs": 335.80000001192093,
+      "maxMs": 335.80000001192093,
+      "medianMs": 335.80000001192093,
+      "p95Ms": 335.80000001192093,
+      "diagnostic": [
+        {
+          "ms": 335.80000001192093,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [
+            {
+              "start": 9117,
+              "duration": 230
+            }
+          ],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "group-2",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        347.39999997615814
+      ],
+      "minMs": 347.39999997615814,
+      "maxMs": 347.39999997615814,
+      "medianMs": 347.39999997615814,
+      "p95Ms": 347.39999997615814,
+      "diagnostic": [
+        {
+          "ms": 347.39999997615814,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [
+            {
+              "start": 9587.399999976158,
+              "duration": 276
+            }
+          ],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "group-3",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        383.4000000357628
+      ],
+      "minMs": 383.4000000357628,
+      "maxMs": 383.4000000357628,
+      "medianMs": 383.4000000357628,
+      "p95Ms": 383.4000000357628,
+      "diagnostic": [
+        {
+          "ms": 383.4000000357628,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "StandardCurveTypePage": 1,
+            "curveForDisplay": 1100,
+            "normalizeStandardCurve": 1100,
+            "linearRegression": 1095,
+            "validCurvePoints": 1095,
+            "numeric-linearRegression": 1095
+          },
+          "nodes": 1060,
+          "longTasks": [
+            {
+              "start": 10052.599999964237,
+              "duration": 297
+            }
+          ],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "detail-current",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        114.19999998807907
+      ],
+      "minMs": 114.19999998807907,
+      "maxMs": 114.19999998807907,
+      "medianMs": 114.19999998807907,
+      "p95Ms": 114.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 114.19999998807907,
+          "counts": {
+            "StandardCurveManagerPage": 1,
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2
+          },
+          "nodes": 89,
+          "longTasks": [
+            {
+              "start": 11550.899999976158,
+              "duration": 51
+            }
+          ],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "manual-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        196.19999998807907
+      ],
+      "minMs": 196.19999998807907,
+      "maxMs": 196.19999998807907,
+      "medianMs": 196.19999998807907,
+      "p95Ms": 196.19999998807907,
+      "diagnostic": [
+        {
+          "ms": 196.19999998807907,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "StandardCurveManagerPage": 1
+          },
+          "nodes": 102,
+          "longTasks": [],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "fitted-editor",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        1034
+      ],
+      "minMs": 1034,
+      "maxMs": 1034,
+      "medianMs": 1034,
+      "p95Ms": 1034,
+      "diagnostic": [
+        {
+          "ms": 1034,
+          "counts": {
+            "curveForDisplay": 2,
+            "normalizeStandardCurve": 2,
+            "linearRegression": 3,
+            "validCurvePoints": 4,
+            "numeric-linearRegression": 3,
+            "StandardCurveManagerPage": 1,
+            "FittedStandardCurveEditorPage": 1,
+            "CurveFitCard": 1
+          },
+          "nodes": 3625,
+          "longTasks": [
+            {
+              "start": 14165.099999964237,
+              "duration": 199
+            },
+            {
+              "start": 14388.099999964237,
+              "duration": 580
+            }
+          ],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "fitted-update",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        491.5
+      ],
+      "minMs": 491.5,
+      "maxMs": 491.5,
+      "medianMs": 491.5,
+      "p95Ms": 491.5,
+      "diagnostic": [
+        {
+          "ms": 491.5,
+          "counts": {
+            "FittedStandardCurveEditorPage": 1,
+            "curveForDisplay": 1,
+            "normalizeStandardCurve": 1,
+            "linearRegression": 2,
+            "validCurvePoints": 3,
+            "numeric-linearRegression": 2,
+            "CurveFitCard": 1
+          },
+          "nodes": 3625,
+          "longTasks": [
+            {
+              "start": 17004.099999964237,
+              "duration": 53
+            },
+            {
+              "start": 17095.30000001192,
+              "duration": 72
+            },
+            {
+              "start": 17193.69999998808,
+              "duration": 235
+            }
+          ],
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "repeated-detail-20",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        101.5,
+        108,
+        99.30000001192093,
+        99,
+        102.19999998807907,
+        117.19999998807907,
+        117.5,
+        97.70000004768372,
+        119.30000001192093,
+        117.80000001192093,
+        114.40000003576279,
+        116.80000001192093,
+        117.09999996423721,
+        101.89999997615814,
+        116,
+        119.60000002384186,
+        173.39999997615814,
+        102.10000002384186,
+        82.29999995231628,
+        115.09999996423721
+      ],
+      "minMs": 82.29999995231628,
+      "maxMs": 173.39999997615814,
+      "medianMs": 114.75,
+      "p95Ms": 119.60000002384186,
+      "diagnostic": [
+        {
+          "ms": 101.5,
+          "heap": 103000000
+        },
+        {
+          "ms": 108,
+          "heap": 103000000
+        },
+        {
+          "ms": 99.30000001192093,
+          "heap": 103000000
+        },
+        {
+          "ms": 99,
+          "heap": 103000000
+        },
+        {
+          "ms": 102.19999998807907,
+          "heap": 103000000
+        },
+        {
+          "ms": 117.19999998807907,
+          "heap": 103000000
+        },
+        {
+          "ms": 117.5,
+          "heap": 103000000
+        },
+        {
+          "ms": 97.70000004768372,
+          "heap": 103000000
+        },
+        {
+          "ms": 119.30000001192093,
+          "heap": 103000000
+        },
+        {
+          "ms": 117.80000001192093,
+          "heap": 103000000
+        },
+        {
+          "ms": 114.40000003576279,
+          "heap": 103000000
+        },
+        {
+          "ms": 116.80000001192093,
+          "heap": 103000000
+        },
+        {
+          "ms": 117.09999996423721,
+          "heap": 103000000
+        },
+        {
+          "ms": 101.89999997615814,
+          "heap": 103000000
+        },
+        {
+          "ms": 116,
+          "heap": 103000000
+        },
+        {
+          "ms": 119.60000002384186,
+          "heap": 103000000
+        },
+        {
+          "ms": 173.39999997615814,
+          "heap": 103000000
+        },
+        {
+          "ms": 102.10000002384186,
+          "heap": 103000000
+        },
+        {
+          "ms": 82.29999995231628,
+          "heap": 103000000
+        },
+        {
+          "ms": 115.09999996423721,
+          "heap": 103000000
+        }
+      ]
+    },
+    {
+      "name": "micro-normalizeMap",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        97.59999996423721,
+        140.69999998807907,
+        97.5,
+        103.30000001192093,
+        164,
+        182.80000001192093,
+        194.5999999642372,
+        106.19999998807907,
+        140.5,
+        100.80000001192093
+      ],
+      "minMs": 97.5,
+      "maxMs": 194.5999999642372,
+      "medianMs": 123.34999999403954,
+      "p95Ms": 194.5999999642372
+    },
+    {
+      "name": "micro-pipeline",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        146.30000001192093,
+        111.5,
+        97.19999998807907,
+        159.39999997615814,
+        145,
+        93,
+        114.60000002384186,
+        78.69999998807907,
+        92.90000003576279,
+        86.09999996423721
+      ],
+      "minMs": 78.69999998807907,
+      "maxMs": 159.39999997615814,
+      "medianMs": 104.34999999403954,
+      "p95Ms": 159.39999997615814
+    },
+    {
+      "name": "micro-validPoints",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-regression",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.10000002384185791,
+        0,
+        0.10000002384185791,
+        0.09999996423721313,
+        0,
+        0.10000002384185791,
+        0.09999996423721313,
+        0,
+        0.20000004768371582
+      ],
+      "minMs": 0,
+      "maxMs": 0.20000004768371582,
+      "medianMs": 0.09999996423721313,
+      "p95Ms": 0.20000004768371582
+    },
+    {
+      "name": "micro-chartData",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0.10000002384185791
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-filterOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-sortOnly",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    },
+    {
+      "name": "micro-currentHistorySplit",
+      "dataset": {
+        "n": 1000,
+        "heavy": true,
+        "points": 200,
+        "versions": [
+          700,
+          100,
+          100,
+          100
+        ],
+        "validation": {
+          "ok": true,
+          "errors": []
+        }
+      },
+      "samples": [
+        0,
+        0.09999996423721313,
+        0,
+        0,
+        0,
+        0,
+        0.10000002384185791,
+        0,
+        0,
+        0
+      ],
+      "minMs": 0,
+      "maxMs": 0.10000002384185791,
+      "medianMs": 0,
+      "p95Ms": 0.10000002384185791
+    }
+  ],
+  "status": "COMPLETE",
+  "finishedAt": "2026-10-10T10:23:22.582Z"
+}

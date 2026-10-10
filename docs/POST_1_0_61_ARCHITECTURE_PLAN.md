@@ -1,5 +1,9 @@
 # Post-1.0.61 Settings Architecture Plan
 
+## Execution update — A11 measurement / 2026-10-10
+
+**A11 BASELINE COMPLETE / OPTIMIZATION NOT PERFORMED**。真实 App/IndexedDB/headless Chromium 完成 balanced/heavy 100/500/1000 curves 和 5/50/200 points，独立 warm/count/cold-ish 结果。Group 实测 N+G normalize（1000 heavy=1700），detail仅2；大历史组DOM与200点editor/chart是条件性候选，不能据桌面dev数字认证Android表现或强制采用virtualization。见 [A11 性能报告](A11_PERFORMANCE_MEASUREMENT_BASELINE_REPORT.md)及独立复现 harness。A11 MEASURED/BASELINE COMPLETE/OPTIMIZATION DECISION PENDING；只有确认用户规模并后续授权才实施A11-2，本轮停止。A10 RESOLVED、Stable exact authority/provenance及offline pending不变；以下为历史阶段状态。
+
 ## Execution update — A10 closeout / 2026-10-10
 
 **A10 ARCHITECTURE REFACTOR CLOSEOUT PASS / A10 RESOLVED**。实际阶段提交、最终依赖方向、业务实现和测试差异独立复核通过；SettingsPageContent 是合理导航/context/confirm/file/preview/data 接线 owner，Calibration/Reaction/Electrolyte/Backup 子域边界明确，恢复链没有被 UI 拆分侵入。静态 runtime 图及含 type-only 图均无循环，没有子文件反向导入父实现；20 suite/318 targeted、72 suite/911 full、lint/typecheck PASS。126 protected 文件路径与 SHA256 原样，Stable exact APK/manifest/provenance 不变。详见 [A10 收尾审计](A10_ARCHITECTURE_REFACTOR_CLOSEOUT_REVIEW.md)。接受宽 props、薄 dispatcher、parent metadata helper 等非阻断结构，不继续拆。A08 OPEN NON-BLOCKING；A09 IMPROVED/ONGOING；A11 OPEN/MEASURE BEFORE OPTIMIZE；offline DEFERRED/PENDING/NOT VERIFIED。下一步建议新功能/UI→按需另行授权 A11 测量→A08 文档；本轮 docs-only 后停止，无构建/发布。以下保留历史规划及阶段状态，不改写旧 OPEN/PASS。
