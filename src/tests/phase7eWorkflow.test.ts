@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import type { StandardCurve } from "@/src/types/domain";
+import { mkdirSync } from "node:fs";
 
 // Reuse an existing browser runtime; no project dependency installation or upgrade.
 const require = createRequire(import.meta.url);
@@ -33,6 +34,52 @@ describe("Phase 7E real application workflow", () => {
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
+  it("experiment quick reference exposes four ordered modules, complete mobile details and no persistence writes", async () => {
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    const before = await page.evaluate(() => window.phase7eReference.snapshot());
+    await page.getByRole("button").filter({ hasText: "实验速查" }).click();
+    const labels = ["标曲配置方案", "显色/检测试剂配置", "NMR 样品配置", "NMR 测试方案"];
+    const links = page.getByRole("region", { name: "实验速查分类" }).getByRole("button");
+    expect(await links.count()).toBe(4);
+    expect(await links.locator("strong").allTextContents()).toEqual(labels);
+    mkdirSync("outputs/quick-reference", { recursive: true });
+    for (const [index, label] of labels.entries()) {
+      await links.nth(index).click();
+      await page.getByRole("heading", { name: label, exact: true }).waitFor();
+      const detail = page.locator(".experiment-reference-detail");
+      const expected = [
+        ["19.10", "36.09", "30.34", "30.38", "24.63", "100 ppm-N"],
+        ["Na₃C₆H₅O₇", "无水柠檬酸三钠", "655 nm", "540 nm", "220 nm", "275 nm", "A = A₂₂₀ − 2A₂₇₅"],
+        ["10 mM DMSO", "600", "2.50", "1.35", "1.95"],
+        ["¹H NMR", "2.50", "1.35", "1.95", "预定义固定积分区间", "相对积分"],
+      ][index];
+      for (const text of expected) expect(await detail.textContent()).toContain(text);
+      expect(await detail.locator("input, textarea, select, button").count()).toBe(0);
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 812 });
+        for (const theme of ["light", "dark"]) {
+          await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+          if (width === 320) await page.screenshot({ path: `outputs/quick-reference/${index}-${theme}-320.png`, fullPage: true });
+        }
+      }
+      expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await page.getByRole("heading", { name: "实验速查", exact: true }).waitFor();
+    }
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("heading", { name: "设置", exact: true }).waitFor();
+    expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);
+  }, 30000);
+  it.each(["index", "detail"])("Android Back controller returns reference %s one level without writes or exit", async (level) => {
+    await page.getByRole("button", { name: "设置", exact: true }).click();
+    const before = await page.evaluate(() => window.phase7eReference.snapshot());
+    await page.getByRole("button").filter({ hasText: "实验速查" }).click();
+    if (level === "detail") await page.getByRole("button").filter({ hasText: "NMR 样品配置" }).click();
+    await page.evaluate(() => window.phase7eReference.back());
+    await page.getByRole("heading", { name: level === "detail" ? "实验速查" : "设置", exact: true }).waitFor();
+    expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);
+  });
   it("A10-1 home entries retain their destinations and Back returns without mutating curves or records", async () => {
     const before = await page.evaluate(async () => ({ curves: await window.phase7eCurves(), records: await window.phase7eRecords() }));
     await page.getByRole("button", { name: "设置", exact: true }).click();

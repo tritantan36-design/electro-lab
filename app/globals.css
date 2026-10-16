@@ -213,6 +213,67 @@ input::placeholder {
   gap: 14px;
 }
 
+.experiment-reference-section {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.experiment-reference-section h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 850;
+}
+
+.experiment-reference-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.experiment-reference-values {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.experiment-reference-values > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 12px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.experiment-reference-values > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.experiment-reference-values dt span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.experiment-reference-values dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+}
+
+.experiment-reference-steps {
+  margin: 0;
+  padding-left: 24px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.experiment-reference-steps li + li {
+  margin-top: 6px;
+}
+
 .settings-electrolyte-templates {
   padding-bottom: 72px;
 }

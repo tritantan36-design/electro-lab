@@ -12,6 +12,8 @@ LabApi/useElectroLab、application commands、repository、RestoreCoordinator/dr
 
 ## Settings domains
 
+2026-10-16：实验速查使用 `experiment-reference/ExperimentQuickReferencePage` 的无状态两层视图和 `features/experiment-reference/experimentReferenceData` 静态 readonly 常量。现有 useSettingsPageState 仅增加 section/referenceModule 与返回动作；共享 header 注册当前一级 secondary Back。新 UI 不接收 LabApi，不导入存储或 mutation；不进入 backup payload/restore schema。数据内容和验收见 [功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)。A10 RESOLVED 不重开。
+
 | Domain | UI owner | State ownership | Business dependency |
 | --- | --- | --- | --- |
 | Reaction templates | `TemplateDetailPage` | editor fields local; section/edit selection in `useSettingsPageState` | `lab.updateTemplateSettings`, template feature |

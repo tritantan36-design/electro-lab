@@ -11,10 +11,14 @@
 
 Settings Home MUST 使用分组列表，不得将每个入口渲染为独立大 Card：
 
-- 实验与计算：反应模板、标准曲线、电解液母版
+- 实验与计算：反应模板、标准曲线、电解液母版、实验速查
 - 数据：数据管理
 - 高级：高级设置、诊断信息（独立二级页，默认不展开）
 - 关于：应用信息
+
+## Experiment Quick Reference
+
+2026-10-16 新增独立只读“实验速查”：设置入口 → 四类纵向列表 → 所选完整详情；详情 Back → 列表 → 设置，不存在第三层。四类为标曲配置方案、显色/检测试剂配置、NMR 样品配置、NMR 测试方案。复用 SettingsRow/Header/现有 reducer 与 secondary Back；无编辑/复制/搜索/联动，静态配方不参与计算、存储或备份。详情使用紧凑 card、参数行及有序步骤，浅深色/320–375px 均可读。内容/验证契约见[功能报告](../EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)。本条不改变下方模板/标曲旧契约的适用范围。
 
 ## Reaction Templates
 

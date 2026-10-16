@@ -7,6 +7,9 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Ignored verification scratch may contain complete historical checkouts.
+    // Lint the live repository, not archived/generated copies of its sources.
+    ".release-work/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

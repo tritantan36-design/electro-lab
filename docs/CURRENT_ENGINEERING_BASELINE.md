@@ -43,4 +43,6 @@ Offline recovery 未验证，不能宣称 public / immutable Stable distribution
 
 ## Next action
 
+2026-10-16 开发增量：Settings → 实验速查（四类静态只读内容、两层导航），不接入计算、记录、模板、偏好或备份。执行基线/门禁见 [功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)；冻结 Stable provenance、A08/A10/A11 与 offline recovery 状态不变。此为开发源码功能，不代表既有 Stable APK 已含该功能。
+
 回到正常新功能/UI 开发，遵循对应契约和按风险分级的工程门禁。不是自动执行 A10、性能优化、离线恢复或 Release。阶段报告作为 dated EVIDENCE；旧 OPEN、FAIL/PASS、SHA、版本及 F7H-01 保留，不能覆盖本入口当前状态。

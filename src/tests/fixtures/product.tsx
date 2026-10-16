@@ -5,6 +5,8 @@ import { db, ensureSeedData } from "@/src/database/db";
 import { writePreference } from "@/src/platform/preferences";
 import { defaultStandardCurves } from "@/src/features/templates/templates";
 import { experimentInput, insightFixture, insightFixtures } from "./phase7eData";
+import { readDatabaseSnapshot } from "@/src/features/backup/databaseSnapshot";
+import { appBackController } from "@/src/navigation/backController";
 import "@/app/globals.css";
 await db.delete();
 await db.open();
@@ -36,4 +38,10 @@ writePreference("electro-insight-range", "all");
 declare global { interface Window { phase7eRecords: () => Promise<ExperimentRecord[]>; phase7eCurves: () => Promise<StandardCurve[]> } }
 window.phase7eRecords = () => db.experimentRecords.toArray();
 window.phase7eCurves = () => db.standardCurves.toArray();
+const referenceTest = {
+  snapshot: async () => ({ database: await readDatabaseSnapshot(), preferences: Object.fromEntries(Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])) }),
+  back: () => appBackController.handle(async () => { throw new Error("unexpected reference root exit"); }),
+};
+declare global { interface Window { phase7eReference: typeof referenceTest } }
+window.phase7eReference = referenceTest;
 createRoot(document.getElementById("root")!).render(<ElectroCatalysisApp />);

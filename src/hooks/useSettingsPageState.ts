@@ -3,9 +3,11 @@
 import { useReducer } from "react";
 import type { BackupPayload } from "@/src/features/backup/backup";
 import type { ReactionTemplate } from "@/src/types/domain";
+import type { ExperimentReferenceModule } from "@/src/features/experiment-reference/experimentReferenceData";
 
 export interface SettingsPageUiState {
-  section: "home" | "templates" | "electrolytes" | "data" | "advanced" | "about" | "diagnostics";
+  section: "home" | "templates" | "electrolytes" | "data" | "advanced" | "about" | "diagnostics" | "experiment-reference";
+  referenceModule: ExperimentReferenceModule | null;
   editingTemplate: ReactionTemplate | null;
   showCurveManager: boolean;
   showExportSheet: boolean;
@@ -16,6 +18,8 @@ export interface SettingsPageUiState {
 export type SettingsPageUiAction =
   | { type: "open-section"; section: Exclude<SettingsPageUiState["section"], "home"> }
   | { type: "back-home" }
+  | { type: "open-reference-module"; module: ExperimentReferenceModule }
+  | { type: "back-reference-index" }
   | { type: "open-template"; template: ReactionTemplate }
   | { type: "close-template" }
   | { type: "open-curve-manager" }
@@ -28,6 +32,7 @@ export type SettingsPageUiAction =
 
 export const initialSettingsPageUiState: SettingsPageUiState = {
   section: "home",
+  referenceModule: null,
   editingTemplate: null,
   showCurveManager: false,
   showExportSheet: false,
@@ -41,9 +46,13 @@ export function settingsPageUiReducer(
 ): SettingsPageUiState {
   switch (action.type) {
     case "open-section":
-      return { ...state, section: action.section, editingTemplate: null };
+      return { ...state, section: action.section, editingTemplate: null, referenceModule: null };
     case "back-home":
-      return { ...state, section: "home", editingTemplate: null };
+      return { ...state, section: "home", editingTemplate: null, referenceModule: null };
+    case "open-reference-module":
+      return { ...state, section: "experiment-reference", referenceModule: action.module };
+    case "back-reference-index":
+      return { ...state, section: "experiment-reference", referenceModule: null };
     case "open-template":
       return { ...state, editingTemplate: action.template };
     case "close-template":
@@ -70,6 +79,8 @@ export function useSettingsPageState() {
 
   return {
     ...state,
+    openReferenceModule: (module: ExperimentReferenceModule) => dispatch({ type: "open-reference-module", module }),
+    backReferenceIndex: () => dispatch({ type: "back-reference-index" }),
     openSection: (section: Exclude<SettingsPageUiState["section"], "home">) => dispatch({ type: "open-section", section }),
     backHome: () => dispatch({ type: "back-home" }),
     openTemplateEditor: (template: ReactionTemplate) => dispatch({ type: "open-template", template }),

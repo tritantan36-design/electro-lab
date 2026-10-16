@@ -32,6 +32,7 @@ import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useSettingsPageState } from "@/src/hooks/useSettingsPageState";
 import { ElectrolyteTemplatesPage } from "@/src/ui/settings/ElectrolyteTemplatesPage";
 import { SettingsHomeSections } from "@/src/ui/settings/SettingsHomeSections";
+import { ExperimentQuickReferencePage } from "@/src/ui/settings/experiment-reference/ExperimentQuickReferencePage";
 import { BackupRestoreSection, BackupPreviewContent } from "@/src/ui/settings/backup/BackupRestorePresentation";
 import { ReactionTemplateManagement, ReactionTemplateDefaultsList } from "@/src/ui/settings/reaction-templates/ReactionTemplateManagement";
 import { TemplateDetailPage } from "@/src/ui/settings/reaction-templates/ReactionTemplateDetailPage";
@@ -117,6 +118,9 @@ export function SettingsPageContent({
   const [confirmRestore, setConfirmRestore] = useState(false);
   const {
     section: settingsSection,
+    referenceModule,
+    openReferenceModule,
+    backReferenceIndex,
     editingTemplate,
     showCurveManager,
     backupPreview,
@@ -203,6 +207,8 @@ export function SettingsPageContent({
       ) : null}
 
       {section === "templates" ? <ReactionTemplateManagement templates={lab.templates} highlightedTemplateId={managementContext?.kind === "templates" ? managementContext.reactionId : undefined} onOpenTemplate={openTemplateEditor} onBack={backHome} /> : null}
+
+      {section === "experiment-reference" ? <ExperimentQuickReferencePage moduleId={referenceModule} onOpenModule={openReferenceModule} onBack={referenceModule ? backReferenceIndex : backHome} /> : null}
 
       {section === "electrolytes" ? (
         <ElectrolyteTemplatesPage
