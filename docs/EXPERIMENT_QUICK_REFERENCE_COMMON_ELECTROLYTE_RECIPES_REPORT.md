@@ -84,12 +84,11 @@ COMMON ELECTROLYTE QUICK REFERENCE PASS。
 
 ## 16. Owner Acceptance / Closeout — 2026-10-16
 
-Owner 在最新 Debug APK 交付后明确确认“人工验收通过”，并提供 closeout 文档。Owner UI / Content Review：PASS；涵盖当前4入口、500 mL/100%配方、Na/K及NO₂⁻/NO₃⁻、KOH28.06 g、已合并NMR/显色剂及随后接受的NH₃ A/B/C区块留白。这里只记录Owner所述UI/内容验收，不补造覆盖安装、数据迁移或其他未明确报告的验收步骤，不将Debug晋升为Stable。
-
-验收对象为上一轮实际交付的 exact Debug artifact：SHA256 `73d651535c1a1ffd29f42e1df7e2f3f5f621d9706b8fcf225183d107f99924ac`，1.0.61/vc62、debuggable=true、4,658,324 bytes；旧证书 `3660dfb189306e49d973a7f91c9cbc1cb35cc93921f0292e8db28b3fa10b4094`（API36核验）。原包/receipt/provenance不重写，初始PENDING仅描述构建交付时状态；本节为后续Owner确认记录，不借用旧Stable验收。
-
-本轮起点HEAD `94d3e0f3c64e49f9c8de45a9cbcd9b7810b6767b`，实际开发source `21878eaa1a00f8b816c169715f899a0feddfaa6c218bc8b4aff516706001586a`。相较第14节，新增的CSS与UI/test变化来自后续Owner留白反馈，不是未知变更。实际10 modified + 1 untracked报告、index空，逐文件核对均在同一功能范围。
-
-测试沿用既有阶段证据：929项全量PASS发生在留白微调前；微调后15项定向data/browser测试PASS，eslint/diff-check PASS；最终交付前typecheck/mobile/sync/Android Debug再次PASS（48s，184tasks28executed/156up-to-date）。不把此前全量/旧Web结果冒称已对最终APK重跑。本轮只读核对配方/4入口、签名、包hash及Stable归档，不改源码、不重跑full/build、不生成任何新APK。
-
-第10/14/15节保留各自当时的未验收/未提交状态；最终commit与clean核验将在实际提交后补记。Stable仍1.0.61/vc62 / `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`，非上方Debug SHA。Offline recovery保持PENDING/NOT VERIFIED，不新增Release/RC/版本/签名/Stable、tag或push。
+- Owner UI / Content Review：PASS（用户明确“人工验收通过”）。对应最新Debug SHA256 `73d651535c1a1ffd29f42e1df7e2f3f5f621d9706b8fcf225183d107f99924ac`，1.0.61/vc62、debuggable=true；仅记录所述UI/内容验收，不补造覆盖安装/数据迁移步骤、不晋升Stable。原包及交付时PENDING receipt/provenance保持历史原字节。
+- Scope：起点94d3e0f，10 modified + 1 untracked；比第14节多出的CSS/UI/test为Owner后续确认的NH₃ A/B/C留白，不是未知变更。逐文件核对后精确提交11文件，无版本/依赖/政策变更。
+- Automated evidence：929项全量PASS在留白调整前；调整后15项定向data/browser及eslint/diff-check PASS，最终交付前typecheck/mobile/sync/Android Debug PASS（48s）。本轮未改源码，不重复full/build，不生成新APK；配方/4入口、签名、包hash只读复核通过。
+- Final source-bearing commit：`35fc20e0d6a8897a67e2cbe01438d5e97014ffeb`（feat: complete experiment quick reference updates）。
+- Final Source Digest：`21878eaa1a00f8b816c169715f899a0feddfaa6c218bc8b4aff516706001586a`（electrocatalysis-source-v2-lf，提交后实读，与验收APK源码一致）。
+- Worktree / Index：CLEAN（上方功能提交后实读）。本段为随后独立docs-only收尾；其实际commit可用 `git log -1 --format=%H -- docs/EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md` 查询，不预填未来SHA；完成后再次核验clean。
+- Stable：UNCHANGED，103个受保护文件逐路径/hash一致。Local Stable仍1.0.61/vc62 / `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`，与验收Debug区分。Offline recovery仍PENDING/NOT VERIFIED；无Release/RC/版本/签名/Stable、tag或push。
+- COMMON ELECTROLYTE QUICK REFERENCE CLOSEOUT PASS / COMPLETE；第10/14/15节保留原阶段历史状态。Next：NORMAL FEATURE / UI DEVELOPMENT，当前停止。

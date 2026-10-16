@@ -46,3 +46,5 @@ Offline recovery 未验证，不能宣称 public / immutable Stable distribution
 2026-10-16 开发增量：Settings → 实验速查（四类静态只读内容、两层导航；新增常用电解液配方，固定500 mL/100%纯度；两个 NMR 入口保持合并为“环己酮肟NMR定量”，峰位速查仅一份），不接入计算、记录、模板、偏好或备份。初始执行基线/门禁见 [功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)，新配方及质量修正见 [常用电解液报告](EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md)；冻结 Stable provenance、A08/A10/A11 与 offline recovery 状态不变。此为开发源码功能，不代表既有 Stable APK 已含该功能。
 
 回到正常新功能/UI 开发，遵循对应契约和按风险分级的工程门禁。不是自动执行 A10、性能优化、离线恢复或 Release。阶段报告作为 dated EVIDENCE；旧 OPEN、FAIL/PASS、SHA、版本及 F7H-01 保留，不能覆盖本入口当前状态。
+
+2026-10-16 实验速查收尾：Owner UI/内容验收 PASS；功能提交 `35fc20e0d6a8897a67e2cbe01438d5e97014ffeb`，开发source `21878eaa1a00f8b816c169715f899a0feddfaa6c218bc8b4aff516706001586a`。具体验收APK及最终clean记录见上述常用电解液报告的Closeout节。功能COMPLETE，不代表新Release或Stable晋升；返回正常开发。
