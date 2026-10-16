@@ -1,5 +1,16 @@
 # 项目文件分类与清理规则
 
+## 当前 APK 保留规则 — owner / 2026-10-11
+
+2026-10-13 owner 另行授权永久删除旧恢复记录：`D:/GPT/cleanup-recovery/electrocatalysis-lab`、旧 APK 解包资源及两份 electro 构建日志已删除。下方 2026-10-02“可恢复清出”是历史事实，其恢复目录现已不存在，不能再承诺从该目录恢复；见[删除 manifest](EXTERNAL_HISTORY_DELETE_MANIFEST_2026_10_13.md)。当前/上一版 Stable 与主项目内的审计、验收、治理证据仍保留。
+
+取代下方“最近三个 App 版本/主副本全保留”的历史 APK 保留边界：只保留当前 Local Stable 与紧邻上一版真正 Stable，各一份原 Stable archive APK。当前是 1.0.61/vc62 与 1.0.59/vc60；1.0.60 RC 未晋升，不能充作上一版 Stable。Debug、未晋升 RC、临时输出及相同 SHA 镜像 APK 均不长期保留。只删二进制，原 manifest、archive index、报告、验收和治理证据保留，不追改历史事实。
+
+交付入口 outputs/apk/INDEX.md 直接链接两份原归档，不移动它们。authority 与 LATEST_STABLE 不改。历史 metadata 中已删路径只作 provenance，不保证 APK 仍可复验；当前/上一版 Stable 仍能原字节核验。删除清单见 [2026-10-11 manifest](APK_RETENTION_MANIFEST_2026_10_11.md)。
+
+本次项目内 67 APK 删除，剩2；项目外 cleanup-recovery 不在范围内。后续 Debug/collector 原流程会再产生临时包/镜像，源码未改为自动两版保留；验收完成后须按本规则精确清理，不自动删新验收包、密钥或证据。以下旧 APK 保留条款属于历史快照，其它非 APK 保存规则不变。
+
+
 本规则适用于 `D:/GPT/projects/electrocatalysis-lab`。2026-10-02 用户授权清理无用历史，并将项目内 APK 限制为最近三个不同 App 版本。本轮明确为 1.0.59、1.0.58、1.0.57，不是按文件名排序留下三个 APK，也不是在当前版本之外再保留三个旧版本。
 
 ## 保留与归属

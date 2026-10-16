@@ -1,0 +1,34 @@
+# Project workspace boundaries
+
+Owner instruction — 2026-10-13.
+
+All directories created for this project must be inside
+`D:/GPT/projects/electrocatalysis-lab/`. This includes temporary directories,
+detached/fresh Git worktrees, verification sandboxes, dependency caches,
+diagnostic outputs, release scratch and build/artifact copies.
+
+- Use `.release-work/` for verification scratch and temporary worktrees;
+  `outputs/` for deliverable artifacts and retained evidence. Prefer short names.
+- Never create project scratch at `D:/GPT/.rc61-*`, `D:/GPT/.sd-*`, a sibling of
+  the repository, the Downloads directory or a system temp directory.
+- Resolve and validate absolute paths before creating, moving or removing any
+  directory. Existing external SDK/JDK paths may be read; do not create project
+  directories there. Do not redirect external tool installations or other projects.
+- Inspect existing scripts before running them: if they create directories outside
+  this repository, do not run them unchanged. Fix only within authorized scope;
+  if a fix affects pinned security/release governance, obtain separate scope and
+  preserve all security gates. Do not silently alter policy fingerprints or waive
+  verification to satisfy a path rule.
+- When a tool honors TEMP/TMP/cache settings, use process-scoped project-internal
+  paths for project-created scratch; do not change global user/system settings.
+- Preserve current and previous promoted Stable canonical APKs and all manifests,
+  provenance, failure/security evidence. Do not introduce permanent APK copies;
+  see `docs/PROJECT_FILE_RETENTION_POLICY.md` for the two-Stable retention rule.
+- Git worktrees must be moved/removed through Git after checking status; never
+  delete a directory blindly or leave worktree registration pointing to nowhere.
+
+Known legacy incompatibility: `scripts/check-security-exceptions.mjs` currently
+creates fresh worktrees in `dirname(root)`. Calling it against the main repository
+violates this boundary. It must not be run from main unchanged; separately scoped
+remediation is required before that workflow. No security script/policy is changed
+by this workspace organization.

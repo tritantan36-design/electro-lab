@@ -1,5 +1,14 @@
 # APK 生成与统一交付规则
 
+## 当前 APK 保留规则 — owner / 2026-10-11
+
+取代下方“最近三个 App 版本/主副本全保留”的历史 APK 保留边界：只保留当前 Local Stable 与紧邻上一版真正 Stable，各一份原 Stable archive APK。当前是 1.0.61/vc62 与 1.0.59/vc60；1.0.60 RC 未晋升，不能充作上一版 Stable。Debug、未晋升 RC、临时输出及相同 SHA 镜像 APK 均不长期保留。只删二进制，原 manifest、archive index、报告、验收和治理证据保留，不追改历史事实。
+
+交付入口 outputs/apk/INDEX.md 直接链接两份原归档，不移动它们。authority 与 LATEST_STABLE 不改。历史 metadata 中已删路径只作 provenance，不保证 APK 仍可复验；当前/上一版 Stable 仍能原字节核验。删除清单见 [2026-10-11 manifest](APK_RETENTION_MANIFEST_2026_10_11.md)。
+
+本次项目内 67 APK 删除，剩2；项目外 cleanup-recovery 不在范围内。后续 Debug/collector 原流程会再产生临时包/镜像，源码未改为自动两版保留；验收完成后须按本规则精确清理，不自动删新验收包、密钥或证据。以下旧 APK 保留条款属于历史快照，其它非 APK 保存规则不变。
+
+
 ## Current Local Stable authority — 2026-10-09
 
 当前正式 Local Stable 以 tracked [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json) 为准，交付镜像为 `outputs/apk/LATEST_STABLE.json`。1.0.61/vc62 exact SHA `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a` 已 owner 人工验收并晋升，见[晋升报告](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)。归档 APK/manifest 不改字节。
