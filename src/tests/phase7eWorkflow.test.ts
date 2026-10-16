@@ -34,13 +34,13 @@ describe("Phase 7E real application workflow", () => {
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
-  it("experiment quick reference exposes three ordered modules, complete mobile details and no persistence writes", async () => {
+  it("experiment quick reference exposes four ordered modules, complete mobile details and no persistence writes", async () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     const before = await page.evaluate(() => window.phase7eReference.snapshot());
     await page.getByRole("button").filter({ hasText: "实验速查" }).click();
-    const labels = ["标曲配置方案", "显色/检测试剂配置", "环己酮肟NMR定量"];
+    const labels = ["标曲配置方案", "显色/检测试剂配置", "常用电解液配方", "环己酮肟NMR定量"];
     const links = page.getByRole("region", { name: "实验速查分类" }).getByRole("button");
-    expect(await links.count()).toBe(3);
+    expect(await links.count()).toBe(4);
     expect(await links.locator("strong").allTextContents()).toEqual(labels);
     mkdirSync("outputs/quick-reference", { recursive: true });
     for (const [index, label] of labels.entries()) {
@@ -50,6 +50,7 @@ describe("Phase 7E real application workflow", () => {
       const expected = [
         ["19.10", "36.09", "30.34", "30.38", "24.63", "100 ppm-N"],
         ["Na₃C₆H₅O₇", "无水柠檬酸三钠", "655 nm", "540 nm", "220 nm", "275 nm", "A = A₂₂₀ − 2A₂₇₅"],
+        ["500 mL", "100%", "20.00", "10.00", "28.06", "14.03", "17.25", "3.45", "21.25", "4.25", "21.28", "4.26", "25.28", "5.06", "NO₂⁻ / NO₃⁻ 盐二选一"],
         ["10 mM DMSO", "600", "核磁操作命令", "D1=5 s", "数据处理流程", "2.500", "1.35", "1.95", "相对积分", "峰位速查", "环己酮 · C=O"],
       ][index];
       for (const text of expected) expect(await detail.textContent()).toContain(text);
@@ -60,8 +61,19 @@ describe("Phase 7E real application workflow", () => {
         expect(await cards.nth(0).locator("h3").allTextContents()).toEqual(["溶液 A", "溶液 B", "溶液 C", "检测步骤"]);
         expect(await cards.nth(1).locator("h3").allTextContents()).toEqual(["显色剂配置", "检测步骤"]);
         expect(await cards.nth(2).locator("h3").allTextContents()).toEqual(["检测试剂", "检测步骤"]);
+        const ammoniaSpacing = await cards.nth(0).locator(".experiment-reference-detection-part").evaluateAll((elements: Element[]) => elements.map(element => ({ margin: getComputedStyle(element).marginTop, padding: getComputedStyle(element).paddingTop })));
+        expect(ammoniaSpacing.slice(1, 3)).toEqual([{ margin: "16px", padding: "16px" }, { margin: "16px", padding: "16px" }]);
+        expect(ammoniaSpacing[3]).toEqual({ margin: "12px", padding: "12px" });
+        expect(await cards.nth(0).locator(".experiment-reference-values > div").evaluateAll((elements: Element[]) => elements.every(element => getComputedStyle(element).paddingTop === "8px" && getComputedStyle(element).paddingBottom === "8px"))).toBe(true);
       }
-      if (index === 2) expect(await detail.getByRole("heading", { name: "峰位速查", exact: true }).count()).toBe(1);
+      if (index === 2) {
+        const cards = detail.locator(".experiment-reference-electrolyte-card");
+        expect(await cards.count()).toBe(3);
+        expect(await cards.locator("h2").allTextContents()).toEqual(["1 M MOH + 0.5 M MNO₂ / MNO₃", "0.5 M MOH + 0.5 M MNO₂ / MNO₃", "1 M MOH + 0.1 M MNO₂ / MNO₃"]);
+        for (let card = 0; card < 3; card++) expect(await cards.nth(card).locator("h3").allTextContents()).toEqual(["Na 体系", "K 体系"]);
+        expect(await cards.locator("dd").count()).toBe(18);
+      }
+      if (index === 3) expect(await detail.getByRole("heading", { name: "峰位速查", exact: true }).count()).toBe(1);
       expect(await detail.locator("input, textarea, select, button").count()).toBe(0);
       for (const width of [320, 375]) {
         await page.setViewportSize({ width, height: 812 });
@@ -82,6 +94,10 @@ describe("Phase 7E real application workflow", () => {
             }
             await page.screenshot({ path: `outputs/quick-reference/detection-${theme}-${width}.png`, fullPage: true });
           }
+          if (index === 2) {
+            expect(await detail.locator("dd").evaluateAll((elements: Element[]) => elements.every(element => element.scrollWidth <= element.clientWidth))).toBe(true);
+            await page.screenshot({ path: `outputs/quick-reference/common-electrolytes-${theme}-${width}.png`, fullPage: true });
+          }
         }
       }
       expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);
@@ -92,13 +108,14 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("heading", { name: "设置", exact: true }).waitFor();
     expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);
   }, 30000);
-  it.each(["index", "detail"])("Android Back controller returns reference %s one level without writes or exit", async (level) => {
+  it.each(["index", "detail", "electrolytes"])("Android Back controller returns reference %s one level without writes or exit", async (level) => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     const before = await page.evaluate(() => window.phase7eReference.snapshot());
     await page.getByRole("button").filter({ hasText: "实验速查" }).click();
     if (level === "detail") await page.getByRole("button").filter({ hasText: "环己酮肟NMR定量" }).click();
+    if (level === "electrolytes") await page.getByRole("button").filter({ hasText: "常用电解液配方" }).click();
     await page.evaluate(() => window.phase7eReference.back());
-    await page.getByRole("heading", { name: level === "detail" ? "实验速查" : "设置", exact: true }).waitFor();
+    await page.getByRole("heading", { name: level === "index" ? "设置" : "实验速查", exact: true }).waitFor();
     expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);
   });
   it("A10-1 home entries retain their destinations and Back returns without mutating curves or records", async () => {

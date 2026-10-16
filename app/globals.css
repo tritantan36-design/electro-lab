@@ -292,6 +292,11 @@ input::placeholder {
   font-weight: 650;
 }
 
+.experiment-reference-detection-card[data-detection="ammonia"] .experiment-reference-detection-part:nth-child(n + 2):nth-child(-n + 3) {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
 .experiment-reference-nmr-protocol .experiment-reference-steps {
   padding: 0;
   list-style: none;

@@ -1,5 +1,7 @@
 # Experiment Quick Reference Feature Report
 
+后续增量入口（2026-10-16）：原 NMR 两页已按 owner 反馈合并；[检测试剂卡片整合](EXPERIMENT_QUICK_REFERENCE_DETECTION_CARD_CONSOLIDATION_REPORT.md)、[常用电解液配方](EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md) 记录后续执行与验证。下文是初始实现的历史证据，不追改其四模块、SHA 或门禁结果；当前功能契约见 DESIGN / SETTINGS_PAGE_SPEC。
+
 2026-10-16 · Settings → 实验速查 · READ-ONLY QUICK REFERENCE。
 
 ## 1. Executive Summary

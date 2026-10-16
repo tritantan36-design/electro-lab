@@ -1,5 +1,5 @@
 /** Owner-supplied bench reference only. Never used as calculation defaults or persisted data. */
-export type ExperimentReferenceModule = "calibration-preparation" | "detection-reagents" | "nmr-protocol";
+export type ExperimentReferenceModule = "calibration-preparation" | "detection-reagents" | "common-electrolytes" | "nmr-protocol";
 
 export interface ExperimentReferenceRow {
   readonly label: string;
@@ -13,14 +13,58 @@ export interface ExperimentReferenceSection {
   readonly rows?: readonly ExperimentReferenceRow[];
   readonly steps?: readonly string[];
   readonly note?: string;
+  readonly groups?: readonly { readonly title: string; readonly rows: readonly ExperimentReferenceRow[] }[];
 }
 export interface ExperimentReferenceContent {
   readonly id: ExperimentReferenceModule;
   readonly title: string;
   readonly description: string;
   readonly intro?: string;
+  readonly footer?: readonly string[];
   readonly sections: readonly ExperimentReferenceSection[];
 }
+
+/** Static recipe audit metadata, not an interactive calculator or experiment default. */
+export const commonElectrolyteRecipeContract = {
+  volumeMl: 500,
+  purity: 1,
+  molarMassGPerMol: { NaOH: 40.00, KOH: 56.11, "NaNO₂": 69.00, "NaNO₃": 85.00, "KNO₂": 85.10, "KNO₃": 101.10 },
+  concentrationsMolPerL: [[1, 0.5], [0.5, 0.5], [1, 0.1]],
+} as const;
+
+export const commonElectrolyteReference = {
+  id: "common-electrolytes", title: "常用电解液配方", description: "Na/K · NO₂⁻/NO₃⁻ · 默认 500 mL",
+  intro: "默认最终体积：500 mL · 默认试剂纯度：100%。称量质量按 m = C × V × Mᵣ 计算，V = 0.500 L；M = Na 或 K。",
+  sections: [
+    {
+      title: "1 M MOH + 0.5 M MNO₂ / MNO₃", subtitle: "最终体积 · 500 mL",
+      groups: [
+        { title: "Na 体系", rows: [{ label: "NaOH", value: "20.00", unit: "g" }, { label: "NaNO₂", value: "17.25", unit: "g" }, { label: "NaNO₃", value: "21.25", unit: "g" }] },
+        { title: "K 体系", rows: [{ label: "KOH", value: "28.06", unit: "g" }, { label: "KNO₂", value: "21.28", unit: "g" }, { label: "KNO₃", value: "25.28", unit: "g" }] },
+      ],
+    },
+    {
+      title: "0.5 M MOH + 0.5 M MNO₂ / MNO₃", subtitle: "最终体积 · 500 mL",
+      groups: [
+        { title: "Na 体系", rows: [{ label: "NaOH", value: "10.00", unit: "g" }, { label: "NaNO₂", value: "17.25", unit: "g" }, { label: "NaNO₃", value: "21.25", unit: "g" }] },
+        { title: "K 体系", rows: [{ label: "KOH", value: "14.03", unit: "g" }, { label: "KNO₂", value: "21.28", unit: "g" }, { label: "KNO₃", value: "25.28", unit: "g" }] },
+      ],
+    },
+    {
+      title: "1 M MOH + 0.1 M MNO₂ / MNO₃", subtitle: "最终体积 · 500 mL",
+      groups: [
+        { title: "Na 体系", rows: [{ label: "NaOH", value: "20.00", unit: "g" }, { label: "NaNO₂", value: "3.45", unit: "g" }, { label: "NaNO₃", value: "4.25", unit: "g" }] },
+        { title: "K 体系", rows: [{ label: "KOH", value: "28.06", unit: "g" }, { label: "KNO₂", value: "4.26", unit: "g" }, { label: "KNO₃", value: "5.06", unit: "g" }] },
+      ],
+    },
+  ],
+  footer: [
+    "每个体系为氢氧化物 + 一种盐；NO₂⁻ / NO₃⁻ 盐二选一，不是同时加入。",
+    "以上按试剂纯度 100% 计算。实际称量质量 = 理论称量质量 ÷ 试剂纯度；纯度用小数代入，例如 98% = 0.98。",
+    "配制建议：先加入部分去离子水溶解各组分；NaOH / KOH 溶解明显放热，待溶液冷却至接近室温后，再用去离子水定容至 500 mL。",
+    "Na/K 配方仅提供对应盐的称量换算；实际实验体系仍按既定 Na⁺ / K⁺ 条件选择。NO₂⁻ / NO₃⁻ 只是阴离子盐切换，不表示两种反应体系实验条件等价。",
+  ],
+} as const satisfies ExperimentReferenceContent;
 
 // Shared descriptive reference, not calibrated integration limits or calculation inputs.
 export const nmrPeakReferenceSection = {
@@ -86,6 +130,7 @@ export const experimentReferenceModules = [
       { title: "NO₃⁻ · 检测步骤", steps: ["样品先稀释至标曲范围", "加入 100 μL 1.0 M HCl", "加入 10 μL 0.8 wt% NH₂SO₃H", "室温静置 20 min", "以水为参比，分别测定 220 nm、275 nm"], rows: [{ label: "校正吸光度", value: "A = A₂₂₀ − 2A₂₇₅" }] },
     ],
   },
+  commonElectrolyteReference,
   {
     id: "nmr-protocol", title: "环己酮肟NMR定量", description: "样品配置、操作命令、数据处理与峰位速查",
     sections: [

@@ -1,23 +1,68 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { experimentReferenceModules, nmrPeakReferenceSection, type ExperimentReferenceContent } from "@/src/features/experiment-reference/experimentReferenceData";
+import { experimentReferenceModules, nmrPeakReferenceSection, commonElectrolyteReference, commonElectrolyteRecipeContract, type ExperimentReferenceContent } from "@/src/features/experiment-reference/experimentReferenceData";
 import { ExperimentQuickReferencePage } from "@/src/ui/settings/experiment-reference/ExperimentQuickReferencePage";
 import { initialSettingsPageUiState, settingsPageUiReducer } from "@/src/hooks/useSettingsPageState";
 
-const [calibration, detection, protocol]: readonly ExperimentReferenceContent[] = experimentReferenceModules;
+const [calibration, detection, electrolytes, protocol]: readonly ExperimentReferenceContent[] = experimentReferenceModules;
 const sample = protocol;
 const commandSection = protocol.sections[1];
 const processingSection = protocol.sections[2];
 const rows = (content: ExperimentReferenceContent) => content.sections.flatMap(section => section.rows ?? []);
 
 describe("owner supplied experiment quick reference content", () => {
-  it("defines three ordered modules with one consolidated NMR detail and one peak reference", () => {
-    expect(experimentReferenceModules.map(item => item.id)).toEqual(["calibration-preparation", "detection-reagents", "nmr-protocol"]);
-    expect(new Set(experimentReferenceModules.map(item => item.title)).size).toBe(3);
+  it("defines four ordered modules with one consolidated NMR detail and one peak reference", () => {
+    expect(experimentReferenceModules.map(item => item.id)).toEqual(["calibration-preparation", "detection-reagents", "common-electrolytes", "nmr-protocol"]);
+    expect(new Set(experimentReferenceModules.map(item => item.title)).size).toBe(4);
     expect(protocol.title).toBe("环己酮肟NMR定量");
     expect(protocol.sections.map(section => section.title)).toEqual(["¹H NMR 样品", "核磁操作命令", "数据处理流程", "峰位速查"]);
     expect(experimentReferenceModules.flatMap((item: ExperimentReferenceContent) => item.sections).filter(section => section.title === "峰位速查")).toHaveLength(1);
+  });
+  it("preserves all three pre-existing reference modules byte-for-byte as serialized content", () => {
+    expect(createHash("sha256").update(JSON.stringify(experimentReferenceModules.filter(item => item.id !== "common-electrolytes"))).digest("hex")).toBe("ab36e964be4d7af815fea1b7e0346c8ac9b27ca362c0cb4c7b3d2e29e9c4f284");
+  });
+  it("provides fixed 500 mL pure-reagent recipes with all masses rounded half-up to two decimals", () => {
+    expect(electrolytes).toBe(commonElectrolyteReference);
+    expect(commonElectrolyteRecipeContract.volumeMl).toBe(500);
+    expect(commonElectrolyteRecipeContract.purity).toBe(1);
+    expect(commonElectrolyteRecipeContract.molarMassGPerMol).toEqual({ NaOH: 40, KOH: 56.11, "NaNO₂": 69, "NaNO₃": 85, "KNO₂": 85.1, "KNO₃": 101.1 });
+    expect(electrolytes.intro).toContain("默认试剂纯度：100%");
+    expect(electrolytes.intro).toContain("V = 0.500 L");
+    expect(electrolytes.sections.map(section => section.groups?.flatMap(group => group.rows.map(row => row.value)))).toEqual([
+      ["20.00", "17.25", "21.25", "28.06", "21.28", "25.28"],
+      ["10.00", "17.25", "21.25", "14.03", "21.28", "25.28"],
+      ["20.00", "3.45", "4.25", "28.06", "4.26", "5.06"],
+    ]);
+    for (const [index, section] of electrolytes.sections.entries()) {
+      const [base, salt] = commonElectrolyteRecipeContract.concentrationsMolPerL[index];
+      for (const group of section.groups ?? []) for (const [rowIndex, row] of group.rows.entries()) {
+        const formula = row.label as keyof typeof commonElectrolyteRecipeContract.molarMassGPerMol;
+        // Audit only: integer arithmetic avoids binary rounding errors at 28.055 / 21.275 / 25.275.
+        const mrHundredths = Math.round(commonElectrolyteRecipeContract.molarMassGPerMol[formula] * 100);
+        const concentrationTenths = Math.round((rowIndex === 0 ? base : salt) * 10);
+        const cents = Math.floor((mrHundredths * concentrationTenths * 500 + 5000) / 10000);
+        expect(row.value).toBe((cents / 100).toFixed(2));
+        expect(row.unit).toBe("g");
+        expect(row.value).toMatch(/^\d+\.\d{2}$/);
+        expect(row.detail).toBeUndefined();
+      }
+    }
+    const notes = electrolytes.footer!.join(" ");
+    for (const text of ["二选一", "不是同时加入", "÷ 试剂纯度", "98% = 0.98", "冷却至接近室温", "定容至 500 mL", "不表示两种反应体系实验条件等价"]) expect(notes).toContain(text);
+  });
+  it("renders three electrolyte cards with Na and K subdivisions, no extra cards or interactive fields", () => {
+    const html = renderToStaticMarkup(<ExperimentQuickReferencePage moduleId="common-electrolytes" onOpenModule={() => {}} onBack={() => {}} />);
+    expect((html.match(/experiment-reference-electrolyte-card/g) ?? [])).toHaveLength(3);
+    expect([...html.matchAll(/<h3>(.*?)<\/h3>/g)].map(match => match[1])).toEqual(["Na 体系", "K 体系", "Na 体系", "K 体系", "Na 体系", "K 体系"]);
+    expect((html.match(/<dd>/g) ?? [])).toHaveLength(18);
+    expect(html).not.toMatch(/<input|<select|<textarea|<details/);
+    expect((html.match(/<button/g) ?? [])).toHaveLength(1);
+    const index = settingsPageUiReducer(initialSettingsPageUiState, { type: "open-section", section: "experiment-reference" });
+    const detail = settingsPageUiReducer(index, { type: "open-reference-module", module: "common-electrolytes" });
+    expect(detail.referenceModule).toBe("common-electrolytes");
+    expect(settingsPageUiReducer(detail, { type: "back-reference-index" })).toEqual(index);
   });
   it("keeps all five theoretical masses explicitly tied to 100 ppm-N and 50 mL", () => {
     const stock = calibration.sections.find(section => section.title === "100 ppm-N 母液 · 配制 50 mL")!;

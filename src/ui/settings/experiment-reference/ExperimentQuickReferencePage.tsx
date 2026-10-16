@@ -11,6 +11,10 @@ const detectionGroups = [
 
 function ReferenceSectionBody({ section }: { section: ExperimentReferenceSection }) {
   return <>
+    {section.groups ? <div>{section.groups.map(group => <section className="experiment-reference-detection-part" key={group.title}>
+      <h3>{group.title}</h3>
+      <ReferenceSectionBody section={group} />
+    </section>)}</div> : null}
     {section.steps ? <ol className="experiment-reference-steps">{section.steps.map((step) => <li key={step}>{step}</li>)}</ol> : null}
     {section.rows ? <dl className="experiment-reference-values">{section.rows.map((row) => <div key={row.label}>
       <dt><strong>{row.label}</strong>{row.detail ? <span>{row.detail}</span> : null}</dt>
@@ -31,7 +35,7 @@ export function ExperimentQuickReferencePage({ moduleId, onOpenModule, onBack }:
     <SettingsSubpageHeader title={content?.title ?? "实验速查"} onBack={onBack} />
     {content ? <div className={`stack experiment-reference-detail${content.id === "nmr-protocol" ? " experiment-reference-nmr-protocol" : ""}`}>
       {content.intro ? <p className="experiment-reference-note">{content.intro}</p> : null}
-      {content.id === "detection-reagents" ? detectionGroups.map((group) => <section className="card experiment-reference-section experiment-reference-detection-card" key={group.title}>
+      {content.id === "detection-reagents" ? detectionGroups.map((group) => <section className="card experiment-reference-section experiment-reference-detection-card" data-detection={group.start === 0 ? "ammonia" : undefined} key={group.title}>
         <h2>{group.title}</h2>
         <p className="experiment-reference-note">{content.sections[group.start].subtitle}</p>
         <div className="experiment-reference-detection-parts">
@@ -40,11 +44,12 @@ export function ExperimentQuickReferencePage({ moduleId, onOpenModule, onBack }:
             <ReferenceSectionBody section={content.sections[group.start + index]} />
           </section>)}
         </div>
-      </section>) : content.sections.map((section) => <section className="card experiment-reference-section" key={section.title}>
+      </section>) : content.sections.map((section) => <section className={`card experiment-reference-section${content.id === "common-electrolytes" ? " experiment-reference-electrolyte-card" : ""}`} key={section.title}>
         <h2>{section.title}</h2>
         {section.subtitle ? <p className="experiment-reference-note">{section.subtitle}</p> : null}
         <ReferenceSectionBody section={section} />
       </section>)}
+      {content.footer?.map(note => <p className="experiment-reference-note" key={note}>{note}</p>)}
     </div> : <section className="settings-list-surface" aria-label="实验速查分类">
       {experimentReferenceModules.map((item) => <button key={item.id} onClick={() => onOpenModule(item.id)}>
         <SettingsRow icon={<BookOpen size={20} />} title={item.title} detail={item.description} />
