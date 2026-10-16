@@ -34,13 +34,13 @@ describe("Phase 7E real application workflow", () => {
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await browser?.close(); await server?.close(); });
-  it("experiment quick reference exposes four ordered modules, complete mobile details and no persistence writes", async () => {
+  it("experiment quick reference exposes three ordered modules, complete mobile details and no persistence writes", async () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     const before = await page.evaluate(() => window.phase7eReference.snapshot());
     await page.getByRole("button").filter({ hasText: "实验速查" }).click();
-    const labels = ["标曲配置方案", "显色/检测试剂配置", "NMR 样品配置", "NMR 测试方案"];
+    const labels = ["标曲配置方案", "显色/检测试剂配置", "环己酮肟NMR定量"];
     const links = page.getByRole("region", { name: "实验速查分类" }).getByRole("button");
-    expect(await links.count()).toBe(4);
+    expect(await links.count()).toBe(3);
     expect(await links.locator("strong").allTextContents()).toEqual(labels);
     mkdirSync("outputs/quick-reference", { recursive: true });
     for (const [index, label] of labels.entries()) {
@@ -50,10 +50,18 @@ describe("Phase 7E real application workflow", () => {
       const expected = [
         ["19.10", "36.09", "30.34", "30.38", "24.63", "100 ppm-N"],
         ["Na₃C₆H₅O₇", "无水柠檬酸三钠", "655 nm", "540 nm", "220 nm", "275 nm", "A = A₂₂₀ − 2A₂₇₅"],
-        ["10 mM DMSO", "600", "2.50", "1.35", "1.95"],
-        ["¹H NMR", "2.50", "1.35", "1.95", "预定义固定积分区间", "相对积分"],
+        ["10 mM DMSO", "600", "核磁操作命令", "D1=5 s", "数据处理流程", "2.500", "1.35", "1.95", "相对积分", "峰位速查", "环己酮 · C=O"],
       ][index];
       for (const text of expected) expect(await detail.textContent()).toContain(text);
+      if (index === 1) {
+        const cards = detail.locator(".experiment-reference-detection-card");
+        expect(await cards.count()).toBe(3);
+        expect(await cards.locator("h2").allTextContents()).toEqual(["NH₃ / NH₄⁺", "NO₂⁻", "NO₃⁻"]);
+        expect(await cards.nth(0).locator("h3").allTextContents()).toEqual(["溶液 A", "溶液 B", "溶液 C", "检测步骤"]);
+        expect(await cards.nth(1).locator("h3").allTextContents()).toEqual(["显色剂配置", "检测步骤"]);
+        expect(await cards.nth(2).locator("h3").allTextContents()).toEqual(["检测试剂", "检测步骤"]);
+      }
+      if (index === 2) expect(await detail.getByRole("heading", { name: "峰位速查", exact: true }).count()).toBe(1);
       expect(await detail.locator("input, textarea, select, button").count()).toBe(0);
       for (const width of [320, 375]) {
         await page.setViewportSize({ width, height: 812 });
@@ -61,6 +69,19 @@ describe("Phase 7E real application workflow", () => {
           await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
           if (width === 320) await page.screenshot({ path: `outputs/quick-reference/${index}-${theme}-320.png`, fullPage: true });
+          if (index === 1) {
+            const parts = detail.locator(".experiment-reference-detection-part");
+            const bounds = await parts.evaluateAll((elements: Element[]) => elements.map(element => {
+              const rect = element.getBoundingClientRect();
+              const parent = element.parentElement!.getBoundingClientRect();
+              return { left: rect.left, right: rect.right, parentLeft: parent.left, parentRight: parent.right };
+            }));
+            for (const bound of bounds) {
+              expect(bound.left).toBeCloseTo(bound.parentLeft, 1);
+              expect(bound.right).toBeCloseTo(bound.parentRight, 1);
+            }
+            await page.screenshot({ path: `outputs/quick-reference/detection-${theme}-${width}.png`, fullPage: true });
+          }
         }
       }
       expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);
@@ -75,7 +96,7 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     const before = await page.evaluate(() => window.phase7eReference.snapshot());
     await page.getByRole("button").filter({ hasText: "实验速查" }).click();
-    if (level === "detail") await page.getByRole("button").filter({ hasText: "NMR 样品配置" }).click();
+    if (level === "detail") await page.getByRole("button").filter({ hasText: "环己酮肟NMR定量" }).click();
     await page.evaluate(() => window.phase7eReference.back());
     await page.getByRole("heading", { name: level === "detail" ? "实验速查" : "设置", exact: true }).waitFor();
     expect(await page.evaluate(() => window.phase7eReference.snapshot())).toEqual(before);

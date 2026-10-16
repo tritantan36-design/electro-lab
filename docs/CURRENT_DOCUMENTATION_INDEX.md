@@ -2,7 +2,7 @@
 
 ## 当前导航 — A08 / 2026-10-10
 
-2026-10-16 feature evidence：[实验速查功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)。Settings 内四类静态只读内容与两层返回；不更新冻结 Stable authority，不重开 A08/A10/A11。
+2026-10-16 feature evidence：[实验速查功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)（初始证据）、[检测试剂卡片整合报告](EXPERIMENT_QUICK_REFERENCE_DETECTION_CARD_CONSOLIDATION_REPORT.md)。当前为三类静态只读内容与两层返回，NMR 已合并为“环己酮肟NMR定量”；不更新冻结 Stable authority，不重开 A08/A10/A11。
 
 Post-A08 一次性历史残留卫生：见 [cleanup report](HISTORICAL_RESIDUAL_CLEANUP_REPORT.md)、[inventory](HISTORICAL_RESIDUAL_CLEANUP_INVENTORY.md)、[exact delete manifest](HISTORICAL_RESIDUAL_DELETE_MANIFEST.md)。仅清理无引用的生成缓存，不更改当前工程/Stable authority 或重开技术阶段。
 

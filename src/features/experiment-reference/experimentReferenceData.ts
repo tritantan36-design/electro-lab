@@ -1,5 +1,5 @@
 /** Owner-supplied bench reference only. Never used as calculation defaults or persisted data. */
-export type ExperimentReferenceModule = "calibration-preparation" | "detection-reagents" | "nmr-sample" | "nmr-protocol";
+export type ExperimentReferenceModule = "calibration-preparation" | "detection-reagents" | "nmr-protocol";
 
 export interface ExperimentReferenceRow {
   readonly label: string;
@@ -21,6 +21,20 @@ export interface ExperimentReferenceContent {
   readonly intro?: string;
   readonly sections: readonly ExperimentReferenceSection[];
 }
+
+// Shared descriptive reference, not calibrated integration limits or calculation inputs.
+export const nmrPeakReferenceSection = {
+  title: "峰位速查",
+  subtitle: "常规找峰范围 · 非定参考后的坐标或固定积分区间",
+  rows: [
+    { label: "DMSO 内标", value: "约 2.6–2.8", unit: "ppm", detail: "D₂O 中，文献峰位约 2.71 ppm" },
+    { label: "环己酮肟 · C=N 邻位 CH₂", value: "约 2.1–2.6", unit: "ppm", detail: "CDCl₃ 文献示例约 2.21、2.50 ppm；所供操作方案关注 2.40–2.45 ppm" },
+    { label: "环己酮肟 · 其余环上 CH₂", value: "约 1.5–1.8", unit: "ppm", detail: "CDCl₃ 文献示例" },
+    { label: "环己酮 · C=O 邻位 CH₂", value: "约 2.3–2.5", unit: "ppm", detail: "D₂O 文献峰位约 2.40 ppm" },
+    { label: "环己酮 · 其余环上 CH₂", value: "约 1.7–2.0", unit: "ppm", detail: "D₂O 文献示例" },
+  ],
+  note: "仅供找峰，非通用积分边界；溶剂、pH、浓度、温度及参考方式会影响峰位，须结合本体系标准样确认，不能直接把 CDCl₃ 示例用于电解液 / D₂O 定量。来源：Fulmer 等，DOI 10.1021/om100106e；Molbank 2022, M1473。NMR 标曲范围暂不固定。",
+} as const satisfies ExperimentReferenceSection;
 
 export const experimentReferenceModules = [
   {
@@ -73,17 +87,40 @@ export const experimentReferenceModules = [
     ],
   },
   {
-    id: "nmr-sample", title: "NMR 样品配置", description: "电解液、D₂O 与 DMSO 内标液",
+    id: "nmr-protocol", title: "环己酮肟NMR定量", description: "样品配置、操作命令、数据处理与峰位速查",
     sections: [
       { title: "¹H NMR 样品", rows: [{ label: "电解液", value: "200", unit: "μL" }, { label: "D₂O", value: "200", unit: "μL" }, { label: "10 mM DMSO 内标溶液", value: "200", unit: "μL" }, { label: "最终体积", value: "600", unit: "μL" }] },
-      { title: "峰位速查", rows: [{ label: "DMSO 参考峰", value: "2.50", unit: "ppm" }, { label: "环己酮肟主定量峰", value: "1.35", unit: "ppm" }, { label: "环己酮肟备用定量峰", value: "1.95", unit: "ppm" }], note: "NMR 标曲范围暂不固定。" },
-    ],
-  },
-  {
-    id: "nmr-protocol", title: "NMR 测试方案", description: "参考峰、定量峰与数据处理流程",
-    sections: [
-      { title: "测试与峰位", rows: [{ label: "测试类型", value: "¹H NMR" }, { label: "样品", value: "按“NMR 样品配置”制样" }, { label: "参考峰", value: "DMSO 2.50", unit: "ppm" }, { label: "主定量峰", value: "1.35", unit: "ppm" }, { label: "备用定量峰", value: "1.95", unit: "ppm" }] },
-      { title: "数据处理流程", steps: ["相位校正", "基线校正", "DMSO 定参考至 2.50 ppm", "预定义固定积分区间", "相对积分"] },
+      {
+        title: "核磁操作命令",
+        subtitle: "按所供仪器方案整理 · 采集前确认本机方法及参数",
+        steps: [
+          "准备 600 μL 样品，无颗粒 / 气泡、管外壁干燥；放样后等待 3–5 min。",
+          "new：选择 D₂O / ¹H，填写 NAME、EXPNO、Title。",
+          "lock D2O：锁场。",
+          "atma：同基质首根或切换基质时调谐。",
+          "topshim：匀场。",
+          "pulprog：选择 zg30。",
+          "getprosol：首次建方法或仪器重校准后执行。",
+          "ased：核对 PULPROG=zg30、TD=65536、SW=20.025 ppm、O1P=6.175 ppm、AQ≈4.089 s、NS=16、DS=2、NUC1=1H、D1=5 s。",
+          "rga：同基质首根自动增益，确认无过载后固定 RG。",
+          "zg：采集并确认无 OVERFLOW。",
+        ],
+        note: "采集后使用下方刚更新的数据处理流程，不沿用图片中的旧处理顺序。",
+      },
+      {
+        title: "数据处理流程",
+        steps: [
+          "放大至 1.1–2.9 ppm。",
+          "局部三阶多项式基线校正：约 1.30137–2.87650 ppm，Filter/Smooth = 0；与显示范围分别设置。",
+          "执行 Mnova 自动相位校正。",
+          "将 DMSO 峰顶定参考至 2.500 ppm；积分前后检查为 2.500 ± 0.001 ppm。",
+          "按定参考后的固定区间积分，不随峰移动：DMSO 2.448–2.523；2.16 ppm 附近 2.121–2.198；1.95 ppm 附近 1.903–1.982；1.35 ppm 附近 1.260–1.420 ppm。",
+          "整个 DMSO 区间面积归一化为 1，其他区域相对积分 = 该区域绝对积分 ÷ DMSO 绝对积分。",
+          "保存处理结果。",
+        ],
+        note: "使用明确的原生处理参数，不调用旧处理模板，不使用视觉、OCR 或鼠标坐标自动化。",
+      },
+      nmrPeakReferenceSection,
     ],
   },
 ] as const satisfies readonly ExperimentReferenceContent[];

@@ -274,6 +274,36 @@ input::placeholder {
   margin-top: 6px;
 }
 
+.experiment-reference-detection-part {
+  display: grid;
+  gap: 8px;
+}
+
+.experiment-reference-detection-part + .experiment-reference-detection-part {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.experiment-reference-detection-part h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+
+.experiment-reference-nmr-protocol .experiment-reference-steps {
+  padding: 0;
+  list-style: none;
+}
+
+.experiment-reference-nmr-protocol .experiment-reference-steps li,
+.experiment-reference-nmr-protocol .experiment-reference-note {
+  text-align: justify;
+  text-indent: 0;
+  overflow-wrap: anywhere;
+}
+
 .settings-electrolyte-templates {
   padding-bottom: 72px;
 }

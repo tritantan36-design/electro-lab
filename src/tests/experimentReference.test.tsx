@@ -1,17 +1,23 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { experimentReferenceModules, type ExperimentReferenceContent } from "@/src/features/experiment-reference/experimentReferenceData";
+import { experimentReferenceModules, nmrPeakReferenceSection, type ExperimentReferenceContent } from "@/src/features/experiment-reference/experimentReferenceData";
 import { ExperimentQuickReferencePage } from "@/src/ui/settings/experiment-reference/ExperimentQuickReferencePage";
 import { initialSettingsPageUiState, settingsPageUiReducer } from "@/src/hooks/useSettingsPageState";
 
-const [calibration, detection, sample, protocol]: readonly ExperimentReferenceContent[] = experimentReferenceModules;
+const [calibration, detection, protocol]: readonly ExperimentReferenceContent[] = experimentReferenceModules;
+const sample = protocol;
+const commandSection = protocol.sections[1];
+const processingSection = protocol.sections[2];
 const rows = (content: ExperimentReferenceContent) => content.sections.flatMap(section => section.rows ?? []);
 
 describe("owner supplied experiment quick reference content", () => {
-  it("defines exactly four ordered read-only modules", () => {
-    expect(experimentReferenceModules.map(item => item.id)).toEqual(["calibration-preparation", "detection-reagents", "nmr-sample", "nmr-protocol"]);
-    expect(new Set(experimentReferenceModules.map(item => item.title)).size).toBe(4);
+  it("defines three ordered modules with one consolidated NMR detail and one peak reference", () => {
+    expect(experimentReferenceModules.map(item => item.id)).toEqual(["calibration-preparation", "detection-reagents", "nmr-protocol"]);
+    expect(new Set(experimentReferenceModules.map(item => item.title)).size).toBe(3);
+    expect(protocol.title).toBe("环己酮肟NMR定量");
+    expect(protocol.sections.map(section => section.title)).toEqual(["¹H NMR 样品", "核磁操作命令", "数据处理流程", "峰位速查"]);
+    expect(experimentReferenceModules.flatMap((item: ExperimentReferenceContent) => item.sections).filter(section => section.title === "峰位速查")).toHaveLength(1);
   });
   it("keeps all five theoretical masses explicitly tied to 100 ppm-N and 50 mL", () => {
     const stock = calibration.sections.find(section => section.title === "100 ppm-N 母液 · 配制 50 mL")!;
@@ -55,19 +61,41 @@ describe("owner supplied experiment quick reference content", () => {
       { label: "10 mM DMSO 内标溶液", value: "200", unit: "μL" }, { label: "最终体积", value: "600", unit: "μL" },
     ]);
     expect(sample.sections[0].rows?.slice(0, 3).reduce((sum, row) => sum + Number(row.value), 0)).toBe(600);
-    expect(sample.sections[1].rows?.map(row => row.value)).toEqual(["2.50", "1.35", "1.95"]);
-    expect(sample.sections[1].note).toBe("NMR 标曲范围暂不固定。");
+    expect(sample.sections[3]).toBe(nmrPeakReferenceSection);
+    expect(sample.sections[3].note).toContain("NMR 标曲范围暂不固定。");
   });
-  it("repeats confirmed peaks in the protocol and adds no unconfirmed acquisition parameters", () => {
-    expect(rows(protocol).map(row => row.value)).toEqual(["¹H NMR", "按“NMR 样品配置”制样", "DMSO 2.50", "1.35", "1.95"]);
-    expect(protocol.sections[1].steps).toEqual(["相位校正", "基线校正", "DMSO 定参考至 2.50 ppm", "预定义固定积分区间", "相对积分"]);
+  it("shares conventional peak ranges without confusing them with calibrated integration limits", () => {
+    expect(protocol.sections[3]).toBe(nmrPeakReferenceSection);
+    expect(nmrPeakReferenceSection.rows.map(row => row.value)).toEqual(["约 2.6–2.8", "约 2.1–2.6", "约 1.5–1.8", "约 2.3–2.5", "约 1.7–2.0"]);
+    expect(nmrPeakReferenceSection.subtitle).toContain("非定参考后的坐标");
+    expect(nmrPeakReferenceSection.note).toContain("不能直接把 CDCl₃ 示例用于电解液 / D₂O 定量");
+    expect(JSON.stringify(nmrPeakReferenceSection)).not.toMatch(/1\.35|1\.95|2\.500|2\.121/);
+  });
+  it("uses supplied acquisition commands and preserves the updated processing workflow", () => {
+    expect(commandSection.title).toBe("核磁操作命令");
+    const commands = commandSection.steps!.join(" ");
+    for (const command of ["new", "lock D2O", "atma", "topshim", "pulprog", "getprosol", "ased", "rga", "zg"]) expect(commands).toContain(command);
+    for (const setting of ["TD=65536", "SW=20.025 ppm", "O1P=6.175 ppm", "AQ≈4.089 s", "NS=16", "DS=2", "D1=5 s"]) expect(commands).toContain(setting);
+    expect(commandSection.note).not.toContain("D1 未给出");
+    expect(commandSection.steps?.slice(1).map(step => step.split("：")[0])).toEqual(["new", "lock D2O", "atma", "topshim", "pulprog", "getprosol", "ased", "rga", "zg"]);
+    expect(processingSection.steps).toEqual([
+      "放大至 1.1–2.9 ppm。",
+      "局部三阶多项式基线校正：约 1.30137–2.87650 ppm，Filter/Smooth = 0；与显示范围分别设置。",
+      "执行 Mnova 自动相位校正。",
+      "将 DMSO 峰顶定参考至 2.500 ppm；积分前后检查为 2.500 ± 0.001 ppm。",
+      "按定参考后的固定区间积分，不随峰移动：DMSO 2.448–2.523；2.16 ppm 附近 2.121–2.198；1.95 ppm 附近 1.903–1.982；1.35 ppm 附近 1.260–1.420 ppm。",
+      "整个 DMSO 区间面积归一化为 1，其他区域相对积分 = 该区域绝对积分 ÷ DMSO 绝对积分。",
+      "保存处理结果。",
+    ]);
+    expect(processingSection.note).toBe("使用明确的原生处理参数，不调用旧处理模板，不使用视觉、OCR 或鼠标坐标自动化。");
     for (const forbidden of ["38 μL", "100 μL DMSO", "80 mL", "receiver gain", "pulse program", "spectral width"]) expect(JSON.stringify(experimentReferenceModules)).not.toContain(forbidden);
   });
   it("renders complete static details without input, nested pages or mutation controls", () => {
     for (const content of experimentReferenceModules) {
       const html = renderToStaticMarkup(<ExperimentQuickReferencePage moduleId={content.id} onOpenModule={() => {}} onBack={() => {}} />);
       expect(html).toContain(content.title);
-      for (const section of content.sections) expect(html).toContain(section.title);
+      expect(html.includes("experiment-reference-nmr-protocol")).toBe(content.id === "nmr-protocol");
+      if (content.id !== "detection-reagents") for (const section of content.sections) expect(html).toContain(section.title);
       expect((html.match(/<button/g) ?? [])).toHaveLength(1); // Shared Back only.
       expect(html).not.toMatch(/<input|<textarea|<select|<details/);
     }
@@ -76,12 +104,30 @@ describe("owner supplied experiment quick reference content", () => {
       for (const forbidden of ["localStorage", "Dexie", "repository", "useElectroLab", "RestoreCoordinator", "LabApi", "useState("]) expect(source).not.toContain(forbidden);
     }
   });
+  it("groups detection into three cards with ordered subheadings and unchanged source content", () => {
+    const html = renderToStaticMarkup(<ExperimentQuickReferencePage moduleId="detection-reagents" onOpenModule={() => {}} onBack={() => {}} />);
+    expect((html.match(/class="card experiment-reference-section experiment-reference-detection-card"/g) ?? [])).toHaveLength(3);
+    expect([...html.matchAll(/<h2>(.*?)<\/h2>/g)].map(match => match[1])).toEqual(["NH₃ / NH₄⁺", "NO₂⁻", "NO₃⁻"]);
+    expect([...html.matchAll(/<h3>(.*?)<\/h3>/g)].map(match => match[1])).toEqual(["溶液 A", "溶液 B", "溶液 C", "检测步骤", "显色剂配置", "检测步骤", "检测试剂", "检测步骤"]);
+    expect(detection.sections).toHaveLength(8);
+    for (const section of detection.sections) {
+      for (const step of section.steps ?? []) expect(html).toContain(step);
+      for (const row of section.rows ?? []) {
+        expect(html).toContain(row.label);
+        expect(html).toContain(row.value);
+        if (row.detail) expect(html).toContain(row.detail);
+        if (row.unit) expect(html).toContain(row.unit);
+      }
+      if (section.subtitle) expect(html).toContain(section.subtitle);
+      if (section.note) expect(html).toContain(section.note);
+    }
+  });
   it("uses the existing Settings reducer for two levels and clears detail selection on exit", () => {
     const index = settingsPageUiReducer(initialSettingsPageUiState, { type: "open-section", section: "experiment-reference" });
-    const detail = settingsPageUiReducer(index, { type: "open-reference-module", module: "nmr-sample" });
+    const detail = settingsPageUiReducer(index, { type: "open-reference-module", module: "nmr-protocol" });
     const back = settingsPageUiReducer(detail, { type: "back-reference-index" });
     expect(index.referenceModule).toBeNull();
-    expect(detail).toMatchObject({ section: "experiment-reference", referenceModule: "nmr-sample" });
+    expect(detail).toMatchObject({ section: "experiment-reference", referenceModule: "nmr-protocol" });
     expect(back).toEqual(index);
     expect(settingsPageUiReducer(detail, { type: "back-home" })).toEqual(initialSettingsPageUiState);
     expect(settingsPageUiReducer(detail, { type: "open-section", section: "data" }).referenceModule).toBeNull();
