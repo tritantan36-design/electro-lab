@@ -6,6 +6,9 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import type { StandardCurve } from "@/src/types/domain";
+import { browserDiagnostics } from "./helpers/browserDiagnostics";
+import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
+const diagnostics = browserDiagnostics("auditRemediationPhase1Browser");
 
 const require = createRequire(import.meta.url);
 function playwright() {
@@ -20,15 +23,17 @@ let url: string;
 
 describe("Phase 1 real browser editor regressions", () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-audit-remediation", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0 } });
+    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-audit-remediation", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
+    diagnostics.server(server);
     await server.listen(); url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
     browser = await playwright().chromium.launch({ headless: true });
   }, 30000);
-  afterAll(async () => { await browser?.close(); await server?.close(); });
+  afterAll(async () => { await browser?.close(); await server?.close(); diagnostics.finish(); });
 
   it.each(["Asia/Shanghai", "Asia/Tokyo", "America/Bogota"])("A05 date-only save/reopen is stable in %s", async timezoneId => {
     const context = await browser.newContext({ timezoneId, viewport: { width: 375, height: 812 } });
     const page = await context.newPage();
+    diagnostics.page(page);
     try {
       await page.goto(url); await page.waitForSelector(".calculate-page");
       await page.getByRole("button", { name: "设置", exact: true }).click();

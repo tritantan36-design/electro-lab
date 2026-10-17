@@ -7,6 +7,9 @@ import { resolve } from "node:path";
 import { defaultTemplates } from "@/src/features/templates/templates";
 import { templateDefaultFields } from "@/src/features/templates/settings";
 import { FE_RANGE_PREFERENCE_KEY } from "@/src/features/experiments/reliability";
+import { browserDiagnostics } from "./helpers/browserDiagnostics";
+import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
+const diagnostics = browserDiagnostics("reactionTemplateManagement");
 
 const require = createRequire(import.meta.url);
 function playwright() {
@@ -52,7 +55,8 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
   beforeAll(async () => {
     server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-reaction-template-management",
       root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } },
-      server: { host: "127.0.0.1", port: 0, watch: { ignored: ["**/outputs/**", "**/android/**", "**/dist/**", "**/dist-mobile/**"] } } });
+      server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
+    diagnostics.server(server);
     await server.listen();
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/reactionTemplates.html`;
     browser = await playwright().chromium.launch({ headless: true });
@@ -60,13 +64,14 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
   beforeEach(async () => {
     errors = [];
     page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    diagnostics.page(page);
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await page.goto(url);
     await page.getByRole("heading", { name: "设置", exact: true }).waitFor();
     await page.waitForTimeout(250);
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await browser?.close(); await server?.close(); });
+  afterAll(async () => { await browser?.close(); await server?.close(); diagnostics.finish(); });
 
   it.each(defaultTemplates)("every canonical template $id keeps definitions read-only and Cancel/Android Back writes nothing", async template => {
     const before = await snapshot();

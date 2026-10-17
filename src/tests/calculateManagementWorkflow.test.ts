@@ -5,6 +5,9 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { mkdirSync } from "node:fs";
+import { browserDiagnostics } from "./helpers/browserDiagnostics";
+import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
+const diagnostics = browserDiagnostics("calculateManagementWorkflow");
 
 const require = createRequire(import.meta.url);
 function playwright() {
@@ -43,18 +46,20 @@ async function openCurve(module = "primary", peak?: string) {
 
 describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-management", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: { ignored: ["**/dist/**", "**/dist-mobile/**", "**/android/**", "**/outputs/**"] } } });
+    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-management", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
+    diagnostics.server(server);
     await server.listen(); url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/management.html`;
     browser = await playwright().chromium.launch({ headless: true });
     mkdirSync(resolve("outputs/phase8b-ui"), { recursive: true });
   }, 30000);
   beforeEach(async () => {
     errors = []; page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    diagnostics.page(page);
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await load();
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await browser?.close(); await server?.close(); });
+  afterAll(async () => { await browser?.close(); await server?.close(); diagnostics.finish(); });
 
   it("curve editor Android Back confirms discard, failure retains input/DB, retry refreshes Calculate without changing draft", async () => {
     const before = await draft();

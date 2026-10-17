@@ -4,6 +4,9 @@ import react from "@vitejs/plugin-react";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
+import { browserDiagnostics } from "./helpers/browserDiagnostics";
+import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
+const diagnostics = browserDiagnostics("phase7dInteraction");
 
 // Reuse an existing browser runtime; no project dependency installation or upgrade.
 const require = createRequire(import.meta.url);
@@ -21,7 +24,8 @@ let errors: string[];
 
 describe("Phase 7D real Chromium DOM interactions", () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-phase7d", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0 } });
+    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-phase7d", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
+    diagnostics.server(server);
     await server.listen();
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/interaction.html`;
     browser = await playwright().chromium.launch({ headless: true });
@@ -29,18 +33,24 @@ describe("Phase 7D real Chromium DOM interactions", () => {
   beforeEach(async () => {
     errors = [];
     page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    diagnostics.page(page);
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await page.goto(url, { timeout: 60000 }); await page.waitForSelector('[data-ready="true"]', { timeout: 60000 });
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await browser?.close(); await server?.close(); });
+  afterAll(async () => { await browser?.close(); await server?.close(); diagnostics.finish(); });
   async function focusId() { return page.evaluate(() => document.activeElement?.id); }
 
   it("opens with focus in body; Tab/Shift+Tab wrap, and background programmatic focus is contained", async () => {
+    diagnostics.mark("focus-test-start");
     await page.click("#trigger"); expect(await focusId()).toBe("open-confirm");
+    diagnostics.mark("initial-focus-pass");
     await page.focus("#last-control"); await page.keyboard.press("Tab"); expect(await page.evaluate(() => document.activeElement?.className)).toBe("sheet-close");
+    diagnostics.mark("tab-wrap-pass");
     await page.keyboard.press("Shift+Tab"); expect(await focusId()).toBe("last-control");
+    diagnostics.mark("shift-tab-wrap-pass");
     await page.evaluate(() => document.getElementById("background")!.focus()); expect(await focusId()).toBe("open-confirm");
+    diagnostics.mark("background-focus-contained-pass");
   });
   it("explicit initial focus wins and empty sheet falls back to close", async () => {
     await page.click("#explicit-trigger"); expect(await focusId()).toBe("editor-input"); await page.keyboard.press("Escape");

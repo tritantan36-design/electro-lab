@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
+import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
 import type { StandardCurve } from "@/src/types/domain";
 import { mkdirSync } from "node:fs";
 
@@ -23,7 +24,7 @@ let errors: string[];
 
 describe("Phase 7E real application workflow", () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-phase7e", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0 } });
+    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-phase7e", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
     await server.listen(); url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
     browser = await playwright().chromium.launch({ headless: true });
   }, 30000);
