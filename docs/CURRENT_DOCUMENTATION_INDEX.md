@@ -2,6 +2,8 @@
 
 ## 当前导航 — A08 / 2026-10-10
 
+2026-10-17：[1.0.62/vc63 pre-release前置阻塞](1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md)。mandatory fresh安全脚本存在项目外临时路径，与AGENTS约束冲突；等待独立最小修复授权。未提升版本、未生成RC，现有Stable不变。
+
 2026-10-16 feature evidence：[实验速查功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)（初始证据）、[检测试剂卡片整合报告](EXPERIMENT_QUICK_REFERENCE_DETECTION_CARD_CONSOLIDATION_REPORT.md)、[常用电解液配方报告](EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md)。当前为四类静态只读内容与两层返回，新增500 mL常用电解液，NMR 保持合并为“环己酮肟NMR定量”；不更新冻结 Stable authority，不重开 A08/A10/A11。
 
 Post-A08 一次性历史残留卫生：见 [cleanup report](HISTORICAL_RESIDUAL_CLEANUP_REPORT.md)、[inventory](HISTORICAL_RESIDUAL_CLEANUP_INVENTORY.md)、[exact delete manifest](HISTORICAL_RESIDUAL_DELETE_MANIFEST.md)。仅清理无引用的生成缓存，不更改当前工程/Stable authority 或重开技术阶段。
