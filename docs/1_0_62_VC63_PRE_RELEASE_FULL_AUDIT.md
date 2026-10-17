@@ -83,3 +83,27 @@ Offline recovery仍DEFERRED/PENDING/NOT VERIFIED；不宣称public/immutable dis
 该修复不在本次“任何阶段失败即STOP，不顺手修完继续发版”的权限内，因此本轮仅提交docs阻塞记录。该docs-only commit实际身份可用 `git log -1 --format=%H -- docs/1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md` 查询；开发source保持第2节值，不覆盖冻结Stable provenance。
 
 后续Owner另行授权“修复”：见 [定向路径修复报告](SECURITY_FRESH_WORKSPACE_PATH_REMEDIATION_REPORT.md)。原阻塞证据保留；修复提交后重新从clean基线启动验证，不将路径测试通过替代fresh安全/完整RC门禁。
+
+## 16. Resumed audit — 2026-10-17 / RC62-TEST-01 STOP
+
+本节是修复后的新执行记录；第1–15节保留第一次前置检查的历史含义，不代表本次仍未执行fresh安全验证。
+
+- Clean执行HEAD：`28af8eda49a35fb752a71a667f028191ad03d1d9`。
+- Canonical source：`6ce4690bb049de4bb4305bd3d6a004eca6d3ef5f16156bad8b896cece2d64d74`。
+- RC62-PATH-01已修复并实跑：独立fresh安装、源码/补丁身份、current/fresh各32项安全测试、Git清理全部通过。安全证据：`.release-work/security-exception-wV8PxU/RESULT.json`、`fresh-receipt.json`、`fresh-install.log`及四份audit JSON。
+- 安全结论仅 **CONDITIONAL PASS**：rootFull exit1，单个允许的GHSA-vfj7-8cjw-p6xm传播产生8个High affected entries；其余三个audit exit0/zero。未改政策或指纹，非audit clean。
+- 旧签名readiness实际exit0 / `LEGACY SIGNING CONTINUITY VERIFIED`，未启用新RSA。
+- `npm test -- --maxWorkers=2` 实际exit1；74文件：70 PASS / 4 FAIL；943测试：939 PASS / 4 FAIL；2026-10-17 11:04:52启动，253.12s。无skip/only、timeout放宽或断言更改。
+
+| 失败用例 | 实际错误位置 / 类型 |
+| --- | --- |
+| auditRemediationPhase1Browser / A05 date-only save/reopen is stable in Asia/Shanghai | line33，product.html的page.goto等待load超过30000ms |
+| calculateManagementWorkflow / curve editor Android Back confirms discard, failure retains input/DB, retry refreshes Calculate without changing draft | line22/54，management.html的page.goto等待load超过30000ms |
+| reactionTemplateManagement / every canonical template 'no3-to-nh3' keeps definitions read-only and Cancel/Android Back writes nothing | line64，reactionTemplates.html的page.goto等待load超过30000ms |
+| phase7dInteraction / opens with focus in body; Tab/Shift+Tab wrap, and background programmatic focus is contained | line39，用例超过原定5000ms |
+
+三个失败发生在浏览器fixture加载阶段，另一个是交互用例超时；日志没有证明科学公式、DB或日期断言错误，也不能据此认定只是环境抖动。确切超时根因尚未确定。未重跑挑选成功结果替代本次完整失败。
+
+按原文档“任何阶段失败即STOP”停止：不继续版本提升、Web/Mobile/Android/Release构建或RC manifest/archive；本轮完整产品审计未完成，不能宣称no P0/P1或RC PASS。修复前的lint/typecheck PASS只属于路径修复验证，不冒充恢复后全套门禁完成。
+
+最小后续建议：单独调查这四项浏览器加载/交互超时（保留失败证据、原并发/超时/断言），区分运行环境与可复现产品问题；有明确根因后再限定修复范围，最后从clean基线重新跑全部canonical gates。当前开发版本及Local Stable仍1.0.61/vc62；无APK生成、版本/签名/依赖/计算/schema/UI修改，无promotion/tag/push；offline recovery PENDING/NOT VERIFIED。

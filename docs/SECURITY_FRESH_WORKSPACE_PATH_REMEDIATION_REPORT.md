@@ -27,3 +27,11 @@ AGENTS.md's historical dirname(root) warning is replaced by the now-operative pa
 The precise repair commit is discoverable with `git log -1 --format=%H -- scripts/security-workspace.mjs`; do not prefill a future SHA. After clean commit, resume the RC pre-audit from actual new HEAD/source and perform live/fresh verification. Any new audit/advisory/install/security failure still stops the release workflow; do not silently widen this repair into policy/dependency remediation.
 
 Current Local Stable remains1.0.61/vc62 / `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`, offline recovery PENDING/NOT VERIFIED. No promotion/tag/push.
+
+## Post-commit execution — 2026-10-17
+
+Repair commit: `28af8eda49a35fb752a71a667f028191ad03d1d9`; clean source digest `6ce4690bb049de4bb4305bd3d6a004eca6d3ef5f16156bad8b896cece2d64d74`.
+
+Actual `node scripts/check-security-exceptions.mjs` exit0, governance **CONDITIONAL PASS**, evidence `.release-work/security-exception-wV8PxU/RESULT.json`. Root full audit exit1 retains eight High affected entries from the single permitted advisory `GHSA-vfj7-8cjw-p6xm`; root omit-dev and both tooling audits exit0/zero. Live advisory/registry, independent fresh npm ci, installed patch identity and both current/fresh32-test security suites passed. Fresh checkout `.release-work/sf-Pj62z9/checkout` was removed by Git and its private scratch cleaned; no new registration remained. This is not audit clean or zero vulnerabilities.
+
+Existing legacy signing readiness also returned `LEGACY SIGNING CONTINUITY VERIFIED` (exit0); no key/signing change. Subsequent canonical full product test run failed: 939 PASS / 4 FAIL, 74 files, 253.12s. The four failures and release STOP are recorded in the pre-release audit's section16. Path remediation and its live/fresh execution are complete; overall RC preparation is **BLOCKED**, not PASS. No further fixes or build were attempted after this failure.
