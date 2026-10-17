@@ -39,7 +39,7 @@ describe('Phase 7F release governance', () => {
     expect(preflight).toContain('manifest.sourceDigestFormat !== embedded.sourceDigestFormat');
   });
   it('canonical appMeta, real Android source reference and package/lock metadata align', () => {
-    expect(versions).toMatchObject({ appVersion: '1.0.61', versionCode: 62 });
+    expect(versions).toMatchObject({ appVersion: '1.0.62', versionCode: 63 });
     expect(checkVersions(versions, readFileSync('android/app/build.gradle', 'utf8'), pkg, lock)).toEqual([]);
     expect(pkg.version).toBe('0.1.0');
     expect(pkg.electrocatalysisRelease.versionSource).toBe('src/config/appMeta.ts');
