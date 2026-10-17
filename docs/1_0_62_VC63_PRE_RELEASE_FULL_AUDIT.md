@@ -1,4 +1,6 @@
-# 1.0.62 / vc63 Pre-Release Full Audit — BLOCKED BEFORE EXECUTION
+# 1.0.62 / vc63 Pre-Release Full Audit — Execution Journal
+
+Current decision — 2026-10-17: **PRE-RELEASE AUDIT PASS**, after separately authorized RC62-PATH-01 and RC62-TEST-01 repairs. See section17 for new clean full-gate evidence. Sections1–16 retain the original blocked/failed runs; they are not overwritten or used as PASS evidence. Version bump/RC/owner acceptance are subsequent gates, not certified by this audit.
 
 2026-10-17 · Prerequisite inspection only. **NOT AN AUDIT PASS / NO RC GENERATED**.
 
@@ -107,3 +109,18 @@ Offline recovery仍DEFERRED/PENDING/NOT VERIFIED；不宣称public/immutable dis
 按原文档“任何阶段失败即STOP”停止：不继续版本提升、Web/Mobile/Android/Release构建或RC manifest/archive；本轮完整产品审计未完成，不能宣称no P0/P1或RC PASS。修复前的lint/typecheck PASS只属于路径修复验证，不冒充恢复后全套门禁完成。
 
 最小后续建议：单独调查这四项浏览器加载/交互超时（保留失败证据、原并发/超时/断言），区分运行环境与可复现产品问题；有明确根因后再限定修复范围，最后从clean基线重新跑全部canonical gates。当前开发版本及Local Stable仍1.0.61/vc62；无APK生成、版本/签名/依赖/计算/schema/UI修改，无promotion/tag/push；offline recovery PENDING/NOT VERIFIED。
+
+## 17. Clean resumed audit — PRE-RELEASE AUDIT PASS
+
+Owner另行授权调查/根因修复，见 [RC62-TEST-01报告](RC62_TEST_01_BROWSER_TIMEOUT_INVESTIGATION.md)。实际clean HEAD `13341ef4f199a3fc4e726f764375715777ba2fa5`，source `0acbbcd279e6110b25d6d428d0493d0b585f7520d74420021f0c72f337dc140c`。只修测试Vite监听范围，科学/业务/数据/UI、依赖、版本、签名及例外政策未改。原失败证据保留。以下均为本次新执行，不挪用旧PASS：
+
+- 完整canonical测试：75文件/945项全部PASS，maxWorkers=2，106.79s；全部原断言及timeout不变。Lint/typecheck/diff-check PASS；Web/Mobile/Capacitor sync/Android Debug全部exit0，Gradle34s。日志 `outputs/rc62-test-01/clean-*.log`。未构建Release，Debug不是RC或Stable。
+- 科学抽查：bestCondition按保存时完整条件分组，descriptive使用样本SD，n=1 sd=null；electrolyteComparison比较各完整条件均值而非混组；insightsViewModel先筛电解液，再聚合/排名，各材料选最佳完整条件Mean FE而非最佳单条。insightsBestCondition A1–A5及统计/Insights相关全量回归通过。
+- 标曲：resolveCalculationCurve显式ID精确匹配，invalid/类型/峰位错误返回null，无内置fallback；无ID仅取有效当前曲线，肟默认1.35，1.35/1.95隔离。useElectroLab预览、replicate计算和saveExperiment复用同一resolved curve/result。curveVersionedEditing真实事务失败回滚及峰位隔离、auditRemediationPhase1Browser保存/日期/非法派生回归通过。
+- 模板/记录/实验速查：真实浏览器模板只读定义、取消/返回不写入、未来默认不重写旧草稿/历史均通过；Records和本地日期测试通过。实验速查四入口、只读/无持久化、500mL/100%及全部Na/K配方、NMR合并/最新流程均有当前测试覆盖；Owner既有内容验收保留，不转移给尚未生成RC。
+- 持久化/恢复：orchestration的busy guard、pause/snapshot/replace/settings/sync和失败补偿，restore的五表RW清空/写入/count校验保持原位。backup、phase7aHardening、phase7cPersistence全通过，包含真实事务故障后五表/UI不变、pause/drain顺序、settings/DB/UI补偿、duplicate restore、当前/历史roundtrip。无schema/backup payload变更。
+- Android/Back：phase7dInteraction、Calculate管理返回、模板返回、phase7e工作流全通过，focus/Tab/Shift+Tab/背景焦点约束原断言不变；实际Android Debug编译通过，不声称新包真机验收。
+- 新fresh安全：`.release-work/security-exception-vXiCij/RESULT.json`，clean13341ef/0acbbcd来源；独立npm ci、补丁身份、current/fresh各32项安全回归、Git worktree安全清理通过。rootFull真实exit1，仅政策允许单advisory/8High propagation，其余三audit exit0/zero；结论严格为 **CONDITIONAL PASS under current verified-backport policy**，不是audit clean。政策及所有security identity未修改。
+- 旧签名readiness实际exit0 / LEGACY SIGNING CONTINUITY VERIFIED；未启用inactive RSA，未重签现有包。106个protected路径/hash全部未变，包括现有Stable APK/manifest/archive、authority/LATEST_STABLE、root/tooling锁/依赖、appMeta及签名/安全/发布政策。
+
+审计范围内未发现未解决P0/P1、科学/DB/persistence/备份恢复回归；原两项阻塞均解决，所有functional gates PASS，安全满足当前治理、签名就绪、Stable不变，故 **PRE-RELEASE AUDIT PASS / MAY ENTER AUTHORIZED VERSION BUMP**。不扩大为穷尽性无缺陷保证。现版本仍1.0.61/vc62；仅下一步允许appMeta提升1.0.62/vc63并从新clean提交重跑门禁。Offline recovery保持PENDING/NOT VERIFIED，不宣称public/immutable readiness。

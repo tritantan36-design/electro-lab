@@ -2,7 +2,7 @@
 
 ## 当前导航 — A08 / 2026-10-10
 
-2026-10-17：[1.0.62/vc63 pre-release审计](1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md#16-resumed-audit--2026-10-17--rc62-test-01-stop)、[fresh路径修复](SECURITY_FRESH_WORKSPACE_PATH_REMEDIATION_REPORT.md)。路径修复已提交并实跑live/fresh安全验证CONDITIONAL PASS；后续完整943项测试939 PASS / 4个浏览器超时FAIL，按门禁STOP。RC62-PATH-01已解决，RC62-TEST-01待调查；未提升版本、未生成RC，现有Stable不变。
+2026-10-17：[pre-release审计第17节](1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md#17-clean-resumed-audit--pre-release-audit-pass) PASS；[RC62-TEST-01根因修复](RC62_TEST_01_BROWSER_TIMEOUT_INVESTIGATION.md)已解决，Vite不再监听历史scratch/cache，原断言/timeout/并发不变。Clean13341ef完整75文件/945测试及全部工程构建门通过，fresh安全CONDITIONAL PASS、legacy signer readiness PASS；恢复获准的1.0.62/vc63 RC准备，尚未bump/Release/RC，现有Stable不变。原FAIL保留，见报告历史节及outputs/rc62-test-01。
 
 2026-10-16 feature evidence：[实验速查功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)（初始证据）、[检测试剂卡片整合报告](EXPERIMENT_QUICK_REFERENCE_DETECTION_CARD_CONSOLIDATION_REPORT.md)、[常用电解液配方报告](EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md)。当前为四类静态只读内容与两层返回，新增500 mL常用电解液，NMR 保持合并为“环己酮肟NMR定量”；不更新冻结 Stable authority，不重开 A08/A10/A11。
 

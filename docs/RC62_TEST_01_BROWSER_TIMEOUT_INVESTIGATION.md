@@ -43,3 +43,13 @@ Classification: **A confirmed** (fixture watcher scope / server event-loop starv
 Canonical lint/typecheck/diff-check PASS during targeted phase. These are not a clean full-gate certification. Next: exact commit, verify clean baseline, rerun canonical tests with maxWorkers=2, lint/typecheck/diff, Web/Mobile/sync/Android Debug and fresh security/signing checks. Only all full gates PASS may reopen 1.0.62/vc63 RC preparation; no version bump/APK/Stable promotion has occurred at this commit.
 
 Current Stable1.0.61/vc62 remains SHA256 `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`; offline recovery PENDING/NOT VERIFIED. No tag/push/public distribution.
+
+## Clean full-gate result — RC62-TEST-01 RESOLVED
+
+Clean repair HEAD `13341ef4f199a3fc4e726f764375715777ba2fa5`, source `0acbbcd279e6110b25d6d428d0493d0b585f7520d74420021f0c72f337dc140c`. `clean-full-tests.log`: **75 files / 945 tests PASS**, 106.79s, original maxWorkers=2; diagnostics off, no parallel build during tests. `clean-lint.log`, `clean-typecheck.log`, `clean-build.log`, `clean-build-mobile.log`, `clean-android-debug.log`: canonical commands exit0, including Capacitor sync and assembleDebug (34s). Diff-check PASS, worktree/index clean. Existing plugin-timing/chunk>500k/route-unknown/flatDir/Gradle-deprecation warnings retained, not waived or threshold-adjusted.
+
+`unchanged-contracts.log`: TypeScript AST comparison against ce565e5 confirms every existing expectation call and numeric literal (including deadlines/test data) unchanged in all five suites; vitest.config.ts/package.json unchanged. This is additional preservation evidence, not replacement for actual full execution.
+
+Fresh security evidence `.release-work/security-exception-vXiCij/RESULT.json` / `clean-security.log`: actual exit0, **CONDITIONAL PASS**; rootFull exit1 / exact single advisory / 8 High affected entries, other three audits exit0/zero; new independent install and both32-test suites PASS on this exact HEAD/source. Legacy signing readiness exit0 / LEGACY SIGNING CONTINUITY VERIFIED. All106 protected snapshot files still byte-identical after these gates. No product or governance policy change.
+
+Release blocker resolved; only now resume owner-authorized RC preparation. This result does not certify a future bumped version, Release APK or device acceptance; those gates remain separate. Original failures and diagnostic selection logs remain intact.
