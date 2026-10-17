@@ -2,6 +2,8 @@
 
 Current decision — 2026-10-17: **PRE-RELEASE AUDIT PASS**, after separately authorized RC62-PATH-01 and RC62-TEST-01 repairs. See section17 for new clean full-gate evidence. Sections1–16 retain the original blocked/failed runs; they are not overwritten or used as PASS evidence. Version bump/RC/owner acceptance are subsequent gates, not certified by this audit.
 
+Subsequent state: authorized version bump completed, but new1.0.62/vc63 tests encounter RC62-VERSION-01 (test hardcodes1.0.61/vc62). **RC PREPARATION BLOCKED / NO RELEASE RC**; see [preparation report](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md). The section17 pre-version audit PASS is not transferred to this failed new-version gate.
+
 2026-10-17 · Prerequisite inspection only. **NOT AN AUDIT PASS / NO RC GENERATED**.
 
 ## 1. Executive Summary
