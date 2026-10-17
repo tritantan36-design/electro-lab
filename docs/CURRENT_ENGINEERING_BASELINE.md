@@ -43,7 +43,7 @@ Offline recovery 未验证，不能宣称 public / immutable Stable distribution
 
 ## Next action
 
-2026-10-17 RC前置检查：1.0.62/vc63准备在版本提升前BLOCKED，原因是mandatory fresh安全脚本将checkout建于main的同级目录，与AGENTS边界冲突；需另行最小路径修复，未运行该脚本、未bump/build/Release/promotion。见 [pre-release阻塞报告](1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md)。现有功能完成及Stable身份不变；该阻塞不代表产品/科学回归已检出或新RC门禁已通过。
+2026-10-17 RC前置检查：最初因mandatory fresh安全脚本将checkout建于main同级目录而BLOCKED。Owner已另行授权[最小路径修复](SECURITY_FRESH_WORKSPACE_PATH_REMEDIATION_REPORT.md)，14项路径回归及原安全/签名测试共123项、lint/typecheck通过；fresh工作目录改至项目内，所有安全身份和门不变。须从修复后clean基线重新执行live/fresh及完整RC审计；尚未bump/build Release/promotion。原[阻塞报告](1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md)保留，路径修复不等于RC安全门已通过。
 
 2026-10-16 开发增量：Settings → 实验速查（四类静态只读内容、两层导航；新增常用电解液配方，固定500 mL/100%纯度；两个 NMR 入口保持合并为“环己酮肟NMR定量”，峰位速查仅一份），不接入计算、记录、模板、偏好或备份。初始执行基线/门禁见 [功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)，新配方及质量修正见 [常用电解液报告](EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md)；冻结 Stable provenance、A08/A10/A11 与 offline recovery 状态不变。此为开发源码功能，不代表既有 Stable APK 已含该功能。
 

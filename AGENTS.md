@@ -27,8 +27,11 @@ diagnostic outputs, release scratch and build/artifact copies.
 - Git worktrees must be moved/removed through Git after checking status; never
   delete a directory blindly or leave worktree registration pointing to nowhere.
 
-Known legacy incompatibility: `scripts/check-security-exceptions.mjs` currently
-creates fresh worktrees in `dirname(root)`. Calling it against the main repository
-violates this boundary. It must not be run from main unchanged; separately scoped
-remediation is required before that workflow. No security script/policy is changed
-by this workspace organization.
+Owner-authorized remediation — 2026-10-17: fresh security worktrees are created
+only in this project's `.release-work/sf-*/checkout`, with project-local process
+TEMP/TMP/npm caches. The workspace helper rejects reparse points, replaced
+directories and escaping paths. Git must remove a verified clean checkout before
+its private scratch directory is deleted; unexpected worktrees are preserved.
+The earlier `dirname(root)` incompatibility is historical. This path-only repair
+does not change or waive any security policy, live/fresh audit, independent install,
+patch fingerprint, 32-test security suite, signing or release prerequisite.

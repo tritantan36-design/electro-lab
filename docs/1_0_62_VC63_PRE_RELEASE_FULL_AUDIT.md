@@ -81,3 +81,5 @@ Offline recovery仍DEFERRED/PENDING/NOT VERIFIED；不宣称public/immutable dis
 建议另行授权一个最小修复任务：只将fresh工作目录改为本项目`.release-work/`内部，保留/加强realpath、reparse/path containment及cleanup检查，保持独立安装、clean/source身份、live元数据、全部安全回归和四audit门不变；不改例外policy/hash/图谱/补丁/锁/签名/版本，不接受bypass。增加路径和清理边界回归后精确提交，重新从clean基线启动本轮RC流程。
 
 该修复不在本次“任何阶段失败即STOP，不顺手修完继续发版”的权限内，因此本轮仅提交docs阻塞记录。该docs-only commit实际身份可用 `git log -1 --format=%H -- docs/1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md` 查询；开发source保持第2节值，不覆盖冻结Stable provenance。
+
+后续Owner另行授权“修复”：见 [定向路径修复报告](SECURITY_FRESH_WORKSPACE_PATH_REMEDIATION_REPORT.md)。原阻塞证据保留；修复提交后重新从clean基线启动验证，不将路径测试通过替代fresh安全/完整RC门禁。

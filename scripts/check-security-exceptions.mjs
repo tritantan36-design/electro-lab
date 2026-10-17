@@ -1,15 +1,16 @@
 import { spawnSync, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RELEASE_AUDIT_COMMANDS } from './check-drizzle-toolchain.mjs';
 import { readGit, readVersions, sourceDigest } from './release-metadata.mjs';
 import { ADVISORY, AUDIT_NAMES, approvedException, objectDigest, readJson, readSecurityPolicy, patchIdentity, evaluateSecurityException, digest, projectIdentity } from './security-exception-policy.mjs';
+import { securityScratchRoot, createFreshSecurityWorkspace, validateFreshSecurityWorkspace, removeFreshSecurityWorkspace } from './security-workspace.mjs';
 
-export function runSecurityAudits(root, evidence) {
+export function runSecurityAudits(root, evidence, environment = process.env) {
   const results = {};
   RELEASE_AUDIT_COMMANDS.forEach((command, index) => {
-    const result = spawnSync(command + ' --json', { cwd: root, shell: true, encoding: 'utf8', timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
+    const result = spawnSync(command + ' --json', { cwd: root, shell: true, encoding: 'utf8', timeout: 60000, maxBuffer: 4 * 1024 * 1024, env: environment });
     if (evidence) {
       writeFileSync(join(evidence, AUDIT_NAMES[index] + '.audit.json'), result.stdout ?? '');
       writeFileSync(join(evidence, AUDIT_NAMES[index] + '.stderr.log'), result.stderr ?? '');
@@ -26,9 +27,9 @@ function fetchPublicJson(url) {
   if (result.status !== 0 || result.error) throw new Error('Live advisory/registry unavailable; exception cannot be verified');
   return JSON.parse(result.stdout);
 }
-export function runSecuritySuite(root, evidence) {
+export function runSecuritySuite(root, evidence, environment = process.env) {
   const result = spawnSync(process.execPath, [join(root, 'node_modules/vitest/vitest.mjs'), 'run', 'src/tests/bracesSecurityPatch.test.ts'], {
-    cwd: root, encoding: 'utf8', timeout: 90000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, FORCE_COLOR: '0' },
+    cwd: root, encoding: 'utf8', timeout: 90000, maxBuffer: 4 * 1024 * 1024, env: { ...environment, FORCE_COLOR: '0' },
   });
   if (evidence) writeFileSync(join(evidence, 'security-suite.log'), (result.stdout ?? '') + '\n' + (result.stderr ?? ''));
   return { exitCode: result.status ?? 1, testsPassed: /Tests\s+32 passed\s+\(32\)/.test(result.stdout ?? '') ? 32 : 0,
@@ -37,21 +38,25 @@ export function runSecuritySuite(root, evidence) {
 export function runFreshSecurityValidation(root, policy, evidence) {
   const git = readGit(root), expectedSource = sourceDigest(root);
   if (!git.gitAvailable || git.gitDirty) throw new Error('Exception fresh verification requires clean known source');
-  const parent = realpathSync(dirname(root));
-  const base = mkdtempSync(join(parent, '.electro-security-fresh-'));
-  const checkout = join(base, 'checkout');
-  if (dirname(realpathSync(base)) !== parent || resolve(checkout) !== join(base, 'checkout')) throw new Error('Unsafe temporary checkout target');
+  const workspace = createFreshSecurityWorkspace(root);
+  const { base, checkout } = workspace;
   let added = false;
   try {
+    const temp = join(base, 'tmp'), cache = join(base, 'npm-cache');
+    mkdirSync(temp); mkdirSync(cache);
+    const environment = { ...process.env, TEMP: temp, TMP: temp, npm_config_cache: cache };
+    validateFreshSecurityWorkspace(workspace);
     execFileSync('git', ['worktree', 'add', '--detach', checkout, git.gitCommit], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
     added = true;
+    validateFreshSecurityWorkspace(workspace);
     const install = spawnSync('npm ci --include=dev --fetch-timeout=30000 --fetch-retries=1 --no-fund', {
-      cwd: checkout, shell: true, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024,
+      cwd: checkout, shell: true, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024, env: environment,
     });
     writeFileSync(join(evidence, 'fresh-install.log'), (install.stdout ?? '') + '\n' + (install.stderr ?? ''));
     if (install.status !== 0 || install.error) throw new Error('Fresh npm ci failed; exception invalid');
     if (realpathSync(join(checkout, 'node_modules')) !== join(checkout, 'node_modules')) throw new Error('Fresh dependency installation is not independent');
-    const identity = patchIdentity(checkout, policy), security = runSecuritySuite(checkout, evidence);
+    validateFreshSecurityWorkspace(workspace);
+    const identity = patchIdentity(checkout, policy), security = runSecuritySuite(checkout, evidence, environment);
     const freshGit = readGit(checkout), freshSource = sourceDigest(checkout);
     if (security.exitCode !== 0 || security.testsPassed !== 32 || freshGit.gitDirty || freshGit.gitCommit !== git.gitCommit || freshSource !== expectedSource) throw new Error('Fresh integrity/security/source validation failed');
     const rawDirectory = join(checkout, '.release-work');
@@ -61,19 +66,21 @@ export function runFreshSecurityValidation(root, policy, evidence) {
     writeFileSync(join(evidence, 'fresh-receipt.json'), JSON.stringify(receipt, null, 2));
     return receipt;
   } finally {
+    validateFreshSecurityWorkspace(workspace);
     if (added) {
       const cleanupGit = readGit(checkout);
       if (realpathSync(checkout) !== checkout || dirname(checkout) !== base || cleanupGit.gitCommit !== git.gitCommit || cleanupGit.gitDirty) throw new Error('Unexpected temporary checkout change; preserve it for review');
       execFileSync('git', ['worktree', 'remove', '--force', checkout], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
     }
-    if (realpathSync(base) !== base || dirname(base) !== parent) throw new Error('Unsafe cleanup target');
-    rmSync(base, { recursive: true, force: true });
+    removeFreshSecurityWorkspace(workspace);
   }
 }
 export function checkSecurityExceptions(root = process.cwd(), auditReceipts) {
-  mkdirSync(join(root, '.release-work'), { recursive: true });
-  const evidence = mkdtempSync(join(root, '.release-work/security-exception-'));
-  const audits = auditReceipts ?? runSecurityAudits(root, evidence);
+  const evidence = mkdtempSync(join(securityScratchRoot(root), 'security-exception-'));
+  const temp = join(evidence, 'tmp'), cache = join(evidence, 'npm-cache');
+  mkdirSync(temp); mkdirSync(cache);
+  const environment = { ...process.env, TEMP: temp, TMP: temp, npm_config_cache: cache };
+  const audits = auditReceipts ?? runSecurityAudits(root, evidence, environment);
   let result;
   try {
     const counts = audits.rootFull.audit?.metadata?.vulnerabilities;
@@ -88,7 +95,7 @@ export function checkSecurityExceptions(root = process.cwd(), auditReceipts) {
       const latest = fetchPublicJson('https://registry.npmjs.org/braces/latest');
       writeFileSync(join(evidence, 'live-advisory.json'), JSON.stringify(advisory, null, 2));
       writeFileSync(join(evidence, 'registry-latest.json'), JSON.stringify(latest, null, 2));
-      const security = runSecuritySuite(root, evidence);
+      const security = runSecuritySuite(root, evidence, environment);
       const git = readGit(root), sourceSha256 = sourceDigest(root);
       const fresh = runFreshSecurityValidation(root, policy, evidence);
       result = evaluateSecurityException({ policy, audits, patch, advisory, latestVersion: latest.version, security, fresh, git, sourceSha256, versions: readVersions(root), project: projectIdentity(root) });
