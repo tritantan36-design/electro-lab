@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-18：[历史 Stable metadata-only 兼容修复](RETIRED_STABLE_METADATA_COMPATIBILITY.md)已获 owner 授权；删除 1.0.59 APK 后保留原历史 PASS 证据，不把缺失二进制当作当前可验证 Stable。当前仍是晋升前状态，后续实际结果另记。
+
 ## 当前导航 — A08 / 2026-10-10
 
 2026-10-18 本轮收尾：owner 已授权撤回中断前的阶段 4 增量，只提交阶段 1–3 工具修复，再从 clean baseline 执行完整工程门及现有冻结 RC 验证。[本轮执行报告](../outputs/toolchain-closeout/REPORT.md)记录实际 commit、source digest、逐门结果及 STOP/验收出口；不重新制作 RC、不晋升 Stable，不改正式 authority/LATEST_STABLE。下方“未提交”等叙述是此前阶段快照。

@@ -64,10 +64,64 @@ function fixture() {
   const authorityPath = join(root, 'docs/LOCAL_STABLE_AUTHORITY.json'); put(authorityPath, authority);
   for (const name of ['INDEX.md', 'CATALOG.json', 'LATEST_STABLE.json', 'LATEST_DEBUG.json']) put(join(destination, name), `prior-${name}`);
   const prior = () => ['INDEX.md', 'CATALOG.json', 'LATEST_STABLE.json', 'LATEST_DEBUG.json'].map(name => readFileSync(join(destination, name), 'utf8'));
-  return { root, destination, authority, authorityPath, prior, rc };
+  return { root, destination, authority: { ...authority, historicalStable }, authorityPath, prior, rc };
 }
 
 describe('canonical Stable collector regression (isolated filesystem)', () => {
+  function retiredFixture() {
+    const f = fixture(); collectApks(f.root);
+    const old = f.authority.historicalStable;
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    const record = catalog.artifacts.find((r: { apkSha256: string }) => r.apkSha256 === old.apkSha256);
+    // A genuine production receipt retains embedded provenance. Our native
+    // fixture has no embedded legacy ZIP, so supply that frozen identity here.
+    const manifest = JSON.parse(readFileSync(old.manifestFile, 'utf8'));
+    put(record.deliveryRecord, { ...JSON.parse(readFileSync(record.deliveryRecord, 'utf8')), gitCommit: manifest.gitCommit, sourceSha256: manifest.sourceSha256 });
+    const receipt = readFileSync(record.deliveryRecord);
+    const ref = { apkSha256: old.apkSha256, archivePath: old.archivePath,
+      archiveIndexSha256: old.archiveIndexSha256, manifestSha256: old.manifestSha256,
+      deliveryRecord: record.deliveryRecord, receiptSha256: sha256(receipt) };
+    const next = { ...f.authority, historicalStable: undefined as typeof old | undefined, retiredStable: [ref] };
+    put(f.authorityPath, next); unlinkSync(old.apkFile);
+    return { ...f, old, record, receipt, ref, next };
+  }
+  it('preserves explicitly pinned accepted Stable metadata after owner-authorized binary retirement, without granting current authority', () => {
+    const f = retiredFixture(); collectApks(f.root); collectApks(f.root);
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    expect(catalog.stableAuthoritySha256).toBe(f.authority.apkSha256);
+    expect(catalog.historicalStable).toEqual([]);
+    expect(catalog.artifacts.some((r: { apkSha256: string }) => r.apkSha256 === f.old.apkSha256)).toBe(false);
+    expect(catalog.unavailableHistoricalRecords).toContainEqual(expect.objectContaining({ apkSha256: f.old.apkSha256,
+      artifactAvailable: false, historicalDeviceAcceptance: 'DEVICE ACCEPTANCE PASS (historical evidence only)',
+      stableStatus: 'RETIRED HISTORICAL STABLE / BINARY ABSENT / NOT REVERIFIED' }));
+    expect(readFileSync(f.record.deliveryRecord)).toEqual(f.receipt);
+    expect(existsSync(f.old.apkFile)).toBe(false);
+  });
+  it.each(['unanchored', 'receipt', 'index', 'manifest', 'identity', 'acceptance', 'inventory', 'duplicate', 'current', 'previous', 'escape'])
+    ('rejects retired metadata damage before publishing: %s', (damage) => {
+      const f = retiredFixture(), before = f.prior();
+      if (damage === 'unanchored') f.next.retiredStable = [];
+      if (damage === 'receipt') put(f.record.deliveryRecord, { ...JSON.parse(f.receipt.toString()), deviceAcceptance: 'PASS' });
+      if (damage === 'index') put(join(f.old.archivePath, 'ARCHIVE_INDEX.json'), '{}');
+      if (damage === 'manifest') put(f.old.manifestFile, '{}');
+      if (damage === 'identity') {
+        put(f.record.deliveryRecord, { ...JSON.parse(f.receipt.toString()), certificateSha256: 'f'.repeat(64) });
+        f.ref.receiptSha256 = sha256(readFileSync(f.record.deliveryRecord));
+      }
+      if (damage === 'acceptance' || damage === 'inventory') {
+        const file = join(f.old.archivePath, 'ARCHIVE_INDEX.json'), index = JSON.parse(readFileSync(file, 'utf8'));
+        if (damage === 'acceptance') index.deviceAcceptance.artifactSha256 = 'f'.repeat(64);
+        else index.copiedFiles = [{ file: 'evidence.json', sha256: 'f'.repeat(64) }];
+        put(file, index); f.ref.archiveIndexSha256 = sha256(readFileSync(file));
+      }
+      if (damage === 'duplicate') f.next.retiredStable.push(f.ref);
+      if (damage === 'current') { f.next.apkSha256 = f.ref.apkSha256; }
+      if (damage === 'previous') { f.next.historicalStable = f.old; }
+      if (damage === 'escape') f.ref.archivePath = join(f.root, '..');
+      put(f.authorityPath, f.next);
+      expect(() => collectApks(f.root)).toThrow();
+      expect(f.prior()).toEqual(before);
+    });
   it('accepts known historical unverified wording without rewriting frozen receipt bytes', () => {
     const f = fixture(); collectApks(f.root);
     const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));

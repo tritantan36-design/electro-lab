@@ -4,7 +4,7 @@ import { resolve, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inspectApk, findAapt, sha256, sourceDigest, readGit, readVersions } from './release-metadata.mjs';
 import { runSigner, inspectReleaseSignature } from './release-rotation.mjs';
-import { loadVerifiedStableArchives } from './stable-artifact.mjs';
+import { loadVerifiedStableArchives, verifyRetiredStableReceipt } from './stable-artifact.mjs';
 import { publishDelivery, validateDeliveryReceipt } from './delivery-publication.mjs';
 
 export function categoryFor(apk, verifiedStableHashes = new Set()) {
@@ -142,10 +142,11 @@ export function collectApks(root = process.cwd(), mode = '--collect') {
     const bytes = readFileSync(file), receipt = JSON.parse(bytes.toString('utf8'));
     if (groups.has(receipt.apkSha256)) return [];
     if (receipt.recordVersion !== 1 || !/^[a-f0-9]{64}$/.test(receipt.apkSha256 ?? '')
-        || receipt.applicationId !== 'cn.minc.electrocatalysislab'
-        || !['NOT CLAIMED', 'PENDING / NOT VERIFIED'].includes(receipt.deviceAcceptance)) throw Error('Unsupported unavailable historical receipt: ' + file);
+        || receipt.applicationId !== 'cn.minc.electrocatalysislab') throw Error('Unsupported unavailable historical receipt: ' + file);
+    const retired = ['NOT CLAIMED', 'PENDING / NOT VERIFIED'].includes(receipt.deviceAcceptance) ? {}
+      : verifyRetiredStableReceipt(root, stable.authority, file, bytes, receipt);
     return [{ apkSha256: receipt.apkSha256, appVersion: receipt.appVersion, versionCode: receipt.versionCode,
-      deliveryRecord: file, receiptSha256: sha256(bytes), artifactAvailable: false, status: 'BINARY ABSENT / NOT REVERIFIED' }];
+      deliveryRecord: file, receiptSha256: sha256(bytes), artifactAvailable: false, status: 'BINARY ABSENT / NOT REVERIFIED', ...retired }];
   });
   const current = records.find((r) => r.apkDebuggable && r.originalPaths.includes(mutableDebug));
   if (!current && mode === '--debug') throw Error('Current Debug build missing from catalog');

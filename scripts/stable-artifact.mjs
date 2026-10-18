@@ -77,3 +77,40 @@ export function resolvePreviousStableArtifact(root, previous, aapt, inspectSigna
   if (!archive || !isDeepStrictEqual(previous, archive.manifest)) throw Error('Previous Stable does not match verified canonical archive manifest');
   return archive.apk.path;
 }
+
+// Metadata-only history is not a verified APK or a nomination for Stable.
+// Trust only explicit, hash-pinned owner authority, never a receipt's PASS text.
+export function verifyRetiredStableReceipt(root, authority, file, bytes, receipt) {
+  const refs = authority.retiredStable ?? [];
+  if (!Array.isArray(refs)) throw Error('Invalid retired Stable authority');
+  const matches = refs.filter(r => r.apkSha256 === receipt.apkSha256);
+  const ref = matches[0];
+  if (matches.length !== 1 || ref.apkSha256 === authority.apkSha256 || ref.apkSha256 === authority.historicalStable?.apkSha256
+      || !['apkSha256', 'receiptSha256', 'archiveIndexSha256', 'manifestSha256'].every(k => /^[a-f0-9]{64}$/.test(ref[k] ?? '')))
+    throw Error('Missing/invalid retired Stable authority');
+  const receiptFile = archiveContained(join(root, 'outputs/apk'), resolve(root, ref.deliveryRecord));
+  if (receiptFile !== realpathSync(file) || sha256(bytes) !== ref.receiptSha256) throw Error('Retired Stable receipt hash/path mismatch');
+  const directory = archiveContained(join(root, 'outputs/releases'), resolve(root, ref.archivePath));
+  const indexBytes = readFileSync(archiveContained(directory, join(directory, 'ARCHIVE_INDEX.json')));
+  const manifestBytes = readFileSync(archiveContained(directory, join(directory, 'RELEASE_MANIFEST.json')));
+  if (sha256(indexBytes) !== ref.archiveIndexSha256 || sha256(manifestBytes) !== ref.manifestSha256) throw Error('Retired Stable evidence hash mismatch');
+  const archive = JSON.parse(indexBytes), manifest = JSON.parse(manifestBytes);
+  if (validateManifest(manifest, root).length || manifest.manifestVersion !== 1 || manifest.buildType !== 'release'
+      || receipt.artifactRole !== 'stable-reference' || receipt.apkDebuggable !== false || receipt.signatureVerified !== true
+      || receipt.deviceAcceptance !== 'DEVICE ACCEPTANCE PASS (original exact-artifact evidence only)'
+      || archive.ok !== true || archive.localArchiveOnly !== true || archive.stableAuthoritySha256 !== ref.apkSha256
+      || archive.archiveApk?.sha256 !== ref.apkSha256 || archive.manifestSha256 !== ref.manifestSha256
+      || archive.deviceAcceptance?.status !== 'DEVICE ACCEPTANCE PASS' || archive.deviceAcceptance?.artifactSha256 !== ref.apkSha256
+      || !['apkSha256', 'apkSize', 'appVersion', 'versionCode', 'applicationId', 'certificateSha256', 'gitCommit', 'sourceSha256', 'apkDebuggable']
+        .every(k => manifest[k] !== undefined && manifest[k] === receipt[k])) throw Error('Retired Stable identity/acceptance mismatch');
+  for (const item of [...(archive.copiedFiles ?? []), ...(archive.supportingGeneratedFiles ?? [])]) {
+    const name = item.filename ?? item.file;
+    // Only the exact originally inventoried binary may be absent. Other APKs
+    // and all acceptance/signing/provenance evidence remain hash-checked.
+    if (name === basename(archive.archiveApk.path) && item.sha256 === ref.apkSha256) continue;
+    const data = readFileSync(archiveContained(directory, join(directory, name)));
+    if (sha256(data) !== item.sha256 || item.bytes !== undefined && data.length !== item.bytes) throw Error('Retired Stable inventory mismatch');
+  }
+  return { historicalDeviceAcceptance: 'DEVICE ACCEPTANCE PASS (historical evidence only)',
+    stableStatus: 'RETIRED HISTORICAL STABLE / BINARY ABSENT / NOT REVERIFIED', archivePath: directory };
+}
