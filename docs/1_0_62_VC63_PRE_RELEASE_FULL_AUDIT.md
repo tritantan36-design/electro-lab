@@ -4,6 +4,8 @@ Current decision — 2026-10-17: **PRE-RELEASE AUDIT PASS**, after separately au
 
 Subsequent state: authorized version bump completed, but new1.0.62/vc63 tests encounter RC62-VERSION-01 (test hardcodes1.0.61/vc62). **RC PREPARATION BLOCKED / NO RELEASE RC**; see [preparation report](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md). The section17 pre-version audit PASS is not transferred to this failed new-version gate.
 
+2026-10-18 subsequent resolution: Owner separately authorized one-test expectation synchronization; [RC62-VERSION-01](RC62_VERSION_01_CONTRACT_ALIGNMENT_REPORT.md) RESOLVED. New clean033a9fc full945 tests and every engineering/signing/fresh-security gate passed; exact1.0.62/vc63 signed RC532e754d… and canonical manifest7fdee4d9… independently verified. New device acceptance PENDING, not Stable. Aggregate collector now separately blocked on an old Debug acceptance-status mismatch (RC62-DELIVERY-01); old evidence/global index not overwritten. [Current preparation journal sections15–20](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md#15-2026-10-18-current-result--exact-rc-verified) is the current result; prior blocked/FAIL paragraphs retain dated historical meaning.
+
 2026-10-17 · Prerequisite inspection only. **NOT AN AUDIT PASS / NO RC GENERATED**.
 
 ## 1. Executive Summary

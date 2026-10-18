@@ -2,7 +2,7 @@
 
 ## 当前导航 — A08 / 2026-10-10
 
-2026-10-17：[RC62-TEST-01](RC62_TEST_01_BROWSER_TIMEOUT_INVESTIGATION.md) RESOLVED；[pre-version审计](1_0_62_VC63_PRE_RELEASE_FULL_AUDIT.md#17-clean-resumed-audit--pre-release-audit-pass)完整945测试及全部工程门PASS，fresh安全CONDITIONAL PASS。随后单独提交版本1.0.62/vc63（2f358d1），新全量944 PASS / 1 FAIL：releaseGovernance:42仍硬编码1.0.61/vc62，独立阻塞RC62-VERSION-01，已STOP，见[RC准备报告](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md)。没有新Release/RC/晋升，现有Stable不变；不得转移pre-version PASS或旧人工验收。
+2026-10-18：[RC62-VERSION-01](RC62_VERSION_01_CONTRACT_ALIGNMENT_REPORT.md)已解决，仅同步独立严格预期为owner授权1.0.62/vc63。Clean033a9fc / source8bd564c5，27专项、945全量及产物级再跑945全部通过，所有工程/签名门PASS、fresh安全CONDITIONAL PASS。[Exact Release RC532e754d… / manifest7fdee4d9…已验证，待owner真机验收](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md#15-2026-10-18-current-result--exact-rc-verified)。另有RC62-DELIVERY-01：collector拒绝旧Debug验收状态字段差异，未覆盖旧记录或更新全局INDEX/CATALOG；直接使用报告内RC路径。不声称全部交付收录PASS；当前Stable仍1.0.61/vc62，未晋升/tag/push，offline recovery未验证。
 
 2026-10-16 feature evidence：[实验速查功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)（初始证据）、[检测试剂卡片整合报告](EXPERIMENT_QUICK_REFERENCE_DETECTION_CARD_CONSOLIDATION_REPORT.md)、[常用电解液配方报告](EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md)。当前为四类静态只读内容与两层返回，新增500 mL常用电解液，NMR 保持合并为“环己酮肟NMR定量”；不更新冻结 Stable authority，不重开 A08/A10/A11。
 

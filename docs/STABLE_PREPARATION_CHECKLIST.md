@@ -1,5 +1,18 @@
 # Stable preparation checklist
 
+## Current Release Candidate — 1.0.62 / vc63 — 2026-10-18
+
+**EXACT SIGNED RC VERIFIED / DEVICE ACCEPTANCE PENDING / AGGREGATE INDEX BLOCKED / NOT STABLE.** [报告与直接APK路径](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md#15-2026-10-18-current-result--exact-rc-verified)。Current Stable仍下方1.0.61 authority，不因本节变更。
+
+- [x] owner授权1.0.62/vc63；独立严格版本预期最小同步，clean build033a9fc / source8bd564c5。
+- [x] targeted27、full945、artifact-aware full945及全部工程门PASS；legacy签名、non-debuggable、嵌入来源/manifest/原字节一致性验证通过。
+- [x] 新live/fresh安全满足原standing policy，真实root-full exit1/单advisory/8High entries，其他三audit exit0；CONDITIONAL PASS，非audit clean。
+- [x] exact APK `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590`，3605247bytes；manifest `7fdee4d9a73a096ba64e40272fca27a6bc5947cce53bdba88514c1a629a0e6cf`。
+- [ ] RC62-DELIVERY-01：global INDEX/CATALOG收录被旧Debug验收状态冲突阻塞；旧记录不改，RC目录/manifest/工具交付记录已保留，另行授权兼容修复。
+- [ ] Owner对上述exact SHA覆盖安装、数据保留和功能验收；不移用旧Debug/Stable人工PASS。
+- [ ] Stable promotion未执行；只能在新exact artifact验收且Owner另行授权后推进，不能rebuild/resign。
+- [ ] Offline recovery PENDING / NOT VERIFIED；未tag/push/公开发布，不宣称public/immutable readiness。
+
 ## Current Local Stable — 1.0.61 / vc62 — 2026-10-09
 
 **STABLE PROMOTION PASS / DEVICE ACCEPTANCE PASS — OWNER CONFIRMED.** 见[晋升报告](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)及[当前authority](LOCAL_STABLE_AUTHORITY.json)。
