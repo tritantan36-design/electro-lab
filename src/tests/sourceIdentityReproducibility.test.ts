@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { readGit, sourceDigest, SOURCE_DIGEST_FORMAT } from '../../scripts/release-metadata.mjs';
+import { createProjectScratch, removeProjectScratch } from '../../scripts/project-workspace.mjs';
 
 const temporaryRoots: string[] = [];
 function fixture() {
-  const directory = mkdtempSync(join(tmpdir(), 'electro-source-identity-'));
+  const directory = createProjectScratch('source-identity');
   temporaryRoots.push(directory);
   const root = join(directory, 'repo');
   mkdirSync(root);
@@ -25,7 +25,7 @@ function fixture() {
 }
 
 afterEach(() => {
-  for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of temporaryRoots.splice(0)) removeProjectScratch(root);
 });
 
 describe('Phase 8A-C reproducible source identity', () => {

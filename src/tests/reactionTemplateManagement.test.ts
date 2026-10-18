@@ -1,23 +1,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
-import react from "@vitejs/plugin-react";
-import { createRequire } from "node:module";
-import { homedir } from "node:os";
-import { resolve } from "node:path";
+import type { ViteDevServer } from "vite";
+import type { Browser } from "playwright";
+import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
 import { defaultTemplates } from "@/src/features/templates/templates";
 import { templateDefaultFields } from "@/src/features/templates/settings";
 import { FE_RANGE_PREFERENCE_KEY } from "@/src/features/experiments/reliability";
 import { browserDiagnostics } from "./helpers/browserDiagnostics";
-import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
 const diagnostics = browserDiagnostics("reactionTemplateManagement");
 
-const require = createRequire(import.meta.url);
-function playwright() {
-  if (process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE) return require(process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE);
-  try { return require("playwright"); }
-  catch { return require(resolve(homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright")); }
-}
-type Browser = Awaited<ReturnType<ReturnType<typeof playwright>["chromium"]["launch"]>>;
 let browser: Browser;
 let page: Awaited<ReturnType<Browser["newPage"]>>;
 let server: ViteDevServer;
@@ -53,13 +43,8 @@ function untouchedCollections(after: Awaited<ReturnType<typeof snapshot>>, befor
 
 describe("A10-3 production reaction template management", { timeout: 30000 }, () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-reaction-template-management",
-      root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } },
-      server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
-    diagnostics.server(server);
-    await server.listen();
+    ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-reaction-template-management", diagnostics }));
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/reactionTemplates.html`;
-    browser = await playwright().chromium.launch({ headless: true });
   }, 30000);
   beforeEach(async () => {
     errors = [];
@@ -71,7 +56,7 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
     await page.waitForTimeout(250);
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await browser?.close(); await server?.close(); diagnostics.finish(); });
+  afterAll(async () => { try { await closeBrowserFixture(browser, server); } finally { diagnostics.finish(); } });
 
   it.each(defaultTemplates)("every canonical template $id keeps definitions read-only and Cancel/Android Back writes nothing", async template => {
     const before = await snapshot();

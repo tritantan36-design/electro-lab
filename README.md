@@ -4,17 +4,25 @@
 
 ## 开发入口
 
-需要 Node >=22.13.0。在项目根目录安装锁定依赖后运行：
+需要 Node >=22.13.0、Java 21（测试会实际编译原生边界）。在项目根目录运行：
 
 ```powershell
 npm ci
+npm run browser:install
+npm run browser:check
 npm run dev
-npm test -- --maxWorkers=2
+npm test
 npm run lint
 npm run typecheck
 ```
 
 Web 构建使用 `npm run build`，移动端资源使用 `npm run build:mobile`。开发 APK 统一构建/收录入口为 `npm run apk:debug`；Debug 不等于 Stable。Release、版本调整及公开发布需独立授权和完整门禁。
+
+浏览器库由 lockfile 固定，Chromium 安装在本 checkout 的 `.release-work/browsers`，不读取 Codex/个人 Playwright 缓存，也不在测试失败时自动下载或跳过。Linux CI 先执行 `npm run browser:install -- --with-deps`；缺少系统依赖时使用同一命令准备。正式测试默认沿用双 worker，原 timeout/断言不变，可传单个测试路径作定向验证。
+
+命令 launcher 将 TEMP/TMP/TMPDIR、npm、浏览器、Gradle 与 Android 用户缓存设置到本项目；只修改子进程环境，不修改系统设置。测试 scratch 自带归属/路径校验。直接调用 Vitest 也加载同样的测试 setup。Android 构建另需本机 Android SDK（`android/local.properties` 或 `ANDROID_HOME`）及 Java 21；设置 `JAVA_HOME` 后 launcher 会使用其 bin，不猜测个人安装目录。SDK/JDK 本身可使用既有外部安装，项目 scratch 不写到其目录。
+
+只读核对 owner 明确指定的目标：`npm run release:target -- --version <目标版本> --version-code <目标vc>`；新候选加 `--candidate` 检查相对 current Stable 的严格递增。这个命令不构成构建/发布授权，也不代替现有 Release gates。详见[阶段 1 报告](docs/DEVELOPMENT_FRICTION_PHASE_1_REPORT.md)。
 
 ## 文档入口
 

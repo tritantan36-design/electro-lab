@@ -1,21 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
-import react from "@vitejs/plugin-react";
-import { createRequire } from "node:module";
-import { homedir } from "node:os";
-import { resolve } from "node:path";
+import type { ViteDevServer } from "vite";
+import type { Browser } from "playwright";
+import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
 import { browserDiagnostics } from "./helpers/browserDiagnostics";
-import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
 const diagnostics = browserDiagnostics("phase7dInteraction");
 
-// Reuse an existing browser runtime; no project dependency installation or upgrade.
-const require = createRequire(import.meta.url);
-function playwright() {
-  if (process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE) return require(process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE);
-  try { return require("playwright"); }
-  catch { return require(resolve(homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright")); }
-}
-type Browser = Awaited<ReturnType<ReturnType<typeof playwright>["chromium"]["launch"]>>;
 let browser: Browser;
 let page: Awaited<ReturnType<Browser["newPage"]>>;
 let server: ViteDevServer;
@@ -24,11 +13,8 @@ let errors: string[];
 
 describe("Phase 7D real Chromium DOM interactions", () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-phase7d", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
-    diagnostics.server(server);
-    await server.listen();
+    ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-phase7d", diagnostics }));
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/interaction.html`;
-    browser = await playwright().chromium.launch({ headless: true });
   }, 30000);
   beforeEach(async () => {
     errors = [];
@@ -38,7 +24,7 @@ describe("Phase 7D real Chromium DOM interactions", () => {
     await page.goto(url, { timeout: 60000 }); await page.waitForSelector('[data-ready="true"]', { timeout: 60000 });
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await browser?.close(); await server?.close(); diagnostics.finish(); });
+  afterAll(async () => { try { await closeBrowserFixture(browser, server); } finally { diagnostics.finish(); } });
   async function focusId() { return page.evaluate(() => document.activeElement?.id); }
 
   it("opens with focus in body; Tab/Shift+Tab wrap, and background programmatic focus is contained", async () => {

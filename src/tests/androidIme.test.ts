@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { tmpdir } from "node:os";
-import { resolve, join, dirname, basename } from "node:path";
+import { createProjectScratch, removeProjectScratch } from "../../scripts/project-workspace.mjs";
 import { keyboardContentState, contentScrollSpace, focusRevealDelta, parseAndroidImeState, installAndroidKeyboardHandling, type AndroidImeState } from "@/src/platform/androidKeyboard";
 
 const state: AndroidImeState = { protocol: 1, top: 24, right: 0, left: 0, bottom: 24, imeBottom: 0, visible: false, windowHeight: 812 };
@@ -38,12 +37,12 @@ describe("Compiled app-owned native inset boundary", () => {
   let directory: string;
   let actual: number[];
   beforeAll(() => {
-    directory = mkdtempSync(join(tmpdir(), "electro-lab-ime-"));
+    directory = createProjectScratch("android-ime");
     execFileSync("javac", ["-d", directory, "android/app/src/main/java/cn/minc/electrocatalysislab/AndroidImeInsets.java", "src/tests/fixtures/AndroidImeProbe.java"]);
     actual = execFileSync("java", ["-cp", directory, "AndroidImeProbe"], { encoding: "utf8" }).trim().split(/\r?\n/).map(Number);
   }, 15000);
   afterAll(() => {
-    if (directory && dirname(resolve(directory)) === resolve(tmpdir()) && basename(directory).startsWith("electro-lab-ime-")) rmSync(directory, { recursive: true, force: true });
+    if (directory) removeProjectScratch(directory);
   });
   it("actual Java helper preserves safe bottom and converts IME separately by density", () => { expect(actual).toEqual([24, 24, 24, 300, 0, 0, 24, 0]); });
   it("native window is full-size, only one provider, without IME parent padding or nav compensation", () => {

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { tmpdir } from "node:os";
-import { resolve, join, dirname, basename } from "node:path";
+import { join } from "node:path";
+import { createProjectScratch, removeProjectScratch } from "../../scripts/project-workspace.mjs";
 import { runInNewContext } from "node:vm";
 
 const base = "android/app/src/main/java/cn/minc/electrocatalysislab/";
@@ -13,7 +13,7 @@ let directory: string;
 
 describe("Phase 7D compiled Java protocol and disabled SystemBars reference conversion", () => {
   beforeAll(() => {
-    directory = mkdtempSync(join(tmpdir(), "electro-lab-7d-"));
+    directory = createProjectScratch("native-protocol");
     // Retain the installed (now disabled) SystemBars reference regression for the cause audit.
     // The active app provider is compiled/executed separately in androidIme.test.ts.
     const provider = readFileSync("node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java", "utf8");
@@ -55,7 +55,7 @@ describe("Phase 7D compiled Java protocol and disabled SystemBars reference conv
   }, 15000);
   afterAll(() => {
     // Only our validated generated temporary directory, never a broad root.
-    if (directory && dirname(resolve(directory)) === resolve(tmpdir()) && basename(directory).startsWith("electro-lab-7d-")) rmSync(directory, { recursive: true, force: true });
+    if (directory) removeProjectScratch(directory);
   });
   it.each([[0,72],[1,36],[2,24],[3,0],[4,24],[5,24]])("installed native provider sample %s converts to %s CSS px", (index, expected) => { expect(Number(output[index])).toBe(expected); });
   it("native parser accepts only explicit success, denies malformed/failure/timeout", () => {

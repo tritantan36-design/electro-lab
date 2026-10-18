@@ -1,34 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
-import react from "@vitejs/plugin-react";
-import { createRequire } from "node:module";
-import { homedir } from "node:os";
-import { resolve } from "node:path";
+import type { ViteDevServer } from "vite";
+import type { Browser } from "playwright";
+import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
 import { readFile } from "node:fs/promises";
 import type { StandardCurve } from "@/src/types/domain";
 import { browserDiagnostics } from "./helpers/browserDiagnostics";
-import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
 const diagnostics = browserDiagnostics("auditRemediationPhase1Browser");
 
-const require = createRequire(import.meta.url);
-function playwright() {
-  if (process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE) return require(process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE);
-  try { return require("playwright"); }
-  catch { return require(resolve(homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright")); }
-}
-type Browser = Awaited<ReturnType<ReturnType<typeof playwright>["chromium"]["launch"]>>;
 let browser: Browser;
 let server: ViteDevServer;
 let url: string;
 
 describe("Phase 1 real browser editor regressions", () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-audit-remediation", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
-    diagnostics.server(server);
-    await server.listen(); url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
-    browser = await playwright().chromium.launch({ headless: true });
+    ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-audit-remediation", diagnostics }));
+    url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
   }, 30000);
-  afterAll(async () => { await browser?.close(); await server?.close(); diagnostics.finish(); });
+  afterAll(async () => { try { await closeBrowserFixture(browser, server); } finally { diagnostics.finish(); } });
 
   it.each(["Asia/Shanghai", "Asia/Tokyo", "America/Bogota"])("A05 date-only save/reopen is stable in %s", async timezoneId => {
     const context = await browser.newContext({ timezoneId, viewport: { width: 375, height: 812 } });
@@ -69,7 +57,7 @@ describe("Phase 1 real browser editor regressions", () => {
       expect(await field("浓度单位").count()).toBe(0);
       expect(await page.locator(".form-row").filter({ hasText: "浓度单位" }).textContent()).toContain("mg-N/L");
       // String evaluation keeps browser-native import out of Vitest's SSR transform.
-      const direct = await page.evaluate(`(async () => {
+      const direct = await page.evaluate<{ response: { ok: boolean }; unchanged: boolean }>(`(async () => {
         const { saveStandardCurveCommand } = await import("/src/application/standardCurves/standardCurveCommands.ts");
         const before = await window.phase7eCurves();
         const response = await saveStandardCurveCommand({ ...before.find(c => c.type === "ammonia"), id: "unsupported-browser", concentrationUnit: "mmol/L" }, true);
@@ -132,7 +120,10 @@ describe("Phase 1 real browser editor regressions", () => {
       await page.goto(url.replace("product.html", `scientificIntegrity.html?variant=${variant}`));
       await page.waitForSelector("#state");
       await page.waitForFunction(() => JSON.parse(document.querySelector("#state")!.textContent!).ready);
-      const read = () => page.locator("#state").textContent().then((value: string) => JSON.parse(value));
+      const read = () => page.locator("#state").textContent().then((value) => {
+        if (value === null) throw new Error("Missing scientific integrity state");
+        return JSON.parse(value);
+      });
       const original = await page.evaluate(async () => (await window.phase1Integrity.readData()).records.find(record => record.id === "phase1-legacy-source"));
       await page.getByRole("button", { name: "derive", exact: true }).click();
       await page.waitForFunction(() => JSON.parse(document.querySelector("#state")!.textContent!).input.sourceExperimentId === "phase1-legacy-source");

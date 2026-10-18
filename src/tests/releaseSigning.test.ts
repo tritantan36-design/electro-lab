@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { checkReleaseSigningReadiness as check } from '../../scripts/check-release-signing-readiness.mjs';
 import { signingPolicy, validateSigningPolicy } from '../../scripts/release-signing-policy.mjs';
+import { createProjectScratch, removeProjectScratch } from '../../scripts/project-workspace.mjs';
 
 const policy = signingPolicy();
 // Unit fixtures are not keystores. Real keytool verification is a separate local gate.
@@ -16,9 +16,9 @@ const mockKeytool = ((command: string, args: string[], options: { env: Record<st
 const checkReleaseSigningReadiness = (root: string, env: Record<string, string | undefined>) => check(root, env, mockKeytool);
 
 const fixtures: string[] = [];
-afterEach(() => { for (const path of fixtures.splice(0)) rmSync(path, { recursive: true, force: true }); });
+afterEach(() => { for (const path of fixtures.splice(0)) removeProjectScratch(path); });
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'electro-signing-test-'));
+  const root = createProjectScratch('signing');
   fixtures.push(root);
   mkdirSync(join(root, 'android/app'), { recursive: true });
   mkdirSync(join(root, 'scripts'));
@@ -63,7 +63,7 @@ describe('Release legacy signing contract (mocked cryptography; real local gate 
     const { root, env } = fixture();
     writeFileSync(join(root, 'unsafe.bin'), 'TEST ONLY');
     expect(checkReleaseSigningReadiness(root, { ...env, ELECTRO_RELEASE_STORE_FILE: '../unsafe.bin' }).ok).toBe(false);
-    const external = mkdtempSync(join(tmpdir(), 'electro-external-test-'));
+    const external = createProjectScratch('external-signing');
     fixtures.push(external);
     writeFileSync(join(external, 'owner.jks'), 'TEST ONLY');
     expect(checkReleaseSigningReadiness(root, { ...env, ELECTRO_RELEASE_STORE_FILE: join(external, 'owner.jks') }).ok).toBe(true);

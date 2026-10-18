@@ -1,21 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createServer, type ViteDevServer } from "vite";
-import react from "@vitejs/plugin-react";
-import { createRequire } from "node:module";
-import { homedir } from "node:os";
-import { resolve } from "node:path";
-import { browserFixtureWatch } from "./helpers/browserFixtureWatch";
+import type { ViteDevServer } from "vite";
+import type { Browser } from "playwright";
+import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
 import type { StandardCurve } from "@/src/types/domain";
 import { mkdirSync } from "node:fs";
 
-// Reuse an existing browser runtime; no project dependency installation or upgrade.
-const require = createRequire(import.meta.url);
-function playwright() {
-  if (process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE) return require(process.env.ELECTRO_LAB_PLAYWRIGHT_MODULE);
-  try { return require("playwright"); }
-  catch { return require(resolve(homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright")); }
-}
-type Browser = Awaited<ReturnType<ReturnType<typeof playwright>["chromium"]["launch"]>>;
 let browser: Browser;
 let page: Awaited<ReturnType<Browser["newPage"]>>;
 let server: ViteDevServer;
@@ -24,9 +13,8 @@ let errors: string[];
 
 describe("Phase 7E real application workflow", () => {
   beforeAll(async () => {
-    server = await createServer({ configFile: false, cacheDir: "node_modules/.vite-phase7e", root: process.cwd(), plugins: [react()], resolve: { alias: { "@": process.cwd() } }, server: { host: "127.0.0.1", port: 0, watch: browserFixtureWatch() } });
-    await server.listen(); url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
-    browser = await playwright().chromium.launch({ headless: true });
+    ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-phase7e" }));
+    url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
   }, 30000);
   beforeEach(async () => {
     errors = []; page = await browser.newPage({ viewport: { width: 375, height: 812 } });
@@ -34,7 +22,7 @@ describe("Phase 7E real application workflow", () => {
     await page.goto(url, { timeout: 60000 }); await page.waitForSelector(".calculate-page", { timeout: 60000 });
   }, 90000);
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await browser?.close(); await server?.close(); });
+  afterAll(async () => { await closeBrowserFixture(browser, server); });
   it("experiment quick reference exposes four ordered modules, complete mobile details and no persistence writes", async () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     const before = await page.evaluate(() => window.phase7eReference.snapshot());
@@ -533,7 +521,7 @@ describe("Phase 7E real application workflow", () => {
     expect(rowMetrics[1].top).toBe(rowMetrics[0].bottom);
     expect(rowMetrics[1].height).toBe(rowMetrics[2].height);
     const addPoint = page.getByRole("button", { name: "添加标准点", exact: true });
-    expect((await addPoint.textContent()).trim()).toBe("");
+    expect((await addPoint.textContent())!.trim()).toBe("");
     expect((await addPoint.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     expect(await addPoint.evaluate((el: Element) => ({ radius: getComputedStyle(el, "::before").borderRadius, width: getComputedStyle(el, "::before").width, color: getComputedStyle(el).color }))).toEqual({ radius: "50%", width: "24px", color: "rgb(255, 255, 255)" });
     expect(await addPoint.evaluate((el: Element) => getComputedStyle(el, "::before").backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");

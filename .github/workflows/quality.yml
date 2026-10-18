@@ -29,6 +29,24 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Set up Java for compiled native boundary tests
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Cache locked project browser binaries
+        uses: actions/cache@v6
+        with:
+          path: .release-work/browsers
+          key: ${{ runner.os }}-${{ runner.arch }}-project-chromium-v1-${{ hashFiles('package-lock.json') }}
+
+      - name: Install locked project Chromium
+        run: npm run browser:install -- --with-deps
+
+      - name: Verify project browser runtime
+        run: npm run browser:check
+
       - name: Run tests
         run: npm test
 

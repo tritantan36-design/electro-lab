@@ -1,20 +1,20 @@
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
-import { homedir, cpus, totalmem, release } from 'node:os';
-import { resolve } from 'node:path';
+import { cpus, totalmem, release } from 'node:os';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { sourceDigest } from '../release-metadata.mjs';
 import { a11ProfilePlugin } from './a11-profile.mjs';
+import { loadProjectPlaywright, browserFixtureWatch } from '../test-browser.mjs';
 const require = createRequire(import.meta.url);
-let pw, pwModule = 'playwright'; try { pw = require(pwModule); } catch { pwModule = resolve(homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'); pw = require(pwModule); }
+const pw = loadProjectPlaywright(), pwModule = 'playwright';
 const counted = process.argv.includes('--counts');
 const coldOnly = process.argv.includes('--cold');
 const stamp = new Date().toISOString().replace(/[^0-9]/g, '');
 const output = `outputs/performance/a11-${stamp}-${sourceDigest().slice(0, 12)}${counted ? '-counts' : coldOnly ? '-cold' : ''}`;
 mkdirSync(output, { recursive: true });
-const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-a11', plugins: [react(), ...(counted ? [a11ProfilePlugin()] : [])], resolve: { alias: { '@': process.cwd() } }, server: { host: '127.0.0.1', port: 0, watch: { ignored: ['**/outputs/**', '**/android/**', '**/dist*/**'] } } });
+const server = await createServer({ configFile: false, root: process.cwd(), cacheDir: 'node_modules/.vite-a11', plugins: [react(), ...(counted ? [a11ProfilePlugin()] : [])], resolve: { alias: { '@': process.cwd() } }, server: { host: '127.0.0.1', port: 0, watch: browserFixtureWatch() } });
 await server.listen();
 const browser = await pw.chromium.launch({ headless: true });
 const evidence = { startedAt: new Date().toISOString(), sourceSha256: sourceDigest(), head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), mode: 'Vite development / real app / real IndexedDB / headless / no StrictMode', counted, coldOnly, warmup: 3, measuredRuns: counted ? 1 : 10, environment: { os: `${process.platform} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, ramBytes: totalmem(), node: process.version, npm: execFileSync('npm.cmd', ['--version'], { encoding: 'utf8', shell: true }).trim(), chromium: browser.version(), playwright: require(`${pwModule}/package.json`).version }, scenarios: [] };
