@@ -121,7 +121,7 @@ export function makeManifest(identity, apk, schemas, buildType = 'debug') {
   return { manifestVersion: 1, ...identity, ...schemas, buildType, apkFile: apk.path, apkSize: apk.size, apkSha256: apk.sha256, applicationId: apk.applicationId, apkDebuggable: apk.debuggable };
 }
 
-export function validateManifest(m, root = process.cwd()) {
+export function validateManifest(m, root = process.cwd(), securityValidator = validateSecurityManifest) {
   const errors = [];
   if (!m || typeof m !== 'object') return ['Missing manifest'];
   errors.push(...validateSourceDigestFormat(m));
@@ -145,7 +145,7 @@ export function validateManifest(m, root = process.cwd()) {
     errors.push(...validateLegacySignatureMetadata(m, signingPolicy()));
     if (m.firstStable === true && m.ownerApproved !== true) errors.push('Explicit first Stable owner approval required');
     if (typeof m.firstStable !== 'boolean' || m.firstStable && (m.previousStable !== null || !/^[a-f0-9]{64}$/.test(m.firstStableDecisionSha256 ?? '')) || m.firstStable === false && !m.previousStable) errors.push('Explicit Stable release lineage required');
-    errors.push(...validateSecurityManifest(m, root));
+    errors.push(...securityValidator(m, root));
   }
   return errors;
 }
@@ -161,8 +161,8 @@ export function findAapt(root = process.cwd()) {
   return aapt;
 }
 
-export function inspectApk(path, aapt) {
-  const text = execFileSync(aapt, ['dump', 'badging', path], { encoding: 'utf8' });
+export function inspectApk(path, aapt, run = execFileSync) {
+  const text = run(aapt, ['dump', 'badging', path], { encoding: 'utf8' });
   const p = text.match(/package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/);
   if (!p) throw new Error(`Cannot inspect APK: ${path}`);
   return { path: resolve(path), applicationId: p[1], versionCode: Number(p[2]), appVersion: p[3], debuggable: text.includes('application-debuggable'), size: statSync(path).size, sha256: sha256(readFileSync(path)) };

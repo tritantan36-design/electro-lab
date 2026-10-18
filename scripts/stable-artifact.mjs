@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, join, relative, basename, isAbsolute, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { inspectApk, sha256, validateManifest } from './release-metadata.mjs';
+import { validateHistoricalSecurityManifest } from './historical-security.mjs';
 
 // Shared location/identity boundary. Signing is supplied by the caller to avoid
 // a dependency cycle between archive discovery, delivery and release rotation.
@@ -19,7 +20,9 @@ function verifiedArchive(root, directory, aapt, inspectSignature, expected) {
   const apkFile = archiveContained(directory, expected.apkFile ?? join(directory, basename(archive.archiveApk?.path ?? '')));
   const manifestFile = archiveContained(directory, expected.manifestFile ?? join(directory, 'RELEASE_MANIFEST.json'));
   const manifestBytes = readFileSync(manifestFile), manifest = JSON.parse(manifestBytes.toString('utf8'));
-  const errors = validateManifest(manifest, root);
+  // Authenticate bytes before resolving their original build security blobs.
+  if (sha256(manifestBytes) !== expected.manifestSha256) throw Error('Stable manifest hash mismatch');
+  const errors = validateManifest(manifest, root, validateHistoricalSecurityManifest);
   if (errors.length || manifest.manifestVersion !== 1 || manifest.buildType !== 'release' || manifest.apkDebuggable !== false) throw Error('Invalid Stable manifest: ' + errors.join('; '));
   const apk = inspectApk(apkFile, aapt), signed = inspectSignature(root, apkFile);
   if (archive.ok !== true || archive.localArchiveOnly !== true || apk.debuggable || apk.applicationId !== 'cn.minc.electrocatalysislab'
@@ -95,7 +98,7 @@ export function verifyRetiredStableReceipt(root, authority, file, bytes, receipt
   const manifestBytes = readFileSync(archiveContained(directory, join(directory, 'RELEASE_MANIFEST.json')));
   if (sha256(indexBytes) !== ref.archiveIndexSha256 || sha256(manifestBytes) !== ref.manifestSha256) throw Error('Retired Stable evidence hash mismatch');
   const archive = JSON.parse(indexBytes), manifest = JSON.parse(manifestBytes);
-  if (validateManifest(manifest, root).length || manifest.manifestVersion !== 1 || manifest.buildType !== 'release'
+  if (validateManifest(manifest, root, validateHistoricalSecurityManifest).length || manifest.manifestVersion !== 1 || manifest.buildType !== 'release'
       || receipt.artifactRole !== 'stable-reference' || receipt.apkDebuggable !== false || receipt.signatureVerified !== true
       || receipt.deviceAcceptance !== 'DEVICE ACCEPTANCE PASS (original exact-artifact evidence only)'
       || archive.ok !== true || archive.localArchiveOnly !== true || archive.stableAuthoritySha256 !== ref.apkSha256

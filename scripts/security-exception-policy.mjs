@@ -43,8 +43,10 @@ export function auditMapping(audit) {
   return Object.fromEntries(Object.entries(audit.vulnerabilities).map(([name, value]) => [name, Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'fixAvailable'))]));
 }
 export function dependencyGraph(root) {
+  return dependencyGraphFrom(readJson(join(root, 'package.json')), readJson(join(root, 'package-lock.json')));
+}
+export function dependencyGraphFrom(pkg, lock) {
   const names = ['@next/eslint-plugin-next', 'eslint-config-next', 'braces', 'fast-glob', 'micromatch', 'vinext', 'vite-plugin-commonjs', 'vite-plugin-dynamic-import'];
-  const lock = readJson(join(root, 'package-lock.json')), pkg = readJson(join(root, 'package.json'));
   return {
     roots: Object.fromEntries(names.filter(name => pkg.devDependencies[name]).map(name => [name, pkg.devDependencies[name]])),
     entries: Object.fromEntries(Object.entries(lock.packages).filter(([path]) => names.some(name => path.endsWith('node_modules/' + name)))),
@@ -124,6 +126,16 @@ export function evaluateSecurityException(context) {
 
 // Structural validation only. Current Stable preflight additionally reruns live verification.
 export function validateSecurityManifest(manifest, root = process.cwd(), required = false) {
+  return validateSecuritySnapshot(manifest, () => {
+    const policy = readSecurityPolicy(root);
+    return { approved: approvedException(policy), expected: patchIdentity(root, policy),
+      baseline: readJson(join(root, 'vendor/security/braces/audit-mapping-baseline.json')), project: projectIdentity(root), historicalProof: false };
+  }, required);
+}
+
+// Shared truthful metadata checks. Only the historical resolver supplies a
+// Git-anchored context; new Release callers still use the live wrapper above.
+export function validateSecuritySnapshot(manifest, loadContext, required = false) {
   if (!manifest.securityAudit && !manifest.securityException && !required) return []; // historical manifests remain historical
   try {
     const a = manifest.securityAudit, e = manifest.securityException;
@@ -140,8 +152,7 @@ export function validateSecurityManifest(manifest, root = process.cwd(), require
       if (a.rootFull.counts.total || a.rootFull.advisories.length || e.applied) throw new Error('False clean/exception manifest');
       return [];
     }
-    const p = readSecurityPolicy(root), approved = approvedException(p), expected = patchIdentity(root, p);
-    const baseline = readJson(join(root, 'vendor/security/braces/audit-mapping-baseline.json'));
+    const { approved, expected, baseline, project, historicalProof } = loadContext();
     if (a.rootFull.exitCode !== 1 || a.rootFull.counts.total !== 8 || a.rootFull.counts.high !== 8 ||
         canonical(a.rootFull.advisories) !== canonical([ADVISORY]) ||
         canonical(a.rootFull.affectedPackages) !== canonical(Object.keys(baseline).sort()) ||
@@ -151,11 +162,11 @@ export function validateSecurityManifest(manifest, root = process.cwd(), require
     if (historical) {
       if (!/^[a-f0-9]{64}$/.test(e.policySha256 ?? '')) throw new Error('Historical policy identity missing');
     } else {
-      validateStandingScope(approved, manifest, projectIdentity(root));
+      validateStandingScope(approved, manifest, project);
       if (e.governanceMode !== approved.governanceMode || e.versionBinding !== approved.versionBinding || canonical(e.projectScope) !== canonical(approved.projectScope) || Object.hasOwn(e, 'releaseLine')) throw new Error('Standing manifest policy scope mismatch');
     }
     // Legacy metadata remains readable, never eligible for current required/live certification.
-    for (const [key,value] of Object.entries(expected)) if (!(historical && key === 'policySha256') && e[key] !== value) throw new Error(`Manifest patch identity ${key} mismatch`);
+    for (const [key,value] of Object.entries(expected)) if (!(historical && !historicalProof && key === 'policySha256') && e[key] !== value) throw new Error(`Manifest patch identity ${key} mismatch`);
     if (e.freshInstall?.ok !== true || e.freshInstall?.testsPassed !== 32 || e.freshInstall?.installExitCode !== 0 || !Number.isFinite(Date.parse(e.freshInstall?.verifiedAt)) || e.freshInstall?.gitCommit !== manifest.gitCommit ||
         e.freshInstall?.sourceSha256 !== manifest.sourceSha256 || e.freshInstall?.installedPostimageSetSha256 !== expected.installedPostimageSetSha256) throw new Error('Manifest fresh identity mismatch');
     return [];

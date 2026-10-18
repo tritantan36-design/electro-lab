@@ -4,6 +4,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { sha256, findAapt, validateManifest, inspectApk } from './release-metadata.mjs';
 import { signingPolicy, validateSigningPolicy } from './release-signing-policy.mjs';
 import { resolvePreviousStableArtifact } from './stable-artifact.mjs';
+import { validateHistoricalSecurityManifest } from './historical-security.mjs';
 export { signingPolicy } from './release-signing-policy.mjs';
 
 
@@ -37,10 +38,10 @@ export function inspectLineage(root, path) {
   return certificates;
 }
 
-export function inspectReleaseSignature(root, apkPath) {
+export function inspectReleaseSignature(root, apkPath, run = runSigner) {
   const policy = signingPolicy(root);
   if (validateSigningPolicy(policy).length) throw new Error('Approved signing policy required');
-  const verification = runSigner(root, ['verify', '--verbose', '--print-certs', '--min-sdk-version', String(policy.validationSdkVersion), '--max-sdk-version', String(policy.validationSdkVersion), resolve(apkPath)]);
+  const verification = run(root, ['verify', '--verbose', '--print-certs', '--min-sdk-version', String(policy.validationSdkVersion), '--max-sdk-version', String(policy.validationSdkVersion), resolve(apkPath)]);
   if (verification.status !== 0) throw new Error('Release APK signature verification failed for target SDK');
   const fingerprint = verifiedTargetCertificate(verification.stdout, policy);
   return { signatureVerified: true, signingMode: 'legacy-continuity', rotationStatus: 'deferred', certificateSha256: fingerprint, signingSdkVersion: policy.validationSdkVersion, rotationMinSdkVersion: null, signingLineage: [] };
@@ -71,13 +72,13 @@ export function validateReleaseLineage(manifest, root, firstStable, previous) {
     const approved = firstStableDecision(root);
     if (previous || manifest.firstStable !== true || manifest.previousStable !== null || manifest.firstStableDecisionSha256 !== approved.sha256 || manifest.appVersion !== approved.decision.target.appVersion || manifest.versionCode !== approved.decision.target.versionCode) errors.push('First Stable artifact/owner decision mismatch');
   } else {
-    if (!previous || previous.buildType !== 'release' || validateManifest(previous).length || manifest.firstStable !== false || manifest.previousStable?.gitCommit !== previous.gitCommit || manifest.previousStable?.apkSha256 !== previous.apkSha256 || manifest.previousStable?.appVersion !== previous.appVersion || manifest.previousStable?.versionCode !== previous.versionCode) errors.push('Authoritative previous Stable lineage required; Debug is not Stable');
+    if (!previous || previous.buildType !== 'release' || validateManifest(previous, root, validateHistoricalSecurityManifest).length || manifest.firstStable !== false || manifest.previousStable?.gitCommit !== previous.gitCommit || manifest.previousStable?.apkSha256 !== previous.apkSha256 || manifest.previousStable?.appVersion !== previous.appVersion || manifest.previousStable?.versionCode !== previous.versionCode) errors.push('Authoritative previous Stable lineage required; Debug is not Stable');
   }
   return errors;
 }
 
 export function verifyPreviousStableArtifact(root, previous) {
-  if (!previous || previous.buildType !== 'release' || validateManifest(previous).length) throw new Error('Verified previous Stable required');
+  if (!previous || previous.buildType !== 'release' || validateManifest(previous, root, validateHistoricalSecurityManifest).length) throw new Error('Verified previous Stable required');
   const apkFile = resolvePreviousStableArtifact(root, previous, findAapt(root), inspectReleaseSignature);
   const apk = inspectApk(apkFile, findAapt(root));
   if (apk.debuggable || apk.applicationId !== 'cn.minc.electrocatalysislab' || apk.applicationId !== previous.applicationId || apk.sha256 !== previous.apkSha256 || apk.size !== previous.apkSize || apk.appVersion !== previous.appVersion || apk.versionCode !== previous.versionCode) throw new Error('Previous Stable artifact mismatch');
