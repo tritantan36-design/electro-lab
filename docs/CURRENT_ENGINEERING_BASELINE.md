@@ -1,6 +1,10 @@
 # Current Engineering Baseline
 
-## Development maintenance — Phase 1 — 2026-10-18
+## Development maintenance — Phase 2 — 2026-10-19
+
+阶段2已完成，见[执行报告](DEVELOPMENT_FRICTION_PHASE_2_REPORT.md)和[只读任务入口](RELEASE_TASK_PROFILES.md)。Clean验证基线 `8c10c685cc4cda346ff509d2917e86b1feef4a8f`，source `9be0f403b0229967fe88d8c3df4b7e554f662d6b6ef9a46ec72b8ced582479b1`。184专项、main/fresh各1034全量及主工程门PASS；原实时安全例外仍CONDITIONAL PASS，legacy签名验证通过。历史安全证明与当前发布分离，冻结包迁入fresh checkout无需重建，原构建/核验器身份分列。102份受保护文件hash无变化；没有产品/版本/Stable变更。首轮沙箱权限失败证据保留，同一源码获批权限后通过。阶段3交付/退役journal尚未执行，需另行授权；offline recovery仍PENDING / NOT VERIFIED。下方保留历史维护/发布快照，不覆盖当前入口。
+
+## Historical development maintenance — Phase 1 — 2026-10-18
 
 当前开发验证基线为 clean `4833cf569337451244d66aa5dfff5a48d25c4af5`，source `240704c1023ee0db094046ce8906339b3002dbec336d0cf41b4bf80c443cc981`；版本契约/项目浏览器/bootstrap 见[阶段1报告](DEVELOPMENT_FRICTION_PHASE_1_REPORT.md)。Main 与独立 fresh checkout 各1005 full PASS，主工程门和原 fresh安全/签名验证通过（安全CONDITIONAL PASS，非audit clean）；未跑远程Linux CI。没有产品源码、版本或Stable变更；下方 release closeout 身份仍是冻结包的历史验证记录，不能用本次维护来源重标原包。阶段2未执行，offline recovery状态不变。
 
