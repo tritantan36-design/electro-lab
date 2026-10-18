@@ -1,5 +1,9 @@
 # Current Engineering Baseline
 
+## Development maintenance — Phase 1 — 2026-10-18
+
+当前开发验证基线为 clean `4833cf569337451244d66aa5dfff5a48d25c4af5`，source `240704c1023ee0db094046ce8906339b3002dbec336d0cf41b4bf80c443cc981`；版本契约/项目浏览器/bootstrap 见[阶段1报告](DEVELOPMENT_FRICTION_PHASE_1_REPORT.md)。Main 与独立 fresh checkout 各1005 full PASS，主工程门和原 fresh安全/签名验证通过（安全CONDITIONAL PASS，非audit clean）；未跑远程Linux CI。没有产品源码、版本或Stable变更；下方 release closeout 身份仍是冻结包的历史验证记录，不能用本次维护来源重标原包。阶段2未执行，offline recovery状态不变。
+
 ## Current release closeout — 2026-10-18
 
 当前 Local Stable 已晋升为 1.0.62/vc63，exact APK `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590`；见[authority](LOCAL_STABLE_AUTHORITY.json)和[报告](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)。原 executable033a9fc/source8bd564c5 不变。独立工具验证 clean36ce8ec/source292fbb65（991 full及全部工程门PASS、fresh安全CONDITIONAL PASS、legacy签名PASS），不能替换已验收包的来源。上一版1.0.61保留，1.0.59仅二进制删除，全部证据保留。无 Release 重建/重签/版本修改/tag/push/公开发布；offline recovery PENDING / NOT VERIFIED。

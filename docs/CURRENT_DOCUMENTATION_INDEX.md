@@ -1,5 +1,7 @@
 # Current documentation index
 
+2026-10-18 开发维护：[降低开发/版本递进阻塞的阶段 1](DEVELOPMENT_FRICTION_PHASE_1_REPORT.md)已实现并本地验证。独立版本契约、项目锁定浏览器与受管 scratch/bootstrap 落地；clean4833cf5/source240704c1，main 与独立 fresh checkout 各1005 full PASS，工程门PASS、fresh安全仍原例外CONDITIONAL PASS。Linux CI配置已补齐但未实际远程执行。产品/版本/当前Stable authority未变；下一步阶段2（生命周期/历史安全边界）尚未执行，需另行授权。
+
 ## Current Local Stable — 2026-10-18 / 1.0.62 / vc63
 
 **STABLE PROMOTION PASS / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / LOCAL ARCHIVE COMPLETE.**
