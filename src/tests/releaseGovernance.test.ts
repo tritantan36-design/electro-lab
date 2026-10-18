@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeBuildIdentity, readGit, readVersions, readSchemas, checkVersions, checkStable, makeManifest, validateManifest, sourceDigest, QUALITY_GATES, SOURCE_DIGEST_FORMAT, validateSourceDigestFormat } from '../../scripts/release-metadata.mjs';
 import { runPreflight } from '../../scripts/release-preflight.mjs';
+import { checkReleaseTarget, validateReleaseTarget } from '../../scripts/check-release-target.mjs';
 
 const root = process.cwd();
 const versions = readVersions(root);
@@ -39,10 +41,38 @@ describe('Phase 7F release governance', () => {
     expect(preflight).toContain('manifest.sourceDigestFormat !== embedded.sourceDigestFormat');
   });
   it('canonical appMeta, real Android source reference and package/lock metadata align', () => {
-    expect(versions).toMatchObject({ appVersion: '1.0.62', versionCode: 63 });
     expect(checkVersions(versions, readFileSync('android/app/build.gradle', 'utf8'), pkg, lock)).toEqual([]);
     expect(pkg.version).toBe('0.1.0');
     expect(pkg.electrocatalysisRelease.versionSource).toBe('src/config/appMeta.ts');
+  });
+  it('independently reads two successive authorized fixture versions without a real-project current-version literal', () => {
+    mkdirSync(join(root, '.release-work'), { recursive: true });
+    const fixture = mkdtempSync(join(root, '.release-work/target-contract-'));
+    try {
+      mkdirSync(join(fixture, 'src/config'), { recursive: true });
+      mkdirSync(join(fixture, 'docs'));
+      writeFileSync(join(fixture, 'docs/LOCAL_STABLE_AUTHORITY.json'), JSON.stringify({ appVersion: '2.4.6', versionCode: 120 }));
+      for (const [version, code] of [['2.4.7', 121], ['2.4.8', 122]] as const) {
+        writeFileSync(join(fixture, 'src/config/appMeta.ts'), `export const APP_VERSION = "${version}";\nexport const APP_VERSION_CODE = ${code};\nexport const FORMULA_VERSION = "fixture-v1";\n`);
+        const result = checkReleaseTarget(fixture, ['--version', version, '--version-code', String(code), '--candidate']);
+        expect(result).toMatchObject({ ok: true, actual: { appVersion: version, versionCode: code }, authorizationGranted: false, artifactCertified: false });
+        expect(checkReleaseTarget(fixture, ['--version', '2.4.9', '--version-code', String(code), '--candidate']).errors).toContain('Canonical version differs from explicit expected target');
+        expect(checkVersions(readVersions(fixture), `versionName "${version}"\nversionCode ${code + 1}`, pkg, lock)).toContain('Android versionCode mismatch');
+        writeFileSync(join(fixture, 'docs/LOCAL_STABLE_AUTHORITY.json'), JSON.stringify({ appVersion: version, versionCode: code }));
+      }
+      expect(() => checkReleaseTarget(fixture, ['--version', '2.4.8', '--version', '2.4.8'])).toThrow('duplicate');
+      expect(() => checkReleaseTarget(fixture, ['--version'])).toThrow('Missing');
+      expect(checkReleaseTarget(fixture, []).ok).toBe(false);
+    } finally { rmSync(fixture, { recursive: true, force: true }); }
+  });
+  it('allows unchanged development versions but rejects non-increasing candidates and wrong independent intent', () => {
+    const previous = { appVersion: '2.4.6', versionCode: 120 };
+    expect(validateReleaseTarget(previous, { appVersion: '2.4.6', versionCode: 120 }, previous)).toEqual([]);
+    for (const actual of [{ appVersion: '2.4.6', versionCode: 121 }, { appVersion: '2.4.7', versionCode: 120 }, { appVersion: '2.4.5', versionCode: 119 }]) {
+      expect(validateReleaseTarget(actual, { ...actual }, previous, true)).toContain('Stable blocked: version and versionCode must both increase');
+    }
+    expect(validateReleaseTarget(previous, { appVersion: '2.4.7', versionCode: 121 }, previous)).toContain('Canonical version differs from explicit expected target');
+    expect(validateReleaseTarget(previous, { appVersion: '2.4.6', versionCode: NaN }, previous)).not.toEqual([]);
   });
   it.each([false, true])('build identity exposes clean/dirty=%s and source state', (dirty) => {
     const value = makeBuildIdentity(versions, { ...git, gitDirty: dirty }, 'b'.repeat(64), identity.buildTime, 'mobile');
