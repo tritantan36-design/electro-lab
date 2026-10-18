@@ -2,6 +2,10 @@
 
 ## 当前导航 — A08 / 2026-10-10
 
+2026-10-18 本轮收尾：owner 已授权撤回中断前的阶段 4 增量，只提交阶段 1–3 工具修复，再从 clean baseline 执行完整工程门及现有冻结 RC 验证。[本轮执行报告](../outputs/toolchain-closeout/REPORT.md)记录实际 commit、source digest、逐门结果及 STOP/验收出口；不重新制作 RC、不晋升 Stable，不改正式 authority/LATEST_STABLE。下方“未提交”等叙述是此前阶段快照。
+
+2026-10-18 后续：[发布工具阶段 1–3 修复](RELEASE_TOOLCHAIN_REMEDIATION_STAGES_1_3.md)已实施，真实 collector 两次成功（5 个现存 APK、0 新 APK 字节、0 删除）；215 份旧受保护文件 hash 不变，旧验收 receipt 原字节保留。交付兼容阻塞已解除；新增可信归档定位及只读清理引用计划。当前 Stable 仍 1.0.61/vc62，冻结 1.0.62/vc63 RC 仍待 exact 真机验收；未重建/重签/晋升。本段是下方当时 RC62-DELIVERY-01 阻塞快照的后续，不追改旧报告或冻结 APK 证据。
+
 2026-10-18：[RC62-VERSION-01](RC62_VERSION_01_CONTRACT_ALIGNMENT_REPORT.md)已解决，仅同步独立严格预期为owner授权1.0.62/vc63。Clean033a9fc / source8bd564c5，27专项、945全量及产物级再跑945全部通过，所有工程/签名门PASS、fresh安全CONDITIONAL PASS。[Exact Release RC532e754d… / manifest7fdee4d9…已验证，待owner真机验收](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md#15-2026-10-18-current-result--exact-rc-verified)。另有RC62-DELIVERY-01：collector拒绝旧Debug验收状态字段差异，未覆盖旧记录或更新全局INDEX/CATALOG；直接使用报告内RC路径。不声称全部交付收录PASS；当前Stable仍1.0.61/vc62，未晋升/tag/push，offline recovery未验证。
 
 2026-10-16 feature evidence：[实验速查功能报告](EXPERIMENT_QUICK_REFERENCE_FEATURE_REPORT.md)（初始证据）、[检测试剂卡片整合报告](EXPERIMENT_QUICK_REFERENCE_DETECTION_CARD_CONSOLIDATION_REPORT.md)、[常用电解液配方报告](EXPERIMENT_QUICK_REFERENCE_COMMON_ELECTROLYTE_RECIPES_REPORT.md)。当前为四类静态只读内容与两层返回，新增500 mL常用电解液，NMR 保持合并为“环己酮肟NMR定量”；不更新冻结 Stable authority，不重开 A08/A10/A11。

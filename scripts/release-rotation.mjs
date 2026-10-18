@@ -3,6 +3,7 @@ import { resolve, join, dirname } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { sha256, findAapt, validateManifest, inspectApk } from './release-metadata.mjs';
 import { signingPolicy, validateSigningPolicy } from './release-signing-policy.mjs';
+import { resolvePreviousStableArtifact } from './stable-artifact.mjs';
 export { signingPolicy } from './release-signing-policy.mjs';
 
 
@@ -77,13 +78,14 @@ export function validateReleaseLineage(manifest, root, firstStable, previous) {
 
 export function verifyPreviousStableArtifact(root, previous) {
   if (!previous || previous.buildType !== 'release' || validateManifest(previous).length) throw new Error('Verified previous Stable required');
-  const apk = inspectApk(previous.apkFile, findAapt(root));
+  const apkFile = resolvePreviousStableArtifact(root, previous, findAapt(root), inspectReleaseSignature);
+  const apk = inspectApk(apkFile, findAapt(root));
   if (apk.debuggable || apk.applicationId !== 'cn.minc.electrocatalysislab' || apk.applicationId !== previous.applicationId || apk.sha256 !== previous.apkSha256 || apk.size !== previous.apkSize || apk.appVersion !== previous.appVersion || apk.versionCode !== previous.versionCode) throw new Error('Previous Stable artifact mismatch');
-  const embedded = JSON.parse(execFileSync('tar', ['-xOf', previous.apkFile, 'assets/public/build-provenance.json'], { encoding: 'utf8' }));
-  for (const key of ['appVersion', 'versionCode', 'buildId', 'gitCommit', 'gitDirty', 'gitAvailable', 'buildTime', 'sourceSha256', 'databaseVersion', 'backupSchemaVersion', 'backupVersion', 'recordSchemaVersion', 'formulaVersion', 'calculationVersion']) {
+  const embedded = JSON.parse(execFileSync('tar', ['-xOf', apkFile, 'assets/public/build-provenance.json'], { encoding: 'utf8' }));
+  for (const key of ['appVersion', 'versionCode', 'buildId', 'gitCommit', 'gitDirty', 'gitAvailable', 'buildTime', 'sourceSha256', 'sourceDigestFormat', 'platform', 'databaseVersion', 'backupSchemaVersion', 'backupVersion', 'recordSchemaVersion', 'formulaVersion', 'calculationVersion']) {
     if (JSON.stringify(previous[key]) !== JSON.stringify(embedded[key])) throw new Error('Previous Stable embedded provenance mismatch');
   }
-  const signature = inspectReleaseSignature(root, previous.apkFile);
+  const signature = inspectReleaseSignature(root, apkFile);
   for (const key of ['signatureVerified', 'certificateSha256', 'signingMode', 'rotationStatus', 'signingSdkVersion', 'rotationMinSdkVersion', 'signingLineage']) {
     if (JSON.stringify(signature[key]) !== JSON.stringify(previous[key])) throw new Error('Previous Stable verified signature mismatch');
   }

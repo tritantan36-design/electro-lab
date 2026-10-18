@@ -23,6 +23,9 @@ describe('APK delivery boundary', () => {
   it.each(['../escape', 'bad/id', 'bad\\id', 'bad id'])('rejects unsafe embedded path %s', (buildId) => {
     expect(() => deliveryLocation(apk, { buildId })).toThrow('Unsafe');
   });
+  it.each([{ appVersion: '../escape' }, { appVersion: '1.2.3/other' }, { versionCode: -1 }, { versionCode: 1.5 }])('rejects unsafe APK filename identity %j', (patch) => {
+    expect(() => deliveryLocation({ ...apk, ...patch }, embedded)).toThrow('Unsafe APK version');
+  });
   it('accepts matching current mobile Debug identity', () => {
     expect(() => assertDebugSource(apk, embedded, current)).not.toThrow();
   });

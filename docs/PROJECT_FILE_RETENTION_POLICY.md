@@ -1,5 +1,15 @@
 # 项目文件分类与清理规则
 
+## 删除前的发布引用检查 — 2026-10-18
+
+清理候选必须是明确的项目内 APK 路径；先运行只读计划：`node scripts/apk-retention-plan.mjs <APK路径> ...`。该工具没有删除选项，不能代替 owner 的实际删除授权。
+
+计划验证 canonical 当前/历史 Stable 归档，保护原件；检查保留的 manifest、archive index、delivery record、交付索引及 inventory 关联 JSON sidecar 内的绝对/相对 APK 引用。引用没有经过验证的可靠替代时 BLOCKED，不能只按同 SHA 去重。已失效的历史临时路径不通过改写 manifest 修复，而由共同可信定位器解析到原 Stable archive。
+
+`DUPLICATE PLAN ONLY` 仅表示满足引用审查的重复候选；不执行删除。新 RC/Debug 没有自动清理权限，继续 OWNER REVIEW REQUIRED 或 BLOCKED。路径越界、reparse、证据损坏及身份不符均 fail closed；保留 current/previous Stable 及全部历史证据的现行规则不变。
+
+索引代际目录只存小型 metadata/恢复 journal，不复制 APK；不能将 publication journal 误当可随意删除的构建垃圾。详见 [阶段 1–3 报告](RELEASE_TOOLCHAIN_REMEDIATION_STAGES_1_3.md)。
+
 ## 当前 APK 保留规则 — owner / 2026-10-11
 
 2026-10-13 owner 另行授权永久删除旧恢复记录：`D:/GPT/cleanup-recovery/electrocatalysis-lab`、旧 APK 解包资源及两份 electro 构建日志已删除。下方 2026-10-02“可恢复清出”是历史事实，其恢复目录现已不存在，不能再承诺从该目录恢复；见[删除 manifest](EXTERNAL_HISTORY_DELETE_MANIFEST_2026_10_13.md)。当前/上一版 Stable 与主项目内的审计、验收、治理证据仍保留。

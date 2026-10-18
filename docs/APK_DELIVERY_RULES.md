@@ -1,5 +1,18 @@
 # APK 生成与统一交付规则
 
+## 发布工具修复后的交付契约 — 2026-10-18
+
+本段优先于下方历史快照中的镜像/收录实现描述；不改变 Stable 晋升、安全例外、签名或人工验收规则。执行证据见 [阶段 1–3 修复报告](RELEASE_TOOLCHAIN_REMEDIATION_STAGES_1_3.md)。
+
+- `apk:collect` 先验证所有输入与既有交付记录，再发布。已知 `NOT CLAIMED` 与 `PENDING / NOT VERIFIED` 仅按未验收语义兼容读取，原 DELIVERY_RECORD 字节保留；未知状态或无证明的 PASS 拒绝，身份字段继续严格校验。
+- 需要多文件一致快照的程序读取 `CURRENT_DELIVERY.json` 一次，再通过 `readDeliveryGeneration` 校验并读取 `.index-generations/<generation>/` 中的完整索引集合。该指针不是第二个 Stable authority；Stable 仍只以 `docs/LOCAL_STABLE_AUTHORITY.json` 为准。根 INDEX/CATALOG/LATEST 文件是兼容镜像，不声称四个文件能同时原子替换。
+- 普通写入异常会回滚旧镜像及本次新建文件。进程意外终止时，旧指针仍引用旧代；保留 lock/journal，确认原进程退出后显式运行 `node scripts/delivery-publication.mjs --recover`。恢复拒绝覆盖活进程或与当前 Stable authority 冲突；不自动删除未提交的 artifact。未认证磁盘损坏/突然断电下的持久性，不替代 offline recovery 验证。
+- `--collect` 没有当前 Gradle Debug 时仍可收录 Release，并明确记录 Debug unavailable；`--debug` 仍必须通过当前源码身份校验。已删二进制的历史 receipt 单列为 `BINARY ABSENT / NOT REVERIFIED`，不伪造可用 APK 或恢复旧 Debug 指针。
+- Stable 引用直接链接已验证原归档，不再新建 Stable APK 镜像。当前及历史 Stable 仅由 canonical authority 的明确引用提名，验证归档、manifest、inventory、签名及 exact 验收后使用；不按目录、文件时间或任意 acceptance 文本推断晋升。
+- 旧 manifest 中临时 APK 路径仅为原始 provenance；上一版校验使用与原 manifest 完整一致、hash 验证的 canonical archive，再执行原 APK/包内 provenance/签名检查。禁止修改旧 manifest 或恢复临时别名来维持流程。
+
+本次没有重建/重签 APK，没有晋升 Stable。offline recovery 保持 PENDING / NOT VERIFIED。
+
 ## 当前 APK 保留规则 — owner / 2026-10-11
 
 取代下方“最近三个 App 版本/主副本全保留”的历史 APK 保留边界：只保留当前 Local Stable 与紧邻上一版真正 Stable，各一份原 Stable archive APK。当前是 1.0.61/vc62 与 1.0.59/vc60；1.0.60 RC 未晋升，不能充作上一版 Stable。Debug、未晋升 RC、临时输出及相同 SHA 镜像 APK 均不长期保留。只删二进制，原 manifest、archive index、报告、验收和治理证据保留，不追改历史事实。

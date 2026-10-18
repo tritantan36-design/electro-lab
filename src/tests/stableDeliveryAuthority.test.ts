@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, unlinkSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 
 // Native Android tools are mocked, not the collector or its filesystem writes.
 // The legacy sentinel lets the pre-fix production hardcode run on a tiny fixture.
@@ -31,6 +30,9 @@ vi.mock('node:child_process', () => ({ execFileSync: (_tool: string, args: strin
 
 import { collectApks } from '../../scripts/apk-delivery.mjs';
 import { sha256 } from '../../scripts/release-metadata.mjs';
+import { resolvePreviousStableArtifact } from '../../scripts/stable-artifact.mjs';
+import { inspectReleaseSignature } from '../../scripts/release-rotation.mjs';
+import { planApkRetention } from '../../scripts/apk-retention-plan.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -39,7 +41,8 @@ function put(path: string, value: string | object) {
   writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
 }
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'stable-delivery-')); roots.push(root);
+  const scratch = join(process.cwd(), '.release-work'); mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, 'stable-delivery-')); roots.push(root);
   const destination = join(root, 'outputs/apk');
   const oldDir = join(root, 'outputs/releases/1.0.59-vc60-2026-10-03-local-stable-18a53e3a');
   const dir = join(root, 'outputs/releases/current');
@@ -52,11 +55,12 @@ function fixture() {
     put(join(directory, 'ARCHIVE_INDEX.json'), { ok: true, localArchiveOnly: true, archiveApk: { path: apkFile, sha256: apkSha256 }, stableAuthoritySha256: apkSha256, manifestSha256, deviceAcceptance: { status: 'DEVICE ACCEPTANCE PASS', artifactSha256: apkSha256 } });
     return { apkFile, apkSha256, apkSize: bytes.length, manifestFile, manifestSha256, archivePath: directory, archiveIndexSha256: sha256(readFileSync(join(directory, 'ARCHIVE_INDEX.json'))) };
   }
-  archive(oldDir, 'ElectrocatalysisLab-1.0.59-vc60-release.apk', 'legacy-apk', '1.0.59', 60);
+  const historicalStable = { ...archive(oldDir, 'ElectrocatalysisLab-1.0.59-vc60-release.apk', 'legacy-apk', '1.0.59', 60), appVersion: '1.0.59', versionCode: 60 };
   const stable = archive(dir, 'stable.apk', 'current-apk', '1.0.61', 62);
   const rc = join(root, 'outputs/device-tests/newer-rc.apk'); put(rc, 'superseded-rc');
   put(join(root, 'android/app/build/outputs/apk/debug/app-debug.apk'), 'debug-apk');
   const authority = { authorityVersion: 1, appVersion: '1.0.61', versionCode: 62, applicationId: 'cn.minc.electrocatalysislab', ...stable, apkDebuggable: false, deviceAcceptance: 'PASS — OWNER CONFIRMED', certificateSha256: 'a'.repeat(64), buildCommit: 'b'.repeat(40), executableSourceCommit: 'b'.repeat(40), sourceSha256: 'c'.repeat(64), sourceDigestFormat: 'electrocatalysis-source-v2-lf', supersededReleaseCandidate: { apkSha256: sha256(Buffer.from('superseded-rc')), status: 'Superseded Release Candidate / PRESERVED / NOT PROMOTED' } };
+  Object.assign(authority, { historicalStable });
   const authorityPath = join(root, 'docs/LOCAL_STABLE_AUTHORITY.json'); put(authorityPath, authority);
   for (const name of ['INDEX.md', 'CATALOG.json', 'LATEST_STABLE.json', 'LATEST_DEBUG.json']) put(join(destination, name), `prior-${name}`);
   const prior = () => ['INDEX.md', 'CATALOG.json', 'LATEST_STABLE.json', 'LATEST_DEBUG.json'].map(name => readFileSync(join(destination, name), 'utf8'));
@@ -64,6 +68,114 @@ function fixture() {
 }
 
 describe('canonical Stable collector regression (isolated filesystem)', () => {
+  it('accepts known historical unverified wording without rewriting frozen receipt bytes', () => {
+    const f = fixture(); collectApks(f.root);
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    const debug = catalog.artifacts.find((r: { apkDebuggable: boolean }) => r.apkDebuggable);
+    const receipt = JSON.parse(readFileSync(debug.deliveryRecord, 'utf8'));
+    receipt.deviceAcceptance = 'PENDING / NOT VERIFIED';
+    receipt.gitDirty = true; receipt.stableStatus = 'NOT STABLE';
+    put(debug.deliveryRecord, receipt);
+    const frozen = readFileSync(debug.deliveryRecord);
+    expect(() => collectApks(f.root)).not.toThrow();
+    expect(readFileSync(debug.deliveryRecord)).toEqual(frozen);
+  });
+  it.each(['PASS', 'DEVICE ACCEPTANCE PASS', 'unknown'])('does not normalize unproven acceptance %s', (status) => {
+    const f = fixture(); collectApks(f.root);
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    const debug = catalog.artifacts.find((r: { apkDebuggable: boolean }) => r.apkDebuggable);
+    put(debug.deliveryRecord, { ...JSON.parse(readFileSync(debug.deliveryRecord, 'utf8')), deviceAcceptance: status });
+    const before = f.prior();
+    expect(() => collectApks(f.root)).toThrow(/deviceAcceptance/);
+    expect(f.prior()).toEqual(before);
+  });
+  it('uses the verified retained original even with a missing or tampered legacy manifest path', () => {
+    const f = fixture();
+    const previous = JSON.parse(readFileSync(f.authority.manifestFile, 'utf8'));
+    // Freeze the original manifest's stale apkFile; do not rewrite it in resolver.
+    previous.apkFile = join(f.root, '.release-work/old-frozen/stale.apk');
+    put(f.authority.manifestFile, previous);
+    f.authority.manifestSha256 = sha256(readFileSync(f.authority.manifestFile));
+    const indexPath = join(f.authority.archivePath, 'ARCHIVE_INDEX.json');
+    const index = JSON.parse(readFileSync(indexPath, 'utf8'));
+    index.manifestSha256 = f.authority.manifestSha256; put(indexPath, index);
+    f.authority.archiveIndexSha256 = sha256(readFileSync(indexPath)); put(f.authorityPath, f.authority);
+    const before = readFileSync(f.authority.manifestFile);
+    expect(resolvePreviousStableArtifact(f.root, previous, 'fixture-aapt', inspectReleaseSignature)).toBe(f.authority.apkFile);
+    put(previous.apkFile, 'tampered alias');
+    expect(resolvePreviousStableArtifact(f.root, previous, 'fixture-aapt', inspectReleaseSignature)).toBe(f.authority.apkFile);
+    expect(readFileSync(f.authority.manifestFile)).toEqual(before);
+    expect(() => resolvePreviousStableArtifact(f.root, { ...previous, sourceSha256: 'f'.repeat(64) }, 'fixture-aapt', inspectReleaseSignature)).toThrow('manifest');
+    expect(() => resolvePreviousStableArtifact(f.root, { ...previous, apkSha256: 'f'.repeat(64) }, 'fixture-aapt', inspectReleaseSignature)).toThrow('manifest');
+  });
+  it('does not recreate Stable APK mirrors and does not fall back after canonical archive damage', () => {
+    const f = fixture(); collectApks(f.root);
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    expect(catalog.artifacts.find((r: { apkSha256: string }) => r.apkSha256 === f.authority.apkSha256).apkFile).toBe(f.authority.apkFile);
+    const previous = JSON.parse(readFileSync(f.authority.manifestFile, 'utf8'));
+    unlinkSync(f.authority.apkFile);
+    expect(() => resolvePreviousStableArtifact(f.root, previous, 'fixture-aapt', inspectReleaseSignature)).toThrow();
+  });
+  it('can collect Release artifacts without a current Debug build; Debug mode remains strict', () => {
+    const f = fixture(); unlinkSync(join(f.root, 'android/app/build/outputs/apk/debug/app-debug.apk'));
+    expect(() => collectApks(f.root)).not.toThrow();
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    expect(catalog.latestAvailableDebugSha256).toBeNull();
+    expect(JSON.parse(readFileSync(join(f.destination, 'LATEST_DEBUG.json'), 'utf8')).available).toBe(false);
+    expect(() => collectApks(f.root, '--debug')).toThrow();
+  });
+  it('preserves metadata-only history explicitly as unavailable rather than resurrecting an old Debug pointer', () => {
+    const f = fixture(); collectApks(f.root);
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    const debug = catalog.artifacts.find((r: { apkDebuggable: boolean }) => r.apkDebuggable);
+    const frozen = readFileSync(debug.deliveryRecord);
+    unlinkSync(debug.apkFile); unlinkSync(join(f.root, 'android/app/build/outputs/apk/debug/app-debug.apk'));
+    collectApks(f.root);
+    const next = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    expect(next.latestAvailableDebugSha256).toBeNull();
+    expect(next.unavailableHistoricalRecords).toContainEqual(expect.objectContaining({ apkSha256: debug.apkSha256, artifactAvailable: false, status: 'BINARY ABSENT / NOT REVERIFIED' }));
+    expect(readFileSync(debug.deliveryRecord)).toEqual(frozen);
+    expect(existsSync(debug.apkFile)).toBe(false);
+  });
+  it('validates all old receipts before copying any new artifact or replacing indexes', () => {
+    const f = fixture(); collectApks(f.root);
+    const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
+    const last = catalog.artifacts.find((r: { apkDebuggable: boolean }) => r.apkDebuggable);
+    put(last.deliveryRecord, { ...JSON.parse(readFileSync(last.deliveryRecord, 'utf8')), sourceSha256: 'f'.repeat(64) });
+    const before = f.prior();
+    // A new same-package Release input sorts before the pre-existing Debug input.
+    put(join(f.root, 'outputs/device-tests/aaa-new.apk'), 'new-release');
+    expect(() => collectApks(f.root)).toThrow(/sourceSha256/);
+    expect(f.prior()).toEqual(before);
+    const newHash = sha256(Buffer.from('new-release'));
+    expect(existsSync(join(f.destination, 'release-history', `1.0.61-vc62-legacy-no-provenance--${newHash.slice(0, 12)}`))).toBe(false);
+  });
+  it('retention planning protects original Stable, referenced RC and evidence; no deletion occurs', () => {
+    const f = fixture(); collectApks(f.root);
+    const duplicate = join(f.root, '.release-work/duplicate.apk'); put(duplicate, 'current-apk');
+    put(join(f.root, 'outputs/device-tests/RELEASE_MANIFEST.json'), { apkFile: f.rc, apkSha256: sha256(readFileSync(f.rc)) });
+    const plans = planApkRetention(f.root, [f.authority.apkFile, duplicate, f.rc], 'fixture-aapt', inspectReleaseSignature);
+    expect(plans.map((p: { status: string }) => p.status)).toEqual(['BLOCKED', 'DUPLICATE PLAN ONLY', 'BLOCKED']);
+    expect(plans.every((p: { deletionPerformed: boolean; path: string }) => !p.deletionPerformed && existsSync(p.path))).toBe(true);
+    expect(() => planApkRetention(f.root, [f.authority.manifestFile], 'fixture-aapt', inspectReleaseSignature)).toThrow('explicit APK');
+    expect(() => planApkRetention(f.root, [join(f.root, '../escape.apk')], 'fixture-aapt', inspectReleaseSignature)).toThrow('outside');
+  });
+  it('retention follows inventoried sidecars and relative APK references, not only familiar filenames', () => {
+    const f = fixture(); collectApks(f.root);
+    const directory = join(f.root, 'outputs/support');
+    const duplicate = join(directory, 'duplicate.apk'); put(duplicate, 'current-apk');
+    put(join(directory, 'custom-evidence.json'), { apkFile: 'duplicate.apk' });
+    put(join(directory, 'ARCHIVE_INDEX.json'), { copiedFiles: [{ filename: 'custom-evidence.json' }] });
+    expect(planApkRetention(f.root, [duplicate], 'fixture-aapt', inspectReleaseSignature)[0]).toMatchObject({ status: 'BLOCKED', deletionPerformed: false });
+    expect(existsSync(duplicate)).toBe(true);
+  });
+  it('does not interpret corrupt independent scratch repositories as project authority, but rejects corrupt retained evidence', () => {
+    const f = fixture(); collectApks(f.root);
+    put(join(f.root, '.release-work/old-fixture/docs/LOCAL_STABLE_AUTHORITY.json'), '{');
+    expect(planApkRetention(f.root, [f.authority.apkFile], 'fixture-aapt', inspectReleaseSignature)[0].status).toBe('BLOCKED');
+    const file = join(f.root, 'outputs/support/RELEASE_MANIFEST.json'); put(file, '{');
+    expect(() => planApkRetention(f.root, [f.authority.apkFile], 'fixture-aapt', inspectReleaseSignature)).toThrow('Invalid retained evidence: ' + file);
+  });
   it.each(['--collect', '--debug'])('real collector %s never rolls current 1.0.61 back to historical 1.0.59, newer Debug or same-version RC', (mode) => {
     const f = fixture(); collectApks(f.root, mode);
     const catalog = JSON.parse(readFileSync(join(f.destination, 'CATALOG.json'), 'utf8'));
