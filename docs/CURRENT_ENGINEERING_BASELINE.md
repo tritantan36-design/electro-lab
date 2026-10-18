@@ -1,5 +1,11 @@
 # Current Engineering Baseline
 
+## Current release closeout — 2026-10-18
+
+当前 Local Stable 已晋升为 1.0.62/vc63，exact APK `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590`；见[authority](LOCAL_STABLE_AUTHORITY.json)和[报告](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)。原 executable033a9fc/source8bd564c5 不变。独立工具验证 clean36ce8ec/source292fbb65（991 full及全部工程门PASS、fresh安全CONDITIONAL PASS、legacy签名PASS），不能替换已验收包的来源。上一版1.0.61保留，1.0.59仅二进制删除，全部证据保留。无 Release 重建/重签/版本修改/tag/push/公开发布；offline recovery PENDING / NOT VERIFIED。
+
+## Historical A08 baseline snapshot — 下方冻结身份表不代表当前 Stable
+
 CURRENT · 2026-10-10 · A08。这是唯一当前工程状态入口；[索引](CURRENT_DOCUMENTATION_INDEX.md)只负责导航，[架构计划](POST_1_0_61_ARCHITECTURE_PLAN.md)保留当前摘要与历史路线。本文不替代机器 Stable authority、安全政策或科学/UI 契约，也不授权下一阶段变更。
 
 ## Development 与冻结 Local Stable

@@ -1,5 +1,9 @@
 # 项目文件分类与清理规则
 
+## 本轮 Stable 保留结果 — 2026-10-18
+
+1.0.62/vc63 已按 owner exact-artifact 人工 PASS 晋升，当前/紧邻上一版原 Stable APK 为 1.0.62 与 1.0.61。Owner 后续明确“那就删除1.0.59”，并授权必要的历史 metadata-only 严格兼容修复；1.0.59 APK 二进制已删除，全部原 manifest/index/验收/签名与报告保留原字节，不能由 metadata 重建旧包。新 Stable 直接引用 canonical archive，不长期保留 RC 重复二进制。具体删除及哈希见 `outputs/stable-promotion-1.0.62-vc63/BINARY_RETIREMENT.json` 和[晋升报告](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)。本轮没有清理 Debug 或其他 RC；下方旧 current/version/path 叙述是历史快照。普通只读 retention planner 对不可替代证据引用继续保守 BLOCKED，不自动授权退役删除。
+
 ## 删除前的发布引用检查 — 2026-10-18
 
 清理候选必须是明确的项目内 APK 路径；先运行只读计划：`node scripts/apk-retention-plan.mjs <APK路径> ...`。该工具没有删除选项，不能代替 owner 的实际删除授权。

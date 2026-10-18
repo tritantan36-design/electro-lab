@@ -1,5 +1,12 @@
 # Current documentation index
 
+## Current Local Stable — 2026-10-18 / 1.0.62 / vc63
+
+**STABLE PROMOTION PASS / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / LOCAL ARCHIVE COMPLETE.**
+见[当前 authority](LOCAL_STABLE_AUTHORITY.json)、[晋升报告](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)、[本次 exact 人工验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_62_VC63.md)与[清单](STABLE_PREPARATION_CHECKLIST.md)。当前 APK SHA `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590`，原 manifest `7fdee4d9a73a096ba64e40272fca27a6bc5947cce53bdba88514c1a629a0e6cf`。未重建/重签；包内来源仍033a9fc/8bd564c5，不冒充工具维护基线36ce8ec/292fbb65。991 full及工程门PASS，fresh安全仍原例外CONDITIONAL PASS。上一版Stable 1.0.61保留，1.0.59二进制按新授权删除、所有历史证据保留。Offline recovery PENDING / NOT VERIFIED，无 public/immutable readiness、tag/push/公开发布。
+
+## Historical development and release journal — 以下为当时快照
+
 2026-10-18：[历史 Stable metadata-only 兼容修复](RETIRED_STABLE_METADATA_COMPATIBILITY.md)已获 owner 授权；删除 1.0.59 APK 后保留原历史 PASS 证据，不把缺失二进制当作当前可验证 Stable。当前仍是晋升前状态，后续实际结果另记。
 
 ## 当前导航 — A08 / 2026-10-10

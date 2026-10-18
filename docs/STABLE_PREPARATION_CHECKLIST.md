@@ -1,5 +1,20 @@
 # Stable preparation checklist
 
+## Current Local Stable — 1.0.62 / vc63 — 2026-10-18
+
+**STABLE PROMOTION PASS / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / LOCAL ARCHIVE COMPLETE.**
+见[晋升报告](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)及[当前 authority](LOCAL_STABLE_AUTHORITY.json)。下方旧 RC pending/blocked 和 1.0.61 current 段落仅为历史快照。
+
+- [x] Owner 对 exact `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590` 人工验收 PASS，并单独授权晋升。
+- [x] 原 APK/manifest/provenance 原字节归档；无 Release rebuild/resign/version bump。
+- [x] 窄工具修复 clean36ce8ec；86 targeted、991 full、lint/typecheck/diff/Web/Mobile/Android Debug PASS；fresh 安全 CONDITIONAL PASS，旧签名连续性 PASS。
+- [x] collector 实际及重复收录 PASS；authority/LATEST_STABLE/代际快照一致；当前 1.0.62，上一 Stable 1.0.61。
+- [x] 按 owner 更新授权删除 1.0.59 APK，仅保留全部历史证据；严格 hash-pinned metadata-only 兼容通过。
+- [ ] Offline recovery PENDING / NOT VERIFIED；public/immutable readiness 未认证。
+- [ ] 无 tag/push/GitHub Release/公开分发；另行授权才可执行。
+
+## Historical preparation journal — 以下不是当前状态权威
+
 ## Current Release Candidate — 1.0.62 / vc63 — 2026-10-18
 
 **EXACT SIGNED RC VERIFIED / DEVICE ACCEPTANCE PENDING / AGGREGATE INDEX BLOCKED / NOT STABLE.** [报告与直接APK路径](1_0_62_VC63_RELEASE_CANDIDATE_PREPARATION.md#15-2026-10-18-current-result--exact-rc-verified)。Current Stable仍下方1.0.61 authority，不因本节变更。

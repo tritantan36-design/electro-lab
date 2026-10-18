@@ -1,5 +1,9 @@
 # APK 生成与统一交付规则
 
+## Retired Stable metadata — 2026-10-18
+
+已删除 APK 的历史 Stable 验收只能通过 canonical authority `retiredStable` 明确 hash-pinned 的收据、原 manifest、原 archive index 和其余 inventory 核验后只读保留；不能仅凭 PASS 文本放行。详见[兼容契约](RETIRED_STABLE_METADATA_COMPATIBILITY.md)。目录明确区分 historical acceptance 与 `BINARY ABSENT / NOT REVERIFIED`，不授予当前/上一版 Stable 身份，也不提供不存在的安装链接。当前和紧邻上一版仍必须原 APK/签名完整可验证。1.0.62 晋升实绩见[报告](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)；下方“本次未晋升”为此前修复快照。
+
 ## 发布工具修复后的交付契约 — 2026-10-18
 
 本段优先于下方历史快照中的镜像/收录实现描述；不改变 Stable 晋升、安全例外、签名或人工验收规则。执行证据见 [阶段 1–3 修复报告](RELEASE_TOOLCHAIN_REMEDIATION_STAGES_1_3.md)。
