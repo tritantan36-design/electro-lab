@@ -7,6 +7,7 @@ import { readVersions, readGit, checkVersions, checkStable, validateManifest, so
 import { firstStableDecision, inspectReleaseSignature, validateReleaseLineage, verifyPreviousStableArtifact } from './release-rotation.mjs';
 import { runSecurityAudits, checkSecurityExceptions } from './check-security-exceptions.mjs';
 import { AUDIT_NAMES, validateSecurityManifest, canonical } from './security-exception-policy.mjs';
+import { containedFile } from './verify-frozen-artifact.mjs';
 
 export function runPreflight(args = [], root = process.cwd()) {
   const stable = args.includes('--stable'), full = args.includes('--full');
@@ -43,14 +44,16 @@ export function runPreflight(args = [], root = process.cwd()) {
     if (manifest.gitCommit !== git.gitCommit || manifest.gitDirty !== git.gitDirty) errors.push('Manifest/current Git state mismatch');
     if (!git.gitAvailable || manifest.sourceSha256 !== sourceDigest(root)) errors.push('Manifest/source digest mismatch');
     if (stable && manifest.buildType !== 'release') errors.push('Debug artifact cannot be Stable');
+    if (!existsSync(manifest.apkFile)) errors.push('Manifest APK missing');
+    else try {
+    containedFile(root, manifest.apkFile);
     const embedded = JSON.parse(execFileSync('tar', ['-xOf', manifest.apkFile, 'assets/public/build-provenance.json'], { encoding: 'utf8' }));
     errors.push(...validateSourceDigestFormat(manifest, stable), ...validateSourceDigestFormat(embedded, stable));
     if (manifest.sourceDigestFormat !== embedded.sourceDigestFormat) errors.push('Manifest/embedded sourceDigestFormat mismatch');
     for (const key of ['appVersion', 'versionCode', 'buildId', 'gitCommit', 'gitDirty', 'gitAvailable', 'buildTime', 'sourceSha256', 'databaseVersion', 'backupSchemaVersion', 'backupVersion', 'recordSchemaVersion', 'formulaVersion', 'calculationVersion']) {
       if (JSON.stringify(manifest[key]) !== JSON.stringify(embedded[key])) errors.push(`Manifest/embedded ${key} mismatch`);
     }
-    if (!existsSync(manifest.apkFile)) errors.push('Manifest APK missing');
-    else {
+    {
       const apk = inspectApk(manifest.apkFile, findAapt(root));
       if (apk.sha256 !== manifest.apkSha256 || apk.size !== manifest.apkSize || apk.appVersion !== manifest.appVersion || apk.versionCode !== manifest.versionCode || apk.debuggable !== manifest.apkDebuggable) errors.push('Manifest/APK mismatch');
       if (manifest.buildType === 'release') {
@@ -62,6 +65,7 @@ export function runPreflight(args = [], root = process.cwd()) {
         } catch { errors.push('Stable APK signature/rotation/lineage verification failed'); }
       }
     }
+    } catch (error) { errors.push('APK inspection failed: ' + error.message); }
   }
   // Fail-fast structural policy; do not build a knowingly dirty Stable.
   if (full && !errors.length) {

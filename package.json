@@ -19,6 +19,8 @@
     "browser:install": "node scripts/run-project-command.mjs browser:install",
     "browser:check": "node scripts/run-project-command.mjs browser:check",
     "release:target": "node scripts/check-release-target.mjs",
+    "release:doctor": "node scripts/release-doctor.mjs",
+    "release:verify-frozen": "node scripts/verify-frozen-artifact.mjs",
     "typecheck": "tsc --noEmit --incremental false",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern dist-mobile --ignore-pattern .next --ignore-pattern .vinext --ignore-pattern android/app/build --ignore-pattern android/app/src/main/assets/public --ignore-pattern work --ignore-pattern .wrangler",
     "db:generate": "node scripts/generate-d1-schema.mjs",
