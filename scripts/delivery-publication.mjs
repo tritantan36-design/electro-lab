@@ -54,7 +54,10 @@ function generationAt(root, pointer) {
 // multi-file atomic filesystem operation.
 export function readDeliveryGeneration(root) {
   const pointer = JSON.parse(readFileSync(join(root, 'outputs/apk/CURRENT_DELIVERY.json'), 'utf8'));
-  return { pointer, files: generationAt(root, pointer) };
+  const files = generationAt(root, pointer);
+  const authority = join(root, 'docs/LOCAL_STABLE_AUTHORITY.json');
+  if (existsSync(authority) && !readFileSync(authority).equals(files.get('LATEST_STABLE.json'))) throw Error('Delivery generation contradicts canonical Stable authority; recovery required');
+  return { pointer, files };
 }
 
 export function recoverDeliveryPublication(root) {
@@ -62,6 +65,7 @@ export function recoverDeliveryPublication(root) {
   const lock = projectPath(root, join(destination, '.delivery.lock'));
   if (!existsSync(lock)) return { recovered: false };
   const owner = JSON.parse(readFileSync(lock, 'utf8'));
+  if (owner.lifecycleVersion) throw Error('Lifecycle journal present; use release:lifecycle recover, not legacy publication recovery');
   if (!Number.isSafeInteger(owner.pid) || owner.pid <= 0) throw Error('Invalid publication lock; preserve for investigation');
   try { process.kill(owner.pid, 0); throw Error('Delivery publisher still running; recovery refused'); }
   catch (error) { if (error.code !== 'ESRCH') throw error; }

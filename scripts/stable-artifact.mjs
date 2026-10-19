@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, existsSync } from 'node:fs';
 import { resolve, join, relative, basename, isAbsolute, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { inspectApk, sha256, validateManifest } from './release-metadata.mjs';
@@ -114,6 +114,9 @@ export function verifyRetiredStableReceipt(root, authority, file, bytes, receipt
     const data = readFileSync(archiveContained(directory, join(directory, name)));
     if (sha256(data) !== item.sha256 || item.bytes !== undefined && data.length !== item.bytes) throw Error('Retired Stable inventory mismatch');
   }
+  const binary = join(directory, basename(archive.archiveApk.path));
+  const retained = existsSync(binary);
+  if (retained && sha256(readFileSync(archiveContained(directory, binary))) !== ref.apkSha256) throw Error('Retired retained binary hash mismatch');
   return { historicalDeviceAcceptance: 'DEVICE ACCEPTANCE PASS (historical evidence only)',
-    stableStatus: 'RETIRED HISTORICAL STABLE / BINARY ABSENT / NOT REVERIFIED', archivePath: directory };
+    stableStatus: retained ? 'RETIRED HISTORICAL STABLE / BINARY RETAINED / NOT CURRENT' : 'RETIRED HISTORICAL STABLE / BINARY ABSENT / NOT REVERIFIED', archivePath: directory };
 }
