@@ -2,10 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { createServer, createLogger } from 'vite';
+import postcss from 'postcss';
 import { createProjectScratch, removeProjectScratch } from '../../scripts/project-workspace.mjs';
-import { browserFixtureOptimization } from '../../scripts/test-browser.mjs';
+import { browserFixtureOptimization, browserFixtureCss } from '../../scripts/test-browser.mjs';
 
 describe('Fixture dependency discovery is independent of retained project history', () => {
+  it('generates genuine UI utilities but never scans unrelated history/docs for CSS candidates', async () => {
+    const root = createProjectScratch('fixture-css');
+    const put = (name: string, text: string) => { mkdirSync(dirname(join(root, name)), { recursive: true }); writeFileSync(join(root, name), text); };
+    put('src/Ui.tsx', '<div className="text-red-500" />');
+    put('outputs/history/old.html', '<div class="text-blue-500"></div>');
+    put('docs/report.md', '<div class="text-purple-500"></div>');
+    put('app/globals.css', '@import "tailwindcss";');
+    try {
+      const options = await browserFixtureCss(root);
+      const result = await postcss(options.postcss.plugins).process(readFileSync(join(root, 'app/globals.css'), 'utf8'), { from: join(root, 'app/globals.css') });
+      expect(result.css).toContain('.text-red-500');
+      expect(result.css).not.toContain('.text-blue-500'); expect(result.css).not.toContain('.text-purple-500');
+    } finally { removeProjectScratch(root); }
+  });
   it('scans the genuine fixture dependency but not invalid HTML in historical/generated roots', async () => {
     const root = createProjectScratch('fixture-scan'), errors: string[] = [];
     const put = (name: string, text: string) => { mkdirSync(dirname(join(root, name)), { recursive: true }); writeFileSync(join(root, name), text); };

@@ -13,6 +13,13 @@ export function browserFixtureOptimization() {
   // Never crawl generated Android/Web builds, reports or historical checkouts.
   return { entries: ['src/tests/fixtures/*.html'] };
 }
+export async function browserFixtureCss(root = process.cwd()) {
+  const { default: tailwind } = await import('@tailwindcss/postcss');
+  // Match the existing PostCSS plugin/options, but discover candidates only in
+  // actual fixture/UI source. Its independent native scan ignores Vite's watch
+  // and optimizeDeps boundaries and must never consume reports/build archives.
+  return { postcss: { plugins: [tailwind({ base: join(root, 'src') })] } };
+}
 
 /** @returns {typeof import('playwright')} */
 export function loadProjectPlaywright(root = process.cwd()) {
@@ -46,7 +53,7 @@ export async function createBrowserFixture(options) {
   const { createServer } = await import('vite');
   const { default: react } = await import('@vitejs/plugin-react');
   const root = process.cwd();
-  const server = await createServer({ configFile: false, root, cacheDir: options.cacheDir, plugins: [react()], optimizeDeps: browserFixtureOptimization(),
+  const server = await createServer({ configFile: false, root, cacheDir: options.cacheDir, plugins: [react()], optimizeDeps: browserFixtureOptimization(), css: await browserFixtureCss(root),
     resolve: { alias: { '@': root } }, server: { host: '127.0.0.1', port: 0, watch: browserFixtureWatch(root) } });
   try {
     options.diagnostics?.server(server);
