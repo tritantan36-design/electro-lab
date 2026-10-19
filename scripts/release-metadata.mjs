@@ -113,6 +113,7 @@ export function readSchemas(root) {
   const db = [...read('src/database/db.ts').matchAll(/this\.version\((\d+)\)/g)].map((x) => Number(x[1]));
   if (!db.length) throw new Error('Missing database version');
   const backup = read('src/features/backup/backup.ts'), provenance = read('src/versioning/provenance.ts');
+  if (constant(backup, 'DATABASE_VERSION') !== Math.max(...db)) throw new Error('Dexie/backup database version mismatch');
   return { databaseVersion: Math.max(...db), backupSchemaVersion: constant(backup, 'BACKUP_SCHEMA_VERSION'), backupVersion: constant(backup, 'BACKUP_VERSION'), recordSchemaVersion: constant(provenance, 'EXPERIMENT_RECORD_SCHEMA_VERSION'), calculationVersion: { ammonia: constant(provenance, 'AMMONIA_CALCULATION_VERSION'), oxime: constant(provenance, 'OXIME_CALCULATION_VERSION') } };
 }
 
