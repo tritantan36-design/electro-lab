@@ -1,6 +1,6 @@
 # Current documentation index
 
-2026-10-19 · 仅导航，不叠加阶段状态日志，不另立工程/Stable authority。
+2026-10-20 · 仅导航，不叠加阶段状态日志，不另立工程/Stable authority。
 当前说明见[工程基线](CURRENT_ENGINEERING_BASELINE.md)；旧入口完整原文见[截至阶段5的历史索引](HISTORICAL_CURRENT_DOCUMENTATION_INDEX_THROUGH_PHASE_5.md)。
 历史文件中的Current、OPEN、FAIL/PASS、SHA与版本均为当时事实，不覆盖本页入口，也不授权再次执行旧命令。
 
@@ -9,7 +9,7 @@
 | 用途 | 入口 |
 | --- | --- |
 | 最新工程说明与未完成事项 | [CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md) |
-| 阶段6结果/验证 | [执行报告](DEVELOPMENT_FRICTION_PHASE_6_REPORT.md)、[目录候选及授权边界](DIRECTORY_CLEANUP_REVIEW_PHASE_6.md) |
+| 阶段6结果/验证 | [初始登记报告](DEVELOPMENT_FRICTION_PHASE_6_REPORT.md)、[原目录候选](DIRECTORY_CLEANUP_REVIEW_PHASE_6.md)、[最终逐路径审批方案](PHASE_6_CLEANUP_FINAL_OWNER_APPROVAL_PLAN.md)、[已授权两批清理执行报告](PHASE_6_CLEANUP_EXECUTION_REPORT.md)；旧计划中的待授权/零回收仅为当时事实 |
 | 能力/安装/单轮gate | [能力矩阵](PROJECT_CAPABILITY_BOUNDARIES.md)：D1默认安装裁剪仍待独立评审 |
 | 文档维护方法 | [自动检查与历史保留](maintenance/README.md) |
 | 开发与冻结产物任务 | [task profiles](RELEASE_TASK_PROFILES.md)、[lifecycle](RELEASE_LIFECYCLE.md) |
@@ -17,7 +17,7 @@
 | 查找APK/交付 | [统一入口](../outputs/apk/INDEX.md)、[交付规则](APK_DELIVERY_RULES.md) |
 | Current exact验收/晋升证据 | [1.0.62验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_62_VC63.md)、[1.0.62晋升](STABLE_PROMOTION_1_0_62_VC63_REPORT.md) |
 | Previous exact证据 | [1.0.61验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)、[1.0.61晋升](STABLE_PROMOTION_1_0_61_VC62_REPORT.md) |
-| 保留/清理规则 | [retention](PROJECT_FILE_RETENTION_POLICY.md)；Stage6候选不等于删除授权 |
+| 保留/清理规则 | [retention](PROJECT_FILE_RETENTION_POLICY.md)；仅S05–S11已按精确授权执行，其他候选不等于删除授权 |
 | 发布/签名/安全 | [治理](RELEASE_GOVERNANCE.md)、[签名](RELEASE_SIGNING_SETUP.md)、[standing decision](BRACES_STANDING_VERIFIED_BACKPORT_EXCEPTION_DECISION.md)；不是audit clean或新认证 |
 
 ## 现行工程契约
