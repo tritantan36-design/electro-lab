@@ -3,12 +3,6 @@ import { formatDuration } from "@/src/calculations/units";
 import { calculateNitriteYieldRate } from "@/src/calculations/nitriteByproduct";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { StandardCurveManagerPage } from "@/src/ui/settings/calibration/StandardCurveManagerPage";
-import { CalibrationCreationFlow } from "@/src/ui/settings/calibration/CalibrationCreationFlow";
-import { StandardCurveEditorPage } from "@/src/ui/settings/SettingsPageContent";
-import { defaultStandardCurves } from "@/src/features/templates/templates";
 
 describe("frozen UI calculation contracts", () => {
   it("compacts only Calculate input whitespace and retains accessible detection actions", () => {
@@ -151,84 +145,8 @@ describe("frozen UI calculation contracts", () => {
     expect(styles).toContain("overflow-wrap: anywhere");
   });
 
-  it("presents standard curves as calibration profiles with one creation entry", () => {
-    const page = readFileSync(resolve(process.cwd(), "src/ui/settings/SettingsPageContent.tsx"), "utf8");
-    // Render the real creation component independently at each existing initial step.
-    const renderManager = (initialType?: "ammonia" | "oxime", initialPeak?: "1.35" | "1.95") => renderToStaticMarkup(createElement(StandardCurveManagerPage, {
-      lab: { curves: defaultStandardCurves } as never, onBack: () => {}, onToast: () => {},
-      EditorPage: StandardCurveEditorPage, CreationFlow: CalibrationCreationFlow, initialType, initialPeak,
-    }));
-    const overview = renderManager();
-    const typePage = renderManager("ammonia");
-    const renderFlow = (initialType?: "ammonia" | "oxime", initialPeak?: "1.35" | "1.95") => renderToStaticMarkup(createElement(CalibrationCreationFlow, {
-      initialType, initialPeak, onComplete: () => {}, onClose: () => {},
-    }));
-    const chooseType = renderFlow();
-    const choosePeak = renderFlow("oxime");
-    const chooseMode = renderFlow("oxime", "1.35");
-    const lifecycle = readFileSync(resolve(process.cwd(), "src/features/standardCurves/lifecycle.ts"), "utf8");
-    const editors = (["manual", "fitted"] as const).map(sourceMode => renderToStaticMarkup(createElement(StandardCurveEditorPage, {
-      lab: { curves: defaultStandardCurves, records: [], curveR2WarningThreshold: .99 } as never,
-      type: "ammonia", mode: "new", sourceMode, onBack: () => {}, onToast: () => {},
-    })));
-
-    const rules = readFileSync(resolve(process.cwd(), "src/ui/settings/CalibrationRulesNote.tsx"), "utf8");
-    for (const editor of editors) expect(editor).toMatch(/calibration-rules-note">[^<]+<\/p><\/main>$/);
-    expect(rules).toContain("坐标与计算规则");
-    expect(page).not.toContain('className="card curve-rule-disclosure"');
-    const summary = readFileSync(resolve(process.cwd(), "src/ui/settings/CalibrationSummaryCard.tsx"), "utf8");
-    const detail = readFileSync(resolve(process.cwd(), "src/ui/settings/StandardCurveDetailPage.tsx"), "utf8");
-    expect(overview.match(/>新建标曲<\/button>/g)).toHaveLength(1);
-    expect(typePage.match(/>新建标曲<\/button>/g)).toHaveLength(1);
-    expect(typePage).toContain('class="calibration-create-action"');
-    expect(chooseType).toContain('aria-label="选择标准曲线类型"');
-    expect(chooseType).toContain("氨吸光度标准曲线");
-    expect(chooseType).toContain("亚硝酸根吸光度标准曲线");
-    expect(chooseType).toContain("NMR 相对积分标准曲线");
-    expect(choosePeak).toContain('aria-label="选择 NMR 峰位"');
-    expect(choosePeak).toContain("1.35 ppm");
-    expect(choosePeak).toContain("1.95 ppm");
-    expect(chooseMode).toContain('aria-label="创建方式"');
-    expect(chooseMode).toContain("手动输入参数");
-    expect(chooseMode).toContain("标准点拟合");
-    expect(typePage).toContain("当前标曲");
-    expect(typePage).toContain("以往标曲");
-    expect(typePage).toContain('class="curve-card calibration-summary-card"');
-    expect(page).not.toContain("查看与编辑");
-    expect(page).not.toContain("curve-detail-disclosure");
-    expect(page).not.toContain("参数结果");
-    expect(page).not.toContain("标准点详情");
-    expect(page).not.toContain("保存后自动成为当前标曲");
-    expect(page).not.toContain("原当前标曲转为以往标曲");
-    expect(summary).toContain("calibration-summary-equation");
-    expect(summary).not.toContain("设为当前");
-    expect(summary).not.toContain("status-chip");
-    expect(detail).toContain("基本信息");
-    expect(detail).toContain("科学参数");
-    expect(detail).toContain("来源与版本");
-    expect(detail).toContain("基于此修改");
-    expect(detail).toContain("基于此创建新版本");
-    expect(detail).toContain("设为当前");
-    expect(chooseType).not.toContain('aria-label="创建方式"');
-    expect(choosePeak).not.toContain('aria-label="创建方式"');
-    expect(chooseMode).not.toContain('aria-label="选择 NMR 峰位"');
-    expect(renderFlow("ammonia")).toContain('aria-label="创建方式"');
-    for (const peak of ["1.35", "1.95"] as const) {
-      const groupPage = renderManager("oxime", peak);
-      expect(groupPage).toContain(`data-curve-group="${peak}"`);
-      expect(groupPage).not.toContain(`data-curve-group="${peak === "1.35" ? "1.95" : "1.35"}"`);
-    }
-    // Default activation is verified through production saves in phase7eWorkflow;
-    // neither real editor introduces a competing default-selection control.
-    for (const editor of editors) {
-      expect(editor).not.toContain("设为当前");
-      expect(editor).not.toContain('type="checkbox"');
-    }
-    expect(lifecycle).toMatch(/sameDefaultGroup[\s\S]*?status: "active",[\s\S]*?isActive: true,[\s\S]*?isDefault: false/);
-    expect(page).not.toContain('<h2 className="card-title">可用标曲</h2>');
-    expect(page).not.toContain('<h2 className="card-title">历史标曲</h2>');
-    expect(page).not.toContain('className="curve-create-card"');
-  });
+  // Calibration's former source/JSX locks moved to real browser behavior and
+  // persisted version/default tests. See TEST_STYLE_CONTRACT_MIGRATION.md.
 
   it("keeps the shared duration formatter available outside the Calculate input display", () => {
     expect(formatDuration(5400)).toBe("1 h 30 min");
