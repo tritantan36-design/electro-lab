@@ -8,6 +8,11 @@ export function browserFixtureWatch(root = process.cwd()) {
   return { ignored: ['.release-work', '.npm-cache', 'outputs', 'android', 'dist', 'dist-mobile']
     .map(p => `${resolve(root, p).replaceAll('\\', '/')}/**`) };
 }
+export function browserFixtureOptimization() {
+  // Vite's default **/*.html dependency scan is independent of watcher ignores.
+  // Never crawl generated Android/Web builds, reports or historical checkouts.
+  return { entries: ['src/tests/fixtures/*.html'] };
+}
 
 /** @returns {typeof import('playwright')} */
 export function loadProjectPlaywright(root = process.cwd()) {
@@ -41,7 +46,7 @@ export async function createBrowserFixture(options) {
   const { createServer } = await import('vite');
   const { default: react } = await import('@vitejs/plugin-react');
   const root = process.cwd();
-  const server = await createServer({ configFile: false, root, cacheDir: options.cacheDir, plugins: [react()],
+  const server = await createServer({ configFile: false, root, cacheDir: options.cacheDir, plugins: [react()], optimizeDeps: browserFixtureOptimization(),
     resolve: { alias: { '@': root } }, server: { host: '127.0.0.1', port: 0, watch: browserFixtureWatch(root) } });
   try {
     options.diagnostics?.server(server);
