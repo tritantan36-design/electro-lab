@@ -70,5 +70,7 @@ may make installation inadvisable even when original evidence remains readable.
 The default manifest validator, new Release generator and strict current-build
 preflight retain current security validation. No bypass flag is introduced.
 
-Offline recovery: **PENDING / NOT VERIFIED**. Stage 3 promotion apply/recovery and
-targeted collection/retirement are separate, not implemented by these profiles.
+Offline recovery: **PENDING / NOT VERIFIED**. Promotion apply/recovery and targeted
+collection/retirement are implemented by the separate [lifecycle tooling](RELEASE_LIFECYCLE.md),
+not by these read-only profiles. Their existence does not authorize a new operation.
+For current installation and single-run build boundaries see [capabilities](PROJECT_CAPABILITY_BOUNDARIES.md).
