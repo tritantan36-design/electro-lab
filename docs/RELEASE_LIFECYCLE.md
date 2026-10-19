@@ -74,6 +74,14 @@ runs the **real current live/fresh security checker**, not an uploaded PASS-file
 bypass. The old signer, single-advisory exception/32-test identity and all current
 security rules remain unchanged. This gate's raw receipt is retained in the journal.
 
+Frozen promotion is not a new-build manifest check: its original policy-file hash
+is not required to equal today's approved policy hash. Instead every frozen root
+and Drizzle lock entry must still be covered by current audits (only extra dev
+verifier tools are allowed), and an exception-backed target must match today's
+approved installed backport/graph/suite/advisory identity and project scope.
+Changed/revoked identities fail; truthful clean snapshots cannot borrow a newly
+required exception. Brand-new Release generation/preflight remains strict-current.
+
 Promotion creates a separate immutable Stable receipt and generation, refreshes
 compatibility indexes, then replaces the sole canonical authority as the commit
 point. Old RC/Stable receipts/manifests are not rewritten; a Stable APK is not

@@ -10,6 +10,7 @@ export const fixtureAapt = () => 'fixture-aapt';
 export const fixtureSignature = () => ({ certificateSha256: 'a'.repeat(64) });
 export const fixtureSecurityManifest = m => m.rejectSecurity ? ['policy rejected'] : [];
 export const fixtureLiveSecurity = () => ({ ok: true, errors: [] });
+export const fixturePromotionSecurity = (_root, manifest) => { if (manifest.rejectSecurity) throw Error('policy rejected'); return { covered: true }; };
 function contained(base, path) {
   base = realpathSync(base); path = realpathSync(resolve(base, path)); const part = relative(base, path);
   if (!part || part === '..' || part.startsWith('..' + sep) || isAbsolute(part)) throw Error('Fixture material escaped');

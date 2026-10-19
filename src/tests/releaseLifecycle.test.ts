@@ -17,6 +17,7 @@ vi.mock('../../scripts/security-exception-policy.mjs', async original => {
   return { ...actual, validateSecurityManifest: (m: { rejectSecurity?: boolean }) => m.rejectSecurity ? ['policy rejected'] : [] };
 });
 vi.mock('../../scripts/check-security-exceptions.mjs', () => ({ checkSecurityExceptions: () => { hooks.liveCalls++; return { ok: !hooks.rejectLive, errors: hooks.rejectLive ? ['new advisory'] : [], securityException: { freshInstall: { testsPassed: 32 } } }; } }));
+vi.mock('../../scripts/frozen-promotion-security.mjs', async () => ({ assertFrozenPromotionSecurity: (await import('./helpers/lifecycleFixtureAdapters.mjs')).fixturePromotionSecurity }));
 vi.mock('../../scripts/release-rotation.mjs', () => ({ inspectReleaseSignature: () => ({ certificateSha256: 'a'.repeat(64) }) }));
 vi.mock('../../scripts/verify-frozen-artifact.mjs', async original => {
   const actual = await original<typeof import('../../scripts/verify-frozen-artifact.mjs')>();
@@ -84,6 +85,7 @@ function dieDuringApply(root: string, id: string, checkpoint: string) {
     'release-metadata.mjs': { readGit: 'fixtureReadGit', sourceDigest: 'fixtureSourceDigest', findAapt: 'fixtureAapt' },
     'security-exception-policy.mjs': { validateSecurityManifest: 'fixtureSecurityManifest' },
     'check-security-exceptions.mjs': { checkSecurityExceptions: 'fixtureLiveSecurity' },
+    'frozen-promotion-security.mjs': { assertFrozenPromotionSecurity: 'fixturePromotionSecurity' },
     'release-rotation.mjs': { inspectReleaseSignature: 'fixtureSignature' },
     'stable-artifact.mjs': { loadVerifiedStableArchives: 'fixtureLoadStable' },
     'verify-frozen-artifact.mjs': { verifyFrozenArtifact: 'fixtureFrozen' },

@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { sha256, readGit, sourceDigest, findAapt, checkStable } from './release-metadata.mjs';
-import { objectDigest, validateSecurityManifest } from './security-exception-policy.mjs';
+import { objectDigest } from './security-exception-policy.mjs';
+import { assertFrozenPromotionSecurity } from './frozen-promotion-security.mjs';
 import { checkSecurityExceptions } from './check-security-exceptions.mjs';
 import { loadVerifiedStableArchives, archiveContained, verifyRetiredStableReceipt } from './stable-artifact.mjs';
 import { inspectReleaseSignature } from './release-rotation.mjs';
@@ -89,8 +90,7 @@ export function planLifecycle(root, request) {
     if (device.status !== 'DEVICE ACCEPTANCE PASS' || device.artifactSha256 !== m.apkSha256 || device.appVersion !== m.appVersion || device.versionCode !== m.versionCode || owner.apkSha256 !== m.apkSha256 || owner.manifestSha256 !== request.material.manifestSha256 || owner.acceptanceSha256 !== request.acceptance.sha256) throw Error('Owner/device acceptance not for this exact artifact');
     const increase = checkStable({ versions: m, previous: stable.authority, git: baseline });
     if (increase.length || m.previousStable?.apkSha256 !== stable.authority.apkSha256) throw Error('Target must increment from exact current Stable: ' + increase.join('; '));
-    const securityErrors = validateSecurityManifest(m, root, true);
-    if (securityErrors.length) throw Error('Current target security identity invalid: ' + securityErrors.join('; '));
+    assertFrozenPromotionSecurity(root, m);
     const apkFile = containedFile(directory, request.material.apkFile ?? basename(String(index.archiveApk.path).replaceAll('\\', '/')));
     if (sha256(readFileSync(apkFile)) !== m.apkSha256) throw Error('Target binary identity mismatch');
     guards.push(...archiveGuards(root, { directory, apk: { path: apkFile }, archive: index }), guard(root, acceptance.file));
@@ -235,7 +235,12 @@ export function applyLifecycle(root, id, checkpoint = () => {}) {
   // Real current live/fresh security is mandatory on actual promotion. Planning
   // never converts an archived PASS or a caller-supplied receipt into this gate.
   let security;
-  if (plan.operation === 'promote') { security = checkSecurityExceptions(root); if (!security.ok) throw Error('Current live/fresh security blocked promotion: ' + JSON.stringify(security.errors)); }
+  if (plan.operation === 'promote') {
+    security = checkSecurityExceptions(root); if (!security.ok) throw Error('Current live/fresh security blocked promotion: ' + JSON.stringify(security.errors));
+    const m = readJson(containedFile(resolve(root, plan.request.material.directory), 'RELEASE_MANIFEST.json'));
+    assertFrozenPromotionSecurity(root, m);
+    if (security.securityException?.applied && m.securityException?.applied !== true) throw Error('Frozen build lacks currently required backport proof');
+  }
   sameContext(root, plan);
   const lock = lockPath(root); writeFileSync(lock, jsonBytes({ lifecycleVersion: 1, pid: process.pid, planId: id, journal: journalFile(root, id) }), { flag: 'wx' });
   let safeRelease = false;
