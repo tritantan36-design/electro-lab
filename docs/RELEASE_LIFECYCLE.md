@@ -114,3 +114,9 @@ through Git; failed or unknown worktrees must remain for investigation.
 
 Offline recovery: **PENDING / NOT VERIFIED**. Test fixture approvals/native adapters
 are test-only, never valid production material or human acceptance.
+
+History audit preserves an original `release-history` receipt even when its exact
+bytes were later promoted independently. Its unverified acceptance stays unchanged;
+it is not itself a Stable nomination. Immutable identity/signature facts must still
+match the independently verified canonical archive. Missing historical binaries
+remain explicit audit findings, not silently repaired or re-certified.

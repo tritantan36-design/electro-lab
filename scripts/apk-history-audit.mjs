@@ -7,6 +7,16 @@ import { inspectReleaseSignature } from './release-rotation.mjs';
 import { validateDeliveryReceipt } from './delivery-publication.mjs';
 import { containedFile } from './verify-frozen-artifact.mjs';
 
+// Promotion authenticates bytes; it does not retroactively change the original RC receipt.
+export function classifyPromotedReceipt(receipt, manifest, file) {
+  if (!['stable-reference', 'release-history'].includes(receipt.artifactRole)) throw Error('Unsupported promoted historical receipt role');
+  const expected = Object.fromEntries(['appVersion', 'versionCode', 'applicationId', 'apkSha256', 'apkSize', 'certificateSha256', 'gitCommit', 'sourceSha256'].map(key => [key, manifest[key]]));
+  validateDeliveryReceipt(receipt, { ...expected, artifactRole: receipt.artifactRole, signatureVerified: true, apkDebuggable: false,
+    deviceAcceptance: receipt.artifactRole === 'stable-reference' ? 'DEVICE ACCEPTANCE PASS (original exact-artifact evidence only)' : 'NOT CLAIMED' }, file);
+  return { status: receipt.artifactRole === 'stable-reference' ? 'VERIFIED CANONICAL STABLE'
+    : 'ORIGINAL RELEASE-HISTORY RECEIPT / SAME VERIFIED STABLE BYTES / NOT A STABLE NOMINATION', sha256: receipt.apkSha256 };
+}
+
 export function auditDeliveryHistory(root) {
   /** @type {Array<{scope:string, ok:boolean, path?:string, error?:string, status?:string, [key:string]:unknown}>} */
   const rows = [];
@@ -27,9 +37,7 @@ export function auditDeliveryHistory(root) {
         if (receipt.recordVersion !== 1 || receipt.applicationId !== 'cn.minc.electrocatalysislab' || !/^[a-f0-9]{64}$/.test(receipt.apkSha256 ?? '')) throw Error('Unsupported historical receipt');
         const promoted = stable?.archives.get(receipt.apkSha256);
         if (promoted) {
-          const expected = Object.fromEntries(['appVersion', 'versionCode', 'applicationId', 'apkSha256', 'apkSize', 'certificateSha256', 'gitCommit', 'sourceSha256'].map(key => [key, promoted.manifest[key]]));
-          validateDeliveryReceipt(receipt, { ...expected, artifactRole: 'stable-reference', signatureVerified: true, apkDebuggable: false }, file);
-          rows.push({ scope: 'history', path: file, ok: true, status: 'VERIFIED CANONICAL STABLE', sha256: receipt.apkSha256 }); continue;
+          rows.push({ scope: 'history', path: file, ok: true, ...classifyPromotedReceipt(receipt, promoted.manifest, file) }); continue;
         }
         if (receipt.artifactRole === 'stable-reference') {
           if (!stable) throw Error('Stable authority unavailable; cannot authenticate retired receipt');
