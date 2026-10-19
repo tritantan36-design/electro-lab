@@ -5,6 +5,7 @@ import { createBrowserFixture, closeBrowserFixture } from '../../scripts/test-br
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { calibrationMutation } from './helpers/calibrationMutation';
+import { defaultStandardCurves } from '@/src/features/templates/templates';
 
 let browser: Browser, server: ViteDevServer, page: Awaited<ReturnType<Browser['newPage']>>, url: string;
 let errors: string[];
@@ -19,9 +20,19 @@ const field = (name: string) => page.locator('.form-row').filter({ hasText: name
 async function footer() {
   const notes = page.getByText(/^坐标与计算规则：/);
   expect(await notes.count()).toBe(1);
-  const geometry = await notes.evaluate(note => ({ top: note.getBoundingClientRect().top,
-    actions: [...document.querySelectorAll('main button')].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect().bottom) }));
+  const geometry = await notes.evaluate(note => {
+    const walker = document.createTreeWalker(note.closest('main')!, NodeFilter.SHOW_TEXT);
+    let lastVisible: Node | null = null;
+    while (walker.nextNode()) {
+      if (!walker.currentNode.textContent?.trim()) continue;
+      const range = document.createRange(); range.selectNode(walker.currentNode);
+      if ([...range.getClientRects()].some(rect => rect.width > 0 && rect.height > 0)) lastVisible = walker.currentNode;
+    }
+    return { top: note.getBoundingClientRect().top, isLastVisibleText: Boolean(lastVisible && note.contains(lastVisible)),
+      actions: [...document.querySelectorAll('main button, main input, main select, main textarea')].filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect().bottom) };
+  });
   expect(geometry.actions.every(bottom => bottom <= geometry.top)).toBe(true);
+  expect(geometry.isLastVisibleText).toBe(true);
 }
 
 describe('Calibration behavior and frozen layout, independent of implementation location', { timeout: 30000 }, () => {
@@ -46,6 +57,13 @@ describe('Calibration behavior and frozen layout, independent of implementation 
       expect(await page.getByRole('heading', { name: '以往标曲', exact: true }).count()).toBe(1);
       expect(await page.getByRole('button', { name: '新建标曲', exact: true }).count()).toBe(1);
       expect(await page.getByRole('button', { name: '设为当前', exact: true }).count()).toBe(0);
+      const summaries = page.getByRole('button', { name: /^查看/ });
+      for (const text of await summaries.allTextContents()) {
+        expect(text).toContain('R²'); expect(text).toContain('范围');
+        for (const forbidden of ['设为当前', '基于此', '标曲详情', '数据来源']) expect(text).not.toContain(forbidden);
+        for (const curve of defaultStandardCurves) { expect(text).not.toContain(curve.id); if (curve.createdAt) expect(text).not.toContain(curve.createdAt); }
+      }
+      expect(await summaries.getByText('当前', { exact: true }).count()).toBe(0);
       await page.getByRole('button', { name: /^查看/ }).first().click();
       expect(await page.getByRole('heading', { name: '标曲详情', exact: true }).count()).toBe(1);
       for (const name of ['基本信息', '科学参数', '来源与版本']) expect(await page.getByRole('heading', { name, exact: true }).count()).toBe(1);
