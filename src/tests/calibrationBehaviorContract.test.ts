@@ -30,7 +30,7 @@ describe('Calibration behavior and frozen layout, independent of implementation 
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/calibration-contract.html`;
     mkdirSync(artifactRoot, { recursive: true });
   }, 30000);
-  beforeEach(async () => { errors = []; page = await browser.newPage({ viewport: { width: 375, height: 812 } }); page.on('pageerror', error => errors.push(error.message)); });
+  beforeEach(async () => { errors = []; page = await browser.newPage({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' }); page.on('pageerror', error => errors.push(error.message)); });
   afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
   afterAll(async () => { await closeBrowserFixture(browser, server); });
 
