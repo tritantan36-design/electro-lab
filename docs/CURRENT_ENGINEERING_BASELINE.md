@@ -1,6 +1,10 @@
 # Current Engineering Baseline
 
-## Development maintenance — Phase 2 — 2026-10-19
+## Development maintenance — Phase 3 — 2026-10-19
+
+阶段3已完成，见[执行报告](DEVELOPMENT_FRICTION_PHASE_3_REPORT.md)和[交付/生命周期用法](RELEASE_LIFECYCLE.md)。工程验证基线clean `eb526a59b0224a4ee34607060af6c5143f82bbf9`，source `f4cfddca56cba86592c8842ff1f7e092df246c71855df8f68862d91fb073a82d`。165专项、main/fresh各1135 full及工程门PASS；fresh安全仍原例外CONDITIONAL PASS，legacy签名PASS。定向收录、独立历史审计、授权journal晋升/精确退役/恢复已实现，但未对真实Stable执行晋升/退役或删除。102份保护文件hash不变；独立历史审计仍17条旧二进制缺失，真实FAIL单列，不冒充全库PASS。产品/版本/Stable不变，阶段4计划见报告，尚未执行。最终docs-only commit/status见报告所链FINAL_VERIFICATION；offline recovery PENDING / NOT VERIFIED。下方均为当时历史维护/发布快照。
+
+## Historical development maintenance — Phase 2 — 2026-10-19
 
 阶段2已完成，见[执行报告](DEVELOPMENT_FRICTION_PHASE_2_REPORT.md)和[只读任务入口](RELEASE_TASK_PROFILES.md)。Clean验证基线 `8c10c685cc4cda346ff509d2917e86b1feef4a8f`，source `9be0f403b0229967fe88d8c3df4b7e554f662d6b6ef9a46ec72b8ced582479b1`。184专项、main/fresh各1034全量及主工程门PASS；原实时安全例外仍CONDITIONAL PASS，legacy签名验证通过。历史安全证明与当前发布分离，冻结包迁入fresh checkout无需重建，原构建/核验器身份分列。102份受保护文件hash无变化；没有产品/版本/Stable变更。首轮沙箱权限失败证据保留，同一源码获批权限后通过。阶段3交付/退役journal尚未执行，需另行授权；offline recovery仍PENDING / NOT VERIFIED。下方保留历史维护/发布快照，不覆盖当前入口。
 

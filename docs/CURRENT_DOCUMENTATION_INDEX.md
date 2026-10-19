@@ -1,5 +1,9 @@
 # Current documentation index
 
+2026-10-19 当前开发维护：[阶段3执行报告](DEVELOPMENT_FRICTION_PHASE_3_REPORT.md)与[交付/生命周期入口](RELEASE_LIFECYCLE.md)。定向交付与独立历史审计、密封计划、授权prepare/apply/recover及精确退役保护落地；clean eb526a5/source f4cfddca，165专项、main/fresh各1135 full及工程门PASS，fresh安全仍CONDITIONAL PASS，legacy签名PASS。102份保护文件hash不变，无真实晋升/退役、APK删除、版本/产品/Stable修改。历史审计17条旧缺件继续FAIL/NOT REVERIFIED，不影响无关目标开发。阶段4详细计划见报告，尚未执行；offline recovery PENDING / NOT VERIFIED。
+
+以下阶段2和阶段1段落为当时历史维护快照；当前维护状态以上方阶段3入口为准。
+
 2026-10-19 当前开发维护：[阶段2执行报告](DEVELOPMENT_FRICTION_PHASE_2_REPORT.md)与[任务profile/冻结核验入口](RELEASE_TASK_PROFILES.md)。只读doctor、独立exact verifier、原构建Git blob历史安全证明已落地；clean8c10c68/source9be0f403，184专项、main/fresh各1034 full及工程门PASS、fresh安全仍原例外CONDITIONAL PASS。102份受保护文件不变，当前Stable/版本/产品不变；阶段3计划见报告，尚未执行、需另行授权。首轮沙箱失败原证据保留，未放宽测试。
 
 以下阶段1说明为当时历史维护快照，阶段2状态以上方入口为准。
