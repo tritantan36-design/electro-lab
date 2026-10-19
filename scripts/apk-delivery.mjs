@@ -38,7 +38,7 @@ function scan(dir, files, ending = '.apk') {
   }
 }
 
-function embeddedSnapshot(path) {
+export function embeddedSnapshot(path) {
   try {
     const bytes = execFileSync('tar', ['-xOf', path, 'assets/public/build-provenance.json'], { stdio: ['ignore', 'pipe', 'pipe'] });
     return { bytes, value: JSON.parse(bytes.toString('utf8')) };
