@@ -3,7 +3,8 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RELEASE_AUDIT_COMMANDS, checkDrizzleToolchain } from './check-drizzle-toolchain.mjs';
-import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, QUALITY_GATES, inspectApk, findAapt, validateSourceDigestFormat } from './release-metadata.mjs';
+import { readVersions, readGit, checkVersions, checkStable, validateManifest, sourceDigest, inspectApk, findAapt, validateSourceDigestFormat } from './release-metadata.mjs';
+import { runQualityGates } from './quality-gate-plan.mjs';
 import { firstStableDecision, inspectReleaseSignature, validateReleaseLineage, verifyPreviousStableArtifact } from './release-rotation.mjs';
 import { runSecurityAudits, checkSecurityExceptions } from './check-security-exceptions.mjs';
 import { AUDIT_NAMES, validateSecurityManifest, canonical } from './security-exception-policy.mjs';
@@ -74,8 +75,9 @@ export function runPreflight(args = [], root = process.cwd()) {
       const exitCode = r.status ?? 1;
       gates.push({ gate: label, exitCode });
       if (exitCode !== 0) errors.push(`${label}: exit ${exitCode}`);
+      return exitCode;
     };
-    for (const gate of QUALITY_GATES) run(gate, `npm run ${gate}`);
+    errors.push(...runQualityGates(root, run).errors);
     run('diff-check', 'git -c core.safecrlf=false diff --check');
     // Preserve real audit exit codes/raw JSON. Only one owner-approved root-full
     // mismatch can receive CONDITIONAL PASS; production/tooling stay strict zero.
