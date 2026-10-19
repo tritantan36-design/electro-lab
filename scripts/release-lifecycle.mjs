@@ -15,7 +15,7 @@ import { containedFile, verifyFrozenArtifact } from './verify-frozen-artifact.mj
 
 /** @typedef {{path:string, sha256:string, size:number, dev:string, ino:string}} Guard */
 /** @typedef {{path:string, before:string|null, after:string, beforeSha256:string|null, afterSha256:string}} Mutation */
-/** @typedef {{planVersion:1, root:string, operation:'promote'|'retire', request:object, context:{gitCommit:string,gitDirty:boolean,gitAvailable:boolean,sourceSha256:string}, guards:Guard[], writes:Mutation[], retirement:(Guard & {receiptSha256:string,reason:string})|null, id:string}} LifecyclePlan */
+/** @typedef {{planVersion:1, root:string, operation:'promote'|'retire', request:object, subjects:object, files:object[], context:{gitCommit:string,gitDirty:boolean,gitAvailable:boolean,sourceSha256:string}, guards:Guard[], writes:Mutation[], retirement:(Guard & {receiptSha256:string,reason:string})|null, id:string}} LifecyclePlan */
 const AUTHORITY = 'docs/LOCAL_STABLE_AUTHORITY.json';
 const NAMES = ['CATALOG.json', 'LATEST_DEBUG.json', 'LATEST_STABLE.json', 'INDEX.md'];
 const jsonBytes = value => Buffer.from(JSON.stringify(value, null, 2) + '\n');
@@ -78,7 +78,7 @@ export function planLifecycle(root, request) {
   if (owner.ownerApproved !== true || owner.operation !== request.operation || owner.expectedAuthoritySha256 !== sha256(authorityBytes) || typeof owner.approvalEvidence !== 'string' || !owner.approvalEvidence.trim()) throw Error('Exact owner authorization missing/conflicting');
   const guards = [...stable.archives.values()].flatMap(a => archiveGuards(root, a));
   guards.push(guard(root, approval.file));
-  let writes = [], retirement = null;
+  let writes = [], retirement = null, targetSubject = null;
   if (request.operation === 'promote') {
     const verified = verifyFrozenArtifact(root, request.material);
     if (!verified.ok) throw Error('Critical target verification failed: ' + JSON.stringify(verified.errors));
@@ -94,6 +94,7 @@ export function planLifecycle(root, request) {
     const apkFile = containedFile(directory, request.material.apkFile ?? basename(String(index.archiveApk.path).replaceAll('\\', '/')));
     if (sha256(readFileSync(apkFile)) !== m.apkSha256) throw Error('Target binary identity mismatch');
     guards.push(...archiveGuards(root, { directory, apk: { path: apkFile }, archive: index }), guard(root, acceptance.file));
+    targetSubject = { role: 'target', directory, apkFile, apkSha256: m.apkSha256, appVersion: m.appVersion, versionCode: m.versionCode, manifestSha256: request.material.manifestSha256, reason: 'Exact owner-accepted frozen artifact; not rebuilt or relabeled' };
     const retired = [...(stable.authority.retiredStable ?? [])];
     const prior = stable.authority.historicalStable;
     if (prior) {
@@ -139,6 +140,7 @@ export function planLifecycle(root, request) {
     verifyRetiredStableReceipt(root, stable.authority, receiptFile, receiptBytes, JSON.parse(receiptBytes));
     guards.push(...archiveGuards(root, { directory, apk: { path: file }, archive: readJson(indexFile) }).filter(item => item.path !== file), guard(root, receiptFile));
     const binary = guard(root, file); retirement = { ...binary, receiptSha256: ref.receiptSha256, reason: owner.approvalEvidence };
+    targetSubject = { role: 'retired-binary', directory, apkFile: file, apkSha256: binary.sha256, reason: owner.approvalEvidence };
     const row = { apkSha256: ref.apkSha256, deliveryRecord: receiptFile, receiptSha256: ref.receiptSha256, artifactAvailable: false, status: 'BINARY ABSENT / NOT REVERIFIED', historicalDeviceAcceptance: 'DEVICE ACCEPTANCE PASS (historical evidence only)' };
     const indexes = new Map(generation.files);
     indexes.set('CATALOG.json', jsonBytes({ ...catalog, artifacts: catalog.artifacts.filter(item => item.apkSha256 !== ref.apkSha256),
@@ -149,7 +151,12 @@ export function planLifecycle(root, request) {
     guards.push(guard(root, authorityFile));
   }
   const uniqueGuards = [...new Map(guards.map(item => [item.path, item])).values()];
-  const body = { planVersion: 1, root, operation: request.operation, request, context: baseline, guards: uniqueGuards, writes, retirement };
+  const subjects = { target: targetSubject, current: { role: 'current', ...stableRef(stable.authority) }, previous: stable.authority.historicalStable ? { role: 'previous', ...stableRef(stable.authority.historicalStable) } : null, retired: (stable.authority.retiredStable ?? []).map(ref => ({ role: 'retired-reference', ...ref })) };
+  const inside = (path, directory) => directory && (path.startsWith(directory + '/') || path.startsWith(directory + '\\'));
+  const files = uniqueGuards.map(item => ({ path: item.path, sha256: item.sha256, bytes: item.size, role: item.path === approval.file ? 'owner-authorization' : inside(item.path, targetSubject.directory) ? 'target-evidence' : inside(item.path, stable.current.directory) ? 'current-evidence' : inside(item.path, stable.authority.historicalStable?.archivePath) ? 'previous-evidence' : 'retained-evidence', action: 'verify-only', reason: 'Identity and bytes must remain unchanged' }));
+  files.push(...writes.map(item => ({ path: item.path, sha256: item.afterSha256, bytes: Buffer.from(item.after, 'base64').length, role: item.path === authorityFile ? 'canonical-authority' : 'receipt-or-derived-index', action: 'journaled-replace', reason: 'Publish only the sealed after-state; restore exact before-state on precommit failure' })));
+  if (retirement) files.push({ path: retirement.path, sha256: retirement.sha256, bytes: retirement.size, role: 'retired-binary', action: 'quarantine-then-exact-unlink-after-commit', reason: retirement.reason });
+  const body = { planVersion: 1, root, operation: request.operation, request, subjects, files, context: baseline, guards: uniqueGuards, writes, retirement };
   return { ...body, id: objectDigest(body) };
 }
 

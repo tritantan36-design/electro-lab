@@ -99,6 +99,8 @@ describe('Lifecycle plan / genuine files, controlled native/security boundaries'
     const f = fixture(), before = f.snapshot(), listing = readdirSync(join(f.root, 'outputs'));
     const plan = planLifecycle(f.root, f.request);
     expect(plan.operation).toBe('promote'); expect(plan.id).toMatch(/^[a-f0-9]{64}$/); expect(plan.writes).toHaveLength(11);
+    expect(plan.subjects).toMatchObject({ current: { apkSha256: f.current.apkSha256 }, previous: { apkSha256: f.prior.apkSha256 }, target: { role: 'target', apkSha256: f.target.apkSha256 } });
+    expect(plan.files).toContainEqual(expect.objectContaining({ path: f.target.apkFile, role: 'target-evidence', action: 'verify-only' }));
     expect(f.snapshot()).toEqual(before); expect(readdirSync(join(f.root, 'outputs'))).toEqual(listing);
     const p = prepareLifecycle(f.root, f.request); expect(prepareLifecycle(f.root, f.request).id).toBe(p.id);
     expect(f.snapshot()).toEqual(before); expect(hooks.liveCalls).toBe(0);
