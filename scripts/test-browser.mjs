@@ -47,13 +47,13 @@ export function loadProjectPlaywright(root = process.cwd()) {
   return library;
 }
 
-/** @param {{cacheDir: string, diagnostics?: {server: (server: import('vite').ViteDevServer) => void}}} options */
+/** @param {{cacheDir: string, diagnostics?: {server: (server: import('vite').ViteDevServer) => void}, plugins?: import('vite').Plugin[]}} options */
 export async function createBrowserFixture(options) {
   const pw = loadProjectPlaywright();
   const { createServer } = await import('vite');
   const { default: react } = await import('@vitejs/plugin-react');
   const root = process.cwd();
-  const server = await createServer({ configFile: false, root, cacheDir: options.cacheDir, plugins: [react()], optimizeDeps: browserFixtureOptimization(), css: await browserFixtureCss(root),
+  const server = await createServer({ configFile: false, root, cacheDir: options.cacheDir, plugins: [...(options.plugins ?? []), react()], optimizeDeps: browserFixtureOptimization(), css: await browserFixtureCss(root),
     resolve: { alias: { '@': root } }, server: { host: '127.0.0.1', port: 0, watch: browserFixtureWatch(root) } });
   try {
     options.diagnostics?.server(server);
