@@ -1,5 +1,9 @@
 # Current documentation index
 
+2026-10-19 当前开发维护：[阶段5执行报告](DEVELOPMENT_FRICTION_PHASE_5_REPORT.md)、[能力矩阵/单轮门禁边界](PROJECT_CAPABILITY_BOUNDARIES.md)。Calibration窄API、纯record校验共享边界、数据库版本一致性及单轮Mobile构建复用已实施；78专项、主/fresh各1173 full及主工程门PASS，安全仍原例外CONDITIONAL PASS、legacy签名PASS，102项保护hash不变。5A默认D1安装裁剪未实施，待独立评审，非全部子项关闭。工程clean bfff44c/source2d3389c4；Stable/版本/依赖及原验收来源不变，无Release构建/重签/晋升/历史APK删除。阶段6计划见报告，尚未执行；offline recovery PENDING / NOT VERIFIED。
+
+以下阶段4及更早段落为当时历史维护快照，当前工程状态以上方阶段5入口及CURRENT_ENGINEERING_BASELINE为准。
+
 2026-10-19 当前开发维护：[阶段4执行报告](DEVELOPMENT_FRICTION_PHASE_4_REPORT.md)、[测试保护映射](TEST_STYLE_CONTRACT_MIGRATION.md)。选定标曲源码/HTML锁已由行为测试替代，等价CSS覆盖已收敛；clean167a721/source dd0397c5，104专项、main/fresh各1150 full及工程门PASS，五负例捕获/class重排正例PASS，12组测量/48张静态图一致。Fresh安全仍CONDITIONAL PASS，legacy签名PASS，102项保护文件不变。无版本/Stable/依赖变更或Release重建/重签/历史APK删除；新源码真机抽查PENDING。阶段5计划见报告，未执行；offline recovery PENDING / NOT VERIFIED。
 
 以下阶段3及更早段落是当时历史维护快照，当前工程维护状态以上方阶段4入口为准。

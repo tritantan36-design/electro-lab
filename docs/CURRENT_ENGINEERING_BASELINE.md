@@ -1,6 +1,10 @@
 # Current Engineering Baseline
 
-## Development maintenance — Phase 4 — 2026-10-19
+## Development maintenance — Phase 5 — 2026-10-19
+
+阶段5本轮工程修改与本地验证完成，见[执行报告](DEVELOPMENT_FRICTION_PHASE_5_REPORT.md)和[能力/门禁边界](PROJECT_CAPABILITY_BOUNDARIES.md)。5B/5C及本轮5D完成；5A默认npm ci按能力裁剪未实施，单独待审，不能宣称全部5A关闭。Clean工程基线 `bfff44c081742a83eb547db658a7007247c269b9`，source `2d3389c446801b4bcf098800ac86fae684b6465b5f108bf70aedc0f3f6e429a2`。78专项、主/fresh各1173 full及主工程门PASS；单轮Mobile少一次重复构建，原测试/安全门不减。10个迁移函数体及nested校验文本等价，标曲12组测量/48图主/fresh与阶段4一致。Fresh安全仍原例外CONDITIONAL PASS，legacy签名PASS，102项保护hash不变；依赖/锁/版本/科学计算/schema/UI不改。Stable仍1.0.62/previous1.0.61，无Release重建/重签/晋升/历史APK删除。新源码真机与远程Linux CI未完成，历史17条旧缺件继续独立单列；offline recovery PENDING / NOT VERIFIED。最终docs-only提交及clean状态见报告所链FINAL_VERIFICATION。阶段6文档/目录治理计划已列出，尚未执行；D1安装精简另行评审。下方保留历史维护及发布快照，原APK来源不被本轮工程基线替换。
+
+## Historical development maintenance — Phase 4 — 2026-10-19
 
 阶段4工程整改完成，见[执行报告](DEVELOPMENT_FRICTION_PHASE_4_REPORT.md)与[测试保护映射](TEST_STYLE_CONTRACT_MIGRATION.md)。Clean基线 `167a721e1be92758ffdad3b02a897495a1857937`，source `dd0397c5c72c31919bd898e11fd61bd613d4a85149c47d714ca4de5bd1f51385`。104专项、main/fresh各1150 full及工程门PASS；五类虚拟负例被捕获，合法class重排PASS。标曲等价CSS收敛后12组测量、48张静态截图逐字节一致；科学/数据逻辑、版本和依赖未改。Fresh安全仍原例外CONDITIONAL PASS，legacy签名PASS，102项原发布保护hash不变。当前Stable1.0.62/previous1.0.61不变，无Release构建/重签/晋升/删除；新源码真机抽查PENDING，远程Linux CI未执行。阶段5详细计划见报告，尚未执行；offline recovery PENDING / NOT VERIFIED。最终docs-only commit/status见报告所链FINAL_VERIFICATION；下方保留历史维护/发布快照。
 
