@@ -1,5 +1,9 @@
 # Current documentation index
 
+2026-10-19 当前开发维护：[阶段4执行报告](DEVELOPMENT_FRICTION_PHASE_4_REPORT.md)、[测试保护映射](TEST_STYLE_CONTRACT_MIGRATION.md)。选定标曲源码/HTML锁已由行为测试替代，等价CSS覆盖已收敛；clean167a721/source dd0397c5，104专项、main/fresh各1150 full及工程门PASS，五负例捕获/class重排正例PASS，12组测量/48张静态图一致。Fresh安全仍CONDITIONAL PASS，legacy签名PASS，102项保护文件不变。无版本/Stable/依赖变更或Release重建/重签/历史APK删除；新源码真机抽查PENDING。阶段5计划见报告，未执行；offline recovery PENDING / NOT VERIFIED。
+
+以下阶段3及更早段落是当时历史维护快照，当前工程维护状态以上方阶段4入口为准。
+
 2026-10-19 当前开发维护：[阶段3执行报告](DEVELOPMENT_FRICTION_PHASE_3_REPORT.md)与[交付/生命周期入口](RELEASE_LIFECYCLE.md)。定向交付与独立历史审计、密封计划、授权prepare/apply/recover及精确退役保护落地；clean eb526a5/source f4cfddca，165专项、main/fresh各1135 full及工程门PASS，fresh安全仍CONDITIONAL PASS，legacy签名PASS。102份保护文件hash不变，无真实晋升/退役、APK删除、版本/产品/Stable修改。历史审计17条旧缺件继续FAIL/NOT REVERIFIED，不影响无关目标开发。阶段4详细计划见报告，尚未执行；offline recovery PENDING / NOT VERIFIED。
 
 以下阶段2和阶段1段落为当时历史维护快照；当前维护状态以上方阶段3入口为准。
