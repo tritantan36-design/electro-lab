@@ -6,7 +6,7 @@ import {
   runExperimentRestoreTransaction,
 } from "@/src/database/repositories/experimentRepository";
 import { normalizeElectrolyte } from "@/src/features/experiments/electrolytes";
-import { normalizeHistoricalRecordContainer, validateRecord } from "@/src/features/backup/backup";
+import { normalizeHistoricalRecordContainer, validateRecord } from "@/src/validation/recordValidation";
 import {
   buildContinuationExperimentInput,
   buildDerivedExperimentInput,
