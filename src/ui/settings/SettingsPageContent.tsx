@@ -27,7 +27,7 @@ import { StandardCurveManagerPage } from "@/src/ui/settings/calibration/Standard
 import { CalibrationCreationFlow } from "@/src/ui/settings/calibration/CalibrationCreationFlow";
 import { ManualStandardCurveEditorPage } from "@/src/ui/settings/calibration/ManualStandardCurveEditorPage";
 import { FittedStandardCurveEditorPage } from "@/src/ui/settings/calibration/FittedStandardCurveEditorPage";
-import type { CurveEditorMode, CurveEditorSourceMode } from "@/src/ui/settings/calibration/CalibrationUiTypes";
+import type { CurveEditorProps } from "@/src/ui/settings/calibration/CalibrationUiTypes";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useSettingsPageState } from "@/src/hooks/useSettingsPageState";
 import { ElectrolyteTemplatesPage } from "@/src/ui/settings/ElectrolyteTemplatesPage";
@@ -37,9 +37,7 @@ import { BackupRestoreSection, BackupPreviewContent } from "@/src/ui/settings/ba
 import { ReactionTemplateManagement, ReactionTemplateDefaultsList } from "@/src/ui/settings/reaction-templates/ReactionTemplateManagement";
 import { TemplateDetailPage } from "@/src/ui/settings/reaction-templates/ReactionTemplateDetailPage";
 import type {
-  OximeNmrPeak,
   ReactionTemplate,
-  StandardCurve,
   StandardCurveType,
   ThemeMode,
 } from "@/src/types/domain";
@@ -80,16 +78,7 @@ function curveTypeHelp(type: StandardCurveType) {
   };
 }
 
-export function StandardCurveEditorPage(props: {
-  lab: LabApi;
-  type: StandardCurveType;
-  sourceCurve?: StandardCurve;
-  mode: CurveEditorMode;
-  sourceMode: CurveEditorSourceMode;
-  initialOximeNmrPeak?: OximeNmrPeak;
-  onBack: () => void;
-  onToast: (message: string) => void;
-}) {
+export function StandardCurveEditorPage(props: CurveEditorProps) {
   if (props.sourceMode === "manual") return <ManualStandardCurveEditorPage {...props} getTypeHelp={curveTypeHelp} />;
   return <FittedStandardCurveEditorPage {...props} getTypeHelp={curveTypeHelp} />;
 }

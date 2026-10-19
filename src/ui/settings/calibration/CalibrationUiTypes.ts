@@ -1,6 +1,9 @@
 import type { useElectroLab } from "@/src/hooks/useElectroLab";
 import type { OximeNmrPeak, StandardCurve, StandardCurveType } from "@/src/types/domain";
-export type LabApi = ReturnType<typeof useElectroLab>;
+/** Calibration UI consumes only these commands; state remains owned by useElectroLab. */
+export type LabApi = Pick<ReturnType<typeof useElectroLab>,
+  "curves" | "saveStandardCurve" | "setDefaultStandardCurve" |
+  "curveR2WarningThreshold" | "setCurveR2WarningThreshold">;
 export type CurveEditorMode = "new" | "edit" | "copy";
 export type CurveEditorSourceMode = "manual" | "fitted";
 export interface CalibrationEditorDependencies {
