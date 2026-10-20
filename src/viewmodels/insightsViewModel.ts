@@ -21,6 +21,7 @@ import {
   recordMatchesElectrolyteKey,
 } from "@/src/features/insights/electrolyteFilter";
 import { buildElectrolyteComparisonInsight } from "@/src/features/insights/electrolyteComparison";
+import { buildMaterialComparison } from "@/src/features/insights/materialComparison";
 import { aggregateFeByCompleteCondition, getCompleteConditionKey, type ConditionAggregatePoint } from "@/src/features/insights/bestCondition";
 import { createDateTimeFormatter, formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
 
@@ -266,6 +267,15 @@ export function buildInsightsViewModel({
   const electrolyteComparison = isOximeReaction && mode === "single-material" && !selectedElectrolyte
     ? buildElectrolyteComparisonInsight(insight.records, currentElectrolyteTemplates, normalize)
     : null;
+  const materialComparison = mode === "all-materials" && isFilterComplete
+    ? buildMaterialComparison({
+        records: insight.records,
+        templates,
+        materials: materialOptions.map((option) => option.name),
+        expectedProduct: selectedReactionTemplate?.product ?? null,
+        normalize,
+      })
+    : null;
   const conditionCounts = new Map<string, number>();
   insight.records.forEach((record) => {
     const key = getCompleteConditionKey(record);
@@ -374,6 +384,7 @@ export function buildInsightsViewModel({
     insightHeadline,
     coreAnalysis,
     materialRanking,
+    materialComparison,
     electrolyteComparison,
     assessment: insight.assessment,
     exclusionRows: insight.assessment.excludedRecords.map((item) => ({

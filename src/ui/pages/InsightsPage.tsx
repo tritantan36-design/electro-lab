@@ -20,8 +20,8 @@ import {
 import { MaterialFilter } from "@/src/components/filters/MaterialFilter";
 import { FilterChip } from "@/src/ui/shared/FilterChip";
 import { ExpandableListRow } from "@/src/ui/shared/ExpandableListRow";
-import { InsightCoreSummary } from "@/src/ui/shared/InsightCoreSummary";
 import { InsightSectionTitle } from "@/src/ui/shared/InsightSectionTitle";
+import { MaterialComparisonPanel } from "@/src/ui/shared/MaterialComparisonPanel";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
 import { SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { type InsightTimeRangeKey } from "@/src/features/insights/material";
@@ -290,18 +290,24 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   const [expandedExperiments, setExpandedExperiments] = useState<Record<string, boolean>>({});
   const toggleExperiments = (key: string, open: boolean) => setExpandedExperiments((current) => current[key] === open ? current : { ...current, [key]: open });
   const [expandedMaterial, setExpandedMaterial] = useState<string | null>(null);
+  const [comparisonSelection, setComparisonSelection] = useState<{ a: string; b: string } | null>(null);
+  const [comparisonExpanded, setComparisonExpanded] = useState({ a: false, b: false });
   const [electrolyteComparisonPotential, setElectrolyteComparisonPotential] = useState<number | null>(null);
   const insightScrollY = useRef(0);
   const shouldRestoreInsightScroll = useRef(false);
   const navigation = useRecordDetailNavigation(lab.records);
   const exportInFlight = useRef(false);
+  const comparisonExpandedAny = comparisonExpanded.a || comparisonExpanded.b;
   useBackLayer("internal", () => {
-    if (Object.values(expandedExperiments).some(Boolean)) setExpandedExperiments({});
+    if (comparisonExpandedAny) setComparisonExpanded({ a: false, b: false });
+    else if (Object.values(expandedExperiments).some(Boolean)) setExpandedExperiments({});
     else setExpandedMaterial(null);
-  }, !navigation.selectedRecord && Boolean(Object.values(expandedExperiments).some(Boolean) || expandedMaterial));
+  }, !navigation.selectedRecord && Boolean(comparisonExpandedAny || Object.values(expandedExperiments).some(Boolean) || expandedMaterial));
   const resetInsightDetailState = () => {
     setExpandedExperiments({});
     setExpandedMaterial(null);
+    setComparisonSelection(null);
+    setComparisonExpanded({ a: false, b: false });
     setElectrolyteComparisonPotential(null);
   };
   const viewModel = useMemo(
@@ -320,6 +326,17 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
     }),
     [customEnd, customStart, electrolyteFilter, lab.electrolyteTemplates, lab.records, lab.templates, reactionFilter, selectedCatalyst, timeRange],
   );
+  const materialComparison = viewModel.materialComparison;
+  const comparisonNames = materialComparison?.materials.map((item) => item.material) ?? [];
+  const comparisonA = comparisonSelection?.a && comparisonNames.includes(comparisonSelection.a)
+    ? comparisonSelection.a
+    : materialComparison?.defaultA ?? "";
+  const requestedB = comparisonSelection?.b && comparisonNames.includes(comparisonSelection.b)
+    ? comparisonSelection.b
+    : materialComparison?.defaultB ?? "";
+  const comparisonB = requestedB === comparisonA
+    ? materialComparison?.materials.find((item) => item.material !== comparisonA)?.material ?? ""
+    : requestedB;
 
   useEffect(() => {
     writePreference("electro-insight-catalyst", viewModel.effectiveCatalyst);
@@ -350,6 +367,17 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
     const returnsToInsights = navigation.returnDepth === 0;
     if (returnsToInsights) shouldRestoreInsightScroll.current = true;
     navigation.back();
+  }
+
+  function changeComparisonMaterial(side: "a" | "b", material: string) {
+    if (!materialComparison || !comparisonNames.includes(material)) return;
+    const next = side === "a" ? { a: material, b: comparisonB } : { a: comparisonA, b: material };
+    if (!next.a || !next.b || next.a === next.b) return;
+    setComparisonSelection(next);
+  }
+
+  function toggleComparisonHistory(side: "a" | "b") {
+    setComparisonExpanded((current) => ({ ...current, [side]: !current[side] }));
   }
 
   if (navigation.selectedRecord) {
@@ -477,7 +505,6 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           ) : null}
           <section className="card insight-analysis-card">
             <div className="section-heading insight-module-heading"><InsightSectionTitle>核心分析</InsightSectionTitle></div>
-            <InsightCoreSummary summary={viewModel.coreAnalysis} />
             {viewModel.chartSeries.feByPotential.length ? (
               <div className="chart-box">
                 <ResponsiveContainer>
@@ -516,6 +543,18 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
             onToggle={(material) => setExpandedMaterial((current) => current === material ? null : material)}
             onOpenRecord={openInsightRecord}
           />
+          {materialComparison ? (
+            <MaterialComparisonPanel
+              comparison={materialComparison}
+              feLabel={viewModel.selectedFeLabel}
+              selectedA={comparisonA}
+              selectedB={comparisonB}
+              expanded={comparisonExpanded}
+              onChange={changeComparisonMaterial}
+              onToggle={toggleComparisonHistory}
+              onOpenRecord={openInsightRecord}
+            />
+          ) : null}
         </section>
       ) : null}
 

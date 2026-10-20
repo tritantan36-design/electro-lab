@@ -559,7 +559,8 @@ describe("Phase 7E real application workflow", () => {
     expect(await card.textContent()).not.toContain("各电位实验");
     expect(await card.textContent()).not.toContain("个电位");
     expect(await card.textContent()).not.toContain("暂无平行实验");
-    expect(await card.locator(".insight-core-result-row").textContent()).toContain("最佳电位-1.30 VFE 75.00% · n=1");
+    expect(await card.locator(".insight-core-result-row").count()).toBe(0);
+    expect(await card.textContent()).not.toContain("最佳电位");
     const styles = await page.locator(".insights-section-title").evaluateAll((els: Element[]) => els.map((el) => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.lineHeight]; }));
     expect(styles.length).toBe(3); expect(styles.every((s: string[]) => JSON.stringify(s) === JSON.stringify(styles[0]))).toBe(true);
     const first = card.locator(".insight-potential-disclosure > summary").first();
@@ -593,7 +594,7 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("button", { name: "全部时间", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "近12个月", exact: true }).click();
     expect(await context.locator("em").textContent()).toContain("近12个月");
-    await page.locator(".insight-comparison-context span, .insight-comparison-context strong, .insight-comparison-context em, .insight-best-potential span, .insight-best-potential strong, .insight-best-fe, .insight-potential-disclosure > summary > strong, .insight-potential-fe > span").evaluateAll((els: Element[]) => els.forEach((el) => { (el as HTMLElement).style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * 1.3}px`; }));
+    await page.locator(".insight-comparison-context span, .insight-comparison-context strong, .insight-comparison-context em, .insight-potential-disclosure > summary > strong, .insight-potential-fe > span").evaluateAll((els: Element[]) => els.forEach((el) => { (el as HTMLElement).style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * 1.3}px`; }));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     const bounds = await context.locator(":scope > span, strong").evaluateAll((els: Element[]) => els.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
     expect(bounds[0].right).toBeLessThanOrEqual(bounds[1].left);

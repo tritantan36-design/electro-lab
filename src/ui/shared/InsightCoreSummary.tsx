@@ -1,6 +1,7 @@
 import type { buildInsightsViewModel } from "@/src/viewmodels/insightsViewModel";
 
-/** Presentation only: coverage and best-point values are supplied by the existing ViewModel. */
+/** @deprecated 2026-10-20: the single-material pre-chart summary row is no longer mounted.
+ *  The component stays as presentation-only legacy so its existing test can be retired separately. */
 export function InsightCoreSummary({ summary }: { summary: ReturnType<typeof buildInsightsViewModel>["coreAnalysis"] }) {
   if (summary.mode === "all-materials") {
     return null;

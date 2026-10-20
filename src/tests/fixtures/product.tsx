@@ -19,6 +19,33 @@ if (new URLSearchParams(location.search).has("hierarchyUi")) {
   third.potentialV = third.inputSnapshot.potentialV = -1.4;
   await db.experimentRecords.bulkPut([second, third, insightFixture("hierarchy-long-material", 35, "KOH", "new 3-1 BiCe-CNT 长材料名称用于窄屏验收")]);
 }
+if (new URLSearchParams(location.search).has("comparisonSingle")) {
+  const all = await db.experimentRecords.toArray();
+  await db.experimentRecords.clear();
+  await db.experimentRecords.bulkPut(all.filter((record) => record.catalystName === "A"));
+}
+if (new URLSearchParams(location.search).has("comparisonMismatch")) {
+  const all = await db.experimentRecords.toArray();
+  await db.experimentRecords.bulkPut(all.map((record) => record.catalystName === "A" ? record : {
+    ...record,
+    parameterSnapshot: { ...record.parameterSnapshot, reactionTemplateProduct: "ammonia" as const },
+  }));
+}
+if (new URLSearchParams(location.search).has("comparisonInvalid")) {
+  const all = await db.experimentRecords.toArray();
+  await db.experimentRecords.bulkPut(all.map((record) => record.catalystName === "B"
+    ? { ...record, resultSnapshot: null, resultSummary: undefined }
+    : record));
+}
+if (new URLSearchParams(location.search).has("comparisonNumeric")) {
+  const extras = [[-1.0, 40], [-1.5, 30]].map(([potentialV, fe], index) => {
+    const record = insightFixture(`numeric-b-${index}`, fe, "KOH", "B");
+    record.potentialV = potentialV;
+    record.inputSnapshot.potentialV = potentialV;
+    return record;
+  });
+  await db.experimentRecords.bulkPut(extras);
+}
 if (new URLSearchParams(location.search).has("expandedUi")) {
   const long = insightFixture("long-ui", 75, "0.5 M NaOH + 0.5 M NaNO₂ + 60 μL CYC + 长电解液条件文本用于窄屏检查，不裁剪保存配方");
   long.potentialV = -1.3;

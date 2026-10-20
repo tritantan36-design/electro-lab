@@ -46,8 +46,13 @@ export function CalibrationUnitRow({ type, unit, onChange }: { type: StandardCur
   return <>
     <div className="form-row calibration-readonly-row">
       <span className="form-label">浓度单位</span>
-      <strong>{type === "nitrite" ? <button className="form-select-button" style={{ fontSize: "inherit" }} onClick={() => setOpen(true)} aria-label="浓度单位">{unit}</button> : unit}
-        {!supported ? "（不支持，请重新创建标曲）" : ""}
+      <strong>
+        {type === "nitrite" ? (
+          <button type="button" className="form-select-button" style={{ fontSize: "inherit" }} onClick={() => setOpen(true)} aria-label="浓度单位">
+            <span>{unit}</span>
+          </button>
+        ) : <span>{unit}</span>}
+        {!supported ? <span className="calibration-unit-unsupported">（不支持，请重新创建标曲）</span> : null}
       </strong>
     </div>
     {open ? <SingleSelectSheet title="选择浓度单位" options={CALIBRATION_UNITS[type].map(value => ({ value, label: value }))} value={unit} onSelect={onChange} onClose={() => setOpen(false)} /> : null}

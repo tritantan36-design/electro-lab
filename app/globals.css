@@ -13,6 +13,9 @@
   --soft-shadow: 0 8px 22px rgba(0, 0, 0, 0.04);
   --accent: #2f8f83;
   --accent-soft: rgba(47, 143, 131, 0.12);
+  /* Two stable, color-blind-friendly comparison series; never used for status. */
+  --series-a: #2f8f83;
+  --series-b: #a15c2b;
   --warn: #b88332;
   --danger: #c95757;
   --ok: #2f9f6a;
@@ -46,6 +49,8 @@
   --line-strong: rgba(255, 255, 255, 0.16);
   --shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
   --soft-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+  --series-a: #63c3b5;
+  --series-b: #dda36a;
 }
 
 * {
@@ -2518,6 +2523,230 @@ input::placeholder {
   margin-top: 12px;
 }
 
+.material-comparison-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.material-comparison-selectors,
+.material-comparison-history-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.material-comparison-select,
+.material-comparison-history-toggle {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card-soft);
+  color: var(--text);
+  text-align: left;
+}
+
+.material-comparison-history-toggle {
+  background: var(--card);
+}
+
+.material-comparison-select-copy,
+.material-comparison-history-toggle-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.material-comparison-select-copy small,
+.material-comparison-history-toggle-copy small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 720;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-comparison-select-copy strong,
+.material-comparison-history-toggle-copy strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 850;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-comparison-history-toggle-copy strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.material-comparison-select > svg,
+.material-comparison-history-toggle > svg {
+  color: var(--muted);
+}
+
+.material-comparison-history-toggle > svg {
+  transition: transform 160ms ease;
+}
+
+.material-comparison-history-toggle > svg.expanded {
+  transform: rotate(180deg);
+}
+
+.series-a {
+  --comparison-series: var(--series-a);
+}
+
+.series-b {
+  --comparison-series: var(--series-b);
+}
+
+.material-comparison-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--comparison-series, var(--accent));
+}
+
+.material-comparison-notice {
+  margin: 0;
+  padding: 9px 11px;
+  border-left: 2px solid var(--warn);
+  border-radius: 8px;
+  background: var(--card-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.material-comparison-chart {
+  height: 236px;
+}
+
+.material-comparison-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
+.material-comparison-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.material-comparison-legend-item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-comparison-chart-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.material-comparison-history {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.material-comparison-history-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.material-comparison-history-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.material-comparison-history-heading span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 720;
+}
+
+.material-comparison-history-list {
+  display: grid;
+}
+
+.material-comparison-history-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 0;
+  border: 0;
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+}
+
+.material-comparison-history-row + .material-comparison-history-row {
+  border-top: 1px solid var(--line);
+}
+
+.material-comparison-history-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.material-comparison-history-main strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 820;
+}
+
+.material-comparison-history-main small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-comparison-history-date {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.material-comparison-history-row > svg {
+  color: var(--muted);
+}
+
 .material-ranking-list {
   display: grid;
   gap: 0;
@@ -4504,6 +4733,11 @@ input::placeholder {
 .calibration-detail-actions { display: grid; gap: 10px; }
 .calibration-version-note { font-size: 13px; line-height: 1.5; }
 .calibration-readonly-row > strong { min-width: 0; text-align: right; overflow-wrap: anywhere; font-size: var(--management-value-size, 19px); font-weight: 850; }
+/* Buttons keep their intrinsic shrink-to-fit width even inside a block container;
+   fill the value column so the selectable unit shares the same right edge as text values. */
+.calibration-readonly-row > strong > .form-select-button { width: 100%; max-width: 100%; padding: 0; }
+.calibration-readonly-row > strong > .form-select-button > span { display: block; max-width: 100%; white-space: normal; }
+.calibration-readonly-row > strong > .calibration-unit-unsupported { display: block; color: var(--danger); font-size: 13px; font-weight: 650; line-height: 1.45; }
 .calibration-add-point { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #fff; flex-shrink: 0; }
 .calibration-add-point::before { content: ""; position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); }
 .calibration-add-point > svg { position: relative; }

@@ -148,6 +148,80 @@ describe('Calibration behavior and frozen layout, independent of implementation 
     expect(await field('标曲名称').inputValue()).toBe('keep name');
   });
 
+  it('aligns the selectable concentration unit with the same right edge as text values at narrow widths', async () => {
+    for (const mode of ['new', 'edit']) {
+      for (const width of [320, 375, 430]) {
+        await page.setViewportSize({ width, height: 812 });
+        await load('manual', `&type=nitrite&long${mode === 'edit' ? '&edit' : ''}`);
+        await page.evaluate(() => document.fonts.ready);
+        for (const appearance of ['light', 'dark-zoom']) {
+          if (appearance === 'dark-zoom') await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; document.documentElement.style.zoom = '1.25'; });
+          const geometry = await page.locator('.calibration-readonly-row').filter({ hasText: '浓度单位' }).evaluate((row) => {
+            const strong = row.querySelector('strong')!;
+            const button = strong.querySelector('button')!;
+            const unit = button.querySelector('span')!;
+            const label = row.querySelector('.form-label')!;
+            const other = [...document.querySelectorAll('.form-row')].find((item) => item.querySelector('.form-label')?.textContent === '标曲类型')!;
+            const otherValue = other.querySelector('strong')!;
+            const rects = (node: Node) => {
+              const range = document.createRange(); range.selectNodeContents(node);
+              return [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+            };
+            const unitRects = rects(unit);
+            const otherRects = rects(otherValue);
+            return {
+              unitRight: Math.max(...unitRects.map((rect) => rect.right)),
+              unitLeft: Math.min(...unitRects.map((rect) => rect.left)),
+              otherRight: Math.max(...otherRects.map((rect) => rect.right)),
+              columnRight: strong.getBoundingClientRect().right,
+              labelRight: label.getBoundingClientRect().right,
+              buttonWidth: button.getBoundingClientRect().width,
+              strongWidth: strong.getBoundingClientRect().width,
+            };
+          });
+          expect(Math.abs(geometry.unitRight - geometry.otherRight)).toBeLessThanOrEqual(0.5);
+          expect(Math.abs(geometry.unitRight - geometry.columnRight)).toBeLessThanOrEqual(0.5);
+          expect(geometry.unitLeft).toBeGreaterThanOrEqual(geometry.labelRight - 0.5);
+          expect(geometry.buttonWidth).toBeCloseTo(geometry.strongWidth, 1);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        }
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; document.documentElement.style.zoom = '1'; });
+      }
+    }
+  });
+
+  it('keeps the selected long unit readable and saved through the existing save contract', async () => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await load('manual', '&type=nitrite');
+    await page.getByRole('button', { name: '浓度单位', exact: true }).click();
+    await page.getByRole('dialog', { name: '选择浓度单位' }).getByRole('button').filter({ hasText: 'mg-NO₂⁻/L' }).click();
+    await field('标曲名称').fill('unit alignment save');
+    await field('斜率 k').fill('0.2929');
+    const geometry = await page.locator('.calibration-readonly-row').filter({ hasText: '浓度单位' }).evaluate((row) => {
+      const strong = row.querySelector('strong')!;
+      const button = strong.querySelector('button')!;
+      const unit = button.querySelector('span')!;
+      const label = row.querySelector('.form-label')!;
+      const range = document.createRange(); range.selectNodeContents(unit);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+      return {
+        unitRight: Math.max(...rects.map((rect) => rect.right)),
+        unitLeft: Math.min(...rects.map((rect) => rect.left)),
+        columnRight: strong.getBoundingClientRect().right,
+        labelRight: label.getBoundingClientRect().right,
+        text: unit.textContent,
+      };
+    });
+    expect(geometry.text).toBe('mg-NO₂⁻/L');
+    expect(Math.abs(geometry.unitRight - geometry.columnRight)).toBeLessThanOrEqual(0.5);
+    expect(geometry.unitLeft).toBeGreaterThanOrEqual(geometry.labelRight - 0.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.getByRole('button', { name: '保存标准曲线', exact: true }).click();
+    const saved = await page.evaluate(() => window.calibrationContract.saved());
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ name: 'unit alignment save', concentrationUnit: 'mg-NO₂⁻/L' });
+  });
+
   for (const width of [320, 375, 430]) for (const theme of ['light', 'dark']) for (const scale of [1, 1.25]) {
     it(`frozen matrix ${width} ${theme} ${scale}`, async () => {
       await page.setViewportSize({ width, height: 812 });
