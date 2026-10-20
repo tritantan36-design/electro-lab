@@ -5,7 +5,8 @@ import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
 import { quoteCsvCell } from "@/src/features/export/spreadsheetSafety";
 import { toLocalDateKey } from "@/src/utils/localDate";
 import { sanitizeSpreadsheetText } from "@/src/features/export/spreadsheetSafety";
-import { buildResearchExportRows, projectResearchRecord, RESEARCH_EXPORT_HEADERS, SUMMARY_EXPORT_HEADERS, RAW_CATALYST_COLUMN, ACTUAL_POINT_COUNT_COLUMN, sortResearchRecords, type ExportValue } from "./researchRows";
+import { buildResearchExportRows, projectResearchRecord, sortResearchRecords } from "./researchRows";
+import { RESEARCH_COLUMNS, SUMMARY_COLUMNS, researchColumnIndex, type ResearchColumn, type ExportValue } from "./researchColumns";
 
 export type RecordExportScope = "filtered" | "all";
 export type RecordExportValue = string | number;
@@ -108,17 +109,21 @@ export function catalystSheetNames(rawNames: string[]): string[] {
   });
 }
 
-function header(headers: readonly string[] = RESEARCH_EXPORT_HEADERS): SheetData[number] {
-  return headers.map(value => ({ value, type: String, fontWeight: "bold", backgroundColor: "#E6F0EF", wrap: true, height: 32, alignVertical: "center" }));
+function header(columns: readonly ResearchColumn[] = RESEARCH_COLUMNS): SheetData[number] {
+  return columns.map(column => ({ value: column.title, type: String, fontWeight: "bold", backgroundColor: "#E6F0EF", wrap: true, height: 32, alignVertical: "center" }));
 }
 
-const integerHeaders = new Set(["检测平行编号", "Actual Point Count", "Statistics n", "Summary n", "Saved n",
-  "Curve Version", "Electron Number", "Record Schema Version", "Snapshot Version"]);
-function cells(row: ExportValue[], headers: readonly string[] = RESEARCH_EXPORT_HEADERS): SheetData[number] {
+function cells(row: ExportValue[], columns: readonly ResearchColumn[] = RESEARCH_COLUMNS): SheetData[number] {
+  if (row.length !== columns.length) throw new Error("导出行与列定义不一致，拒绝生成错列文件");
   return row.map((value, index) => {
-    if (typeof value === "number") return { value, type: Number, align: "right",
+    const column = columns[index];
+    if (column.kind === "date" && typeof value === "string" && value.trim() && Number.isFinite(Date.parse(value))) {
+      return { value: new Date(value), type: Date, format: column.format, align: "right" };
+    }
+    if (column.kind !== "text" && typeof value === "number") return { value, type: Number, align: "right",
       // Display precision only: the saved numeric value is never rounded internally.
-      format: integerHeaders.has(headers[index]) ? "0" : value !== 0 && (Math.abs(value) < 1e-4 || Math.abs(value) >= 1e10) ? "0.####E+00" : Number.isInteger(value) ? "0" : "0.####" };
+      format: column.kind === "integer" ? column.format : value !== 0 && (Math.abs(value) < 1e-4 || Math.abs(value) >= 1e10) ? "0.####E+00" : Number.isInteger(value) ? "0" : column.format };
+    value = String(value);
     if (value.length > 32767) throw new Error("单个文本超过 Excel 32767 字符上限；请使用完整 JSON 备份保留原文");
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new Error("文本含 Excel XML 不支持的控制字符；请使用完整 JSON 备份保留原文");
     // An explicit String cell plus escaping: never let user text become an Excel formula.
@@ -137,23 +142,21 @@ export const researchAutoFilter: Feature<File | Blob | ArrayBuffer> = { files: {
   },
 } } } };
 
-function sheet(name: string, data: SheetData, headers: readonly string[] = RESEARCH_EXPORT_HEADERS): Sheet<Blob> {
+function sheet(name: string, data: SheetData, columns: readonly ResearchColumn[] = RESEARCH_COLUMNS): Sheet<Blob> {
   if (data.length > 1048576) throw new Error("导出超过 Excel 单表行数上限；请缩小筛选范围");
-  return { sheet: name, data, stickyRowsCount: 1, columns: headers.map((name, index) => ({
-    width: index === 5 || name === "Notes" || name === "Data Status" ? 44 : Math.min(30, Math.max(16, name.length + 2)),
-  })) };
+  return { sheet: name, data, stickyRowsCount: 1, columns: columns.map(column => ({ width: column.width })) };
 }
 
 function workbookRows() {
-  const groups = new Map<string, SheetData>(), total: SheetData = [header()], summary: SheetData = [header(SUMMARY_EXPORT_HEADERS)];
+  const groups = new Map<string, SheetData>(), total: SheetData = [header()], summary: SheetData = [header(SUMMARY_COLUMNS)];
   return { groups, total, summary };
 }
 function appendWorkbookRow(book: ReturnType<typeof workbookRows>, row: ExportValue[]) {
-  if (row[ACTUAL_POINT_COUNT_COLUMN] === 0) {
-    book.summary.push(cells(row, SUMMARY_EXPORT_HEADERS));
+  if (row[researchColumnIndex("actualPointCount")] === 0) {
+    book.summary.push(cells(row, SUMMARY_COLUMNS));
     return;
   }
-  const key = String(row[RAW_CATALYST_COLUMN]);
+  const key = String(row[researchColumnIndex("rawCatalyst")]);
   if (!book.groups.has(key)) book.groups.set(key, [header()]);
   const typed = cells(row);
   book.total.push(typed); book.groups.get(key)!.push(typed);
@@ -162,7 +165,7 @@ function workbookSheets(book: ReturnType<typeof workbookRows>): Sheet<Blob>[] {
   const names = catalystSheetNames([...book.groups.keys()]);
   return [sheet(RECORDS_WORKSHEET_NAME, book.total),
     ...[...book.groups.values()].map((data, index) => sheet(names[index], data)),
-    ...(book.summary.length > 1 ? [sheet(SUMMARY_WORKSHEET_NAME, book.summary, SUMMARY_EXPORT_HEADERS)] : [])];
+    ...(book.summary.length > 1 ? [sheet(SUMMARY_WORKSHEET_NAME, book.summary, SUMMARY_COLUMNS)] : [])];
 }
 export function buildResearchWorkbook(rows: ExportValue[][]): Sheet<Blob>[] {
   const book = workbookRows();

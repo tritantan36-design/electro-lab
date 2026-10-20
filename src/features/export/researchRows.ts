@@ -1,24 +1,7 @@
 import type { ExperimentRecord, ResultSummary, SignalStatistics, StandardCurveSnapshot } from "@/src/types/domain";
 
-export type ExportValue = string | number;
-export const RESEARCH_EXPORT_HEADERS = [
-  "Catalyst", "Reaction", "Potential (V)", "Charge (C)", "Electrolysis Time (s)", "Electrolyte",
-  "Detection Item", "检测平行编号", "Raw Measurement", "Point FE (%)", "Point Yield", "Yield Unit",
-  "Primary Product", "Electrode Area (cm²)", "Record ID", "Experiment ID", "Recorded Time", "Notes",
-  "Channel", "NMR Peak (ppm)", "Raw Catalyst", "Raw Source", "Point Result Status", "Data Status",
-  "Actual Point Count", "Statistics n", "Summary n", "Raw Measurement State", "Potential State",
-  "Voltage Reference", "Curve ID", "Curve Version", "Curve Slope", "Curve Intercept", "Concentration Unit",
-  "Dilution Factor", "Electrolyte Volume (mL)", "Electron Number", "Formula Version", "Calculation App Version",
-  "Calculated Time", "Record Status", "Anomaly Flags",
-  "Signal Unit", "Calculation Version", "Record Schema Version", "Snapshot Version", "电解实验分组ID",
-] as const;
-/** Only channels without saved raw measurements carry these historical results. */
-export const SUMMARY_EXPORT_HEADERS = [...RESEARCH_EXPORT_HEADERS,
-  "Signal Mean", "Signal SD", "Saved n", "FE Mean (%)", "FE SD (%)", "Yield Mean", "Yield SD",
-  "Saved Aggregate FE (%)", "Saved Aggregate Yield",
-] as const;
-export const RAW_CATALYST_COLUMN = RESEARCH_EXPORT_HEADERS.indexOf("Raw Catalyst");
-export const ACTUAL_POINT_COUNT_COLUMN = RESEARCH_EXPORT_HEADERS.indexOf("Actual Point Count");
+import { RESEARCH_COLUMNS, SUMMARY_COLUMNS, type ExportValue, type ResearchColumnKey } from "./researchColumns";
+export { RESEARCH_EXPORT_HEADERS, SUMMARY_EXPORT_HEADERS, type ExportValue } from "./researchColumns";
 
 export function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -57,6 +40,7 @@ function rawElectrolyte(record: ExperimentRecord): string {
 interface Point { index: number; signalValue: number; fe?: number; yield?: number; unit?: string }
 interface Channel {
   id: string; label: string; peak?: string; values: unknown[]; source: string; points: Point[];
+  product: string | undefined; signalUnit?: string; errorMessage?: string;
   stats?: SignalStatistics; summary?: Pick<ResultSummary, "replicateCount" | "faradaicEfficiencyMean" | "faradaicEfficiencySD" | "yieldRateMean" | "yieldRateSD" | "yieldUnit">;
   curve?: StandardCurveSnapshot; dilution?: number; electron?: number;
   aggregateFE?: number; aggregateYield?: number;
@@ -77,7 +61,9 @@ function channels(record: ExperimentRecord): Channel[] {
   const peak = curve?.oximeNmrPeak ?? p.standardCurve?.oximeNmrPeak;
   const oxime = p.template.product === "oxime";
   const primary: Channel = {
-    id: "primary", label: oxime ? `环己酮肟 NMR${peak ? ` (${peak} ppm)` : " (峰位未记录)"}` : "NH₃ 吸光度",
+    id: "primary", product: p.template.product,
+    label: oxime ? `环己酮肟 NMR${peak ? ` (${peak} ppm)` : " (峰位未记录)"}` : p.template.product === "ammonia" ? "NH₃ 吸光度" : `${p.template.product ?? "未记录产物"} 检测`,
+    signalUnit: record.signalType === "nmrRatio" ? "相对积分" : record.signalType === "absorbance" ? "Abs" : "",
     peak: oxime ? peak : undefined, ...rawValues(record, record.inputSnapshot),
     points: (record.replicateResults ?? []).map(point => ({ index: point.index, signalValue: point.signalValue,
       fe: point.result?.faradaicEfficiencyPercent, yield: point.result?.yieldRate, unit: point.result?.yieldUnit })),
@@ -89,29 +75,36 @@ function channels(record: ExperimentRecord): Channel[] {
   if (primary.values.length || primary.summary || record.resultSnapshot || primary.stats?.count) result.push(primary);
   const nitrite = record.nitriteByproduct;
   const ni = record.inputSnapshot?.nitriteByproduct;
-  if (nitrite?.enabled || ni?.enabled) result.push({
-    id: "nitriteByproduct", label: "NO₂⁻ 吸光度", ...rawValues(nitrite, ni),
+  if (nitrite?.enabled || ni?.enabled || nitrite?.signalValues?.length || nitrite?.replicateResults?.length || nitrite?.resultSummary) result.push({
+    id: "nitriteByproduct", product: "nitrite", signalUnit: "Abs", label: "NO₂⁻ 吸光度", ...rawValues(nitrite, ni),
     points: (nitrite?.replicateResults ?? []).map(point => ({ index: point.index, signalValue: point.signalValue,
       fe: point.faradaicEfficiencyPercent, yield: point.yieldRate, unit: point.yieldUnit })),
     stats: nitrite?.signalStatistics, summary: nitrite?.resultSummary, curve: nitrite?.standardCurveSnapshot ?? p.nitriteCurveSnapshot,
-    dilution: nitrite?.dilutionFactor, electron: nitrite?.electronNumber,
+    dilution: nitrite?.dilutionFactor, electron: nitrite?.electronNumber, errorMessage: nitrite?.errorMessage,
   });
   const savedAdditional = record.additionalAnalytes ?? [];
+  if (new Set(savedAdditional.map(item => item.analyte)).size !== savedAdditional.length) throw new Error("保存的附加检测通道身份重复，无法安全对应逐点结果");
+  const inputAdditional = record.inputSnapshot?.additionalAnalytes ?? [];
+  if (new Set(inputAdditional.map(item => item.analyte)).size !== inputAdditional.length) throw new Error("保存的附加检测输入通道身份重复，无法安全对应逐点结果");
   // Include enabled inputs without outputs too, but never duplicate a saved channel.
   for (const item of [...savedAdditional, ...(record.inputSnapshot?.additionalAnalytes ?? []).filter(input =>
     !savedAdditional.some(saved => saved.analyte === input.analyte))]) {
-    if (!item.enabled) continue;
     const saved = savedAdditional.find(saved => saved === item);
+    if (!item.enabled && !saved?.signalValues?.length && !saved?.replicateResults?.length && !saved?.resultSummary && !saved?.result) continue;
     const input = record.inputSnapshot?.additionalAnalytes?.find(input => input.analyte === item.analyte);
-    result.push({ id: `additional:${item.analyte}`, label: "附加 NH₃ 吸光度", ...rawValues(saved, input),
+    result.push({ id: `additional:${item.analyte}`, product: item.analyte,
+      label: item.analyte === "ammonia" ? "附加 NH₃ 吸光度" : `${item.analyte ?? "未记录产物"} 附加检测`,
+      signalUnit: item.analyte === "ammonia" ? "Abs" : "", ...rawValues(saved, input),
       points: (saved?.replicateResults ?? []).map(point => ({ index: point.index, signalValue: point.signalValue,
         fe: point.result?.faradaicEfficiencyPercent, yield: point.result?.yieldRate, unit: point.result?.yieldUnit })),
       stats: saved?.signalStatistics, summary: saved?.resultSummary, curve: saved?.standardCurveSnapshot,
-      dilution: saved?.dilutionFactor, electron: saved?.electronNumber,
+      dilution: saved?.dilutionFactor, electron: saved?.electronNumber, errorMessage: saved?.errorMessage,
       aggregateFE: saved?.result?.faradaicEfficiencyPercent, aggregateYield: saved?.result?.yieldRate });
   }
   return result.length ? result : [primary];
 }
+
+const productNames: Record<string, string> = { ammonia: "NH₃（氨）", nitrite: "NO₂⁻（亚硝酸根）", oxime: "环己酮肟" };
 
 /** Projection only: no normalizer, chemistry, current calibration lookup, storage writes or summary synthesis. */
 export function projectResearchRecord(record: ExperimentRecord): ExportValue[][] {
@@ -120,6 +113,9 @@ export function projectResearchRecord(record: ExperimentRecord): ExportValue[][]
   const provenance = record.calculationProvenance;
   return channels(record).flatMap(channel => {
     const flags: string[] = [];
+    const product = channel.product && Object.hasOwn(productNames, channel.product) ? productNames[channel.product] : undefined;
+    if (!product) flags.push(`检测产物未识别:${channel.product ?? "缺失"}`);
+    if (channel.errorMessage) flags.push(`检测通道计算错误:${channel.errorMessage}`);
     const count = channel.values.length;
     if (!count) flags.push("仅有汇总/无原始平行数据");
     if (!finite(experimentDate(record))) flags.push("实验日期缺失或无效，排序置后");
@@ -150,29 +146,33 @@ export function projectResearchRecord(record: ExperimentRecord): ExportValue[][]
         ...(point && !finite(point.fe) ? [`单点FE:${state(point.fe)}`] : []),
         ...(point && !finite(point.yield) ? [`单点产率:${state(point.yield)}`] : [])].join("；") || "有效";
       const time = new Date(record.createdAt);
-      return [
-        record.catalystName?.trim() ? record.catalystName : "未命名催化剂", record.reactionTemplateName ?? "",
-        number(record.potentialV), number(record.chargeC), number(record.durationSeconds), rawElectrolyte(record),
-        channel.label, count ? index + 1 : "", number(value), number(point?.fe), number(point?.yield),
-        point?.unit ?? channel.summary?.yieldUnit ?? (channel.id === "primary" ? record.resultSnapshot?.yieldUnit ?? p.yieldUnit ?? p.template.yieldUnit : ""),
-        p.template.product === "ammonia" ? "NH₃" : "环己酮肟", number(p.electrodeAreaCm2 ?? p.template.electrodeAreaCm2),
-        record.id, record.experimentId ?? "", Number.isNaN(time.getTime()) ? record.createdAt : time.toISOString(), record.anomalyNote ?? "",
-        channel.id, channel.peak ?? "", record.catalystName ?? "", channel.source, pointStatus, dataStatus,
-        count, number(channel.stats?.count), number(channel.summary?.replicateCount), count ? state(value) : "无原始数据", state(record.potentialV),
-        p.voltageReference ?? p.template.voltageReference, curve?.standardCurveId ?? (channel.id === "primary" ? p.standardCurve?.id ?? "" : ""),
-        number(curve?.standardCurveVersion ?? (channel.id === "primary" ? p.standardCurve?.version : undefined)),
-        number(curve?.standardCurveSlope ?? (channel.id === "primary" ? p.standardCurve?.slope : undefined)),
-        number(curve?.standardCurveIntercept ?? (channel.id === "primary" ? p.standardCurve?.intercept : undefined)),
-        curve?.standardCurveConcentrationUnit ?? (channel.id === "primary" ? p.standardCurve?.concentrationUnit ?? "" : ""),
-        number(channel.dilution), number(p.electrolyteVolumeMl ?? p.template.electrolyteVolumeMl), number(channel.electron),
-        p.formulaVersion ?? "", provenance?.appVersion ?? p.appVersion ?? "", p.calculatedAt ?? "", record.status ?? "", (record.anomalyFlags ?? []).join(";"),
-        curve?.standardCurveSignalUnit ?? (channel.id === "primary" ? record.signalType === "nmrRatio" ? "相对积分" : "Abs" : "Abs"),
-        provenance?.calculationVersion ?? "", number(provenance?.recordSchemaVersion), number(provenance?.snapshotVersion), `electrolysis:${record.id}`,
-        ...(!count ? [number(channel.stats?.mean), number(channel.stats?.sd), number(channel.stats?.count ?? channel.summary?.replicateCount),
-          number(channel.summary?.faradaicEfficiencyMean), number(channel.summary?.faradaicEfficiencySD),
-          number(channel.summary?.yieldRateMean), number(channel.summary?.yieldRateSD),
-          number(channel.aggregateFE), number(channel.aggregateYield)] : []),
-      ];
+      const values: Record<ResearchColumnKey, ExportValue> = {
+        catalyst: record.catalystName?.trim() ? record.catalystName : "未命名催化剂", reaction: record.reactionTemplateName ?? "",
+        product: product ?? channel.product ?? "未记录产物", potential: number(record.potentialV), charge: number(record.chargeC),
+        duration: number(record.durationSeconds), electrolyte: rawElectrolyte(record), detectionItem: channel.label,
+        detectionOrdinal: count ? index + 1 : "", rawMeasurement: number(value), pointFE: number(point?.fe), pointYield: number(point?.yield),
+        signalUnit: curve?.standardCurveSignalUnit ?? channel.signalUnit ?? "",
+        yieldUnit: point?.unit ?? channel.summary?.yieldUnit ?? (channel.id === "primary" ? record.resultSnapshot?.yieldUnit ?? p.yieldUnit ?? p.template.yieldUnit : ""),
+        electrodeArea: number(p.electrodeAreaCm2 ?? p.template.electrodeAreaCm2), recordId: record.id, experimentId: record.experimentId ?? "",
+        createdAt: Number.isNaN(time.getTime()) ? record.createdAt : time.toISOString(), notes: record.anomalyNote ?? "",
+        channel: channel.id, nmrPeak: channel.peak ?? "", rawCatalyst: record.catalystName ?? "", rawSource: channel.source,
+        pointStatus, dataStatus, actualPointCount: count, statisticsCount: number(channel.stats?.count), summaryCount: number(channel.summary?.replicateCount),
+        rawState: count ? state(value) : "无原始数据", potentialState: state(record.potentialV), voltageReference: p.voltageReference ?? p.template.voltageReference,
+        curveId: curve?.standardCurveId ?? (channel.id === "primary" ? p.standardCurve?.id ?? "" : ""),
+        curveVersion: number(curve?.standardCurveVersion ?? (channel.id === "primary" ? p.standardCurve?.version : undefined)),
+        curveSlope: number(curve?.standardCurveSlope ?? (channel.id === "primary" ? p.standardCurve?.slope : undefined)),
+        curveIntercept: number(curve?.standardCurveIntercept ?? (channel.id === "primary" ? p.standardCurve?.intercept : undefined)),
+        concentrationUnit: curve?.standardCurveConcentrationUnit ?? (channel.id === "primary" ? p.standardCurve?.concentrationUnit ?? "" : ""),
+        dilution: number(channel.dilution), volume: number(p.electrolyteVolumeMl ?? p.template.electrolyteVolumeMl), electronNumber: number(channel.electron),
+        formulaVersion: p.formulaVersion ?? "", appVersion: provenance?.appVersion ?? p.appVersion ?? "", calculatedAt: p.calculatedAt ?? "",
+        recordStatus: record.status ?? "", anomalyFlags: (record.anomalyFlags ?? []).join(";"), calculationVersion: provenance?.calculationVersion ?? "",
+        schemaVersion: number(provenance?.recordSchemaVersion), snapshotVersion: number(provenance?.snapshotVersion), groupId: `electrolysis:${record.id}`,
+        signalMean: number(channel.stats?.mean), signalSD: number(channel.stats?.sd), savedCount: number(channel.stats?.count ?? channel.summary?.replicateCount),
+        feMean: number(channel.summary?.faradaicEfficiencyMean), feSD: number(channel.summary?.faradaicEfficiencySD),
+        yieldMean: number(channel.summary?.yieldRateMean), yieldSD: number(channel.summary?.yieldRateSD),
+        aggregateFE: number(channel.aggregateFE), aggregateYield: number(channel.aggregateYield),
+      };
+      return (count ? RESEARCH_COLUMNS : SUMMARY_COLUMNS).map(column => values[column.key]);
     });
   });
 }

@@ -13,6 +13,7 @@ import { defaultStandardCurves, defaultTemplates } from "@/src/features/template
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 import { buildRecordsViewModel } from "@/src/viewmodels/recordsViewModel";
 import { RESEARCH_EXPORT_HEADERS } from "@/src/features/export/researchRows";
+import { researchColumnIndex } from "@/src/features/export/researchColumns";
 
 const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
@@ -102,7 +103,7 @@ describe("Phase 4B flat record export", () => {
     expect(RECORDS_WORKSHEET_NAME).toBe("总表");
     expect(sheet).toHaveLength(4);
     expect(sheet[0].map((cell) => typeof cell === "object" && cell !== null && "value" in cell ? cell.value : cell)).toEqual(RESEARCH_EXPORT_HEADERS);
-    expect(sheet[1][4]).toEqual(expect.objectContaining({ type: Number, value: 3600 }));
+    expect(sheet[1][researchColumnIndex("duration")]).toEqual(expect.objectContaining({ type: Number, value: 3600 }));
     expect(sheet[1][0]).toEqual(expect.objectContaining({ value: "Other" }));
     expect(signature).toEqual([0x50, 0x4b]);
     expect(blob.size).toBeGreaterThan(1000);

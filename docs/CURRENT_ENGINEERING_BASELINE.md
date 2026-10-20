@@ -27,11 +27,16 @@ Engineering closeout commit: `5e1e3bc67deff11e1f16faecfa522a38d68eaea1`
 [独立电解实验 / 检测平行分层](XLSX_EXPERIMENT_HIERARCHY_REPORT.md)：58列、永久记录ID派生分组、条件内电解展示编号、原顺序检测编号；同电位按创建日期/永久ID排序，不跨记录合并或统计。源码digest `50cbe5726866b9fd51bd54911b711a01189fe323ec76087ebe67808a5f9059fa`，主工作区96文件1225测试、专项31测试、lint/typecheck/Web/Mobile及10项文档检查通过，Stable/102保护不变。
 本次没有新fresh/Android Debug/live安全检查，不能覆盖上方最后完整工程验证身份；不是新RC或Stable，真机待验。
 
-## 当前限定范围验证：绘图表简化与仅汇总分流
+## 上一轮限定范围验证：绘图表简化与仅汇总分流
 
 [当前导出契约及回归](XLSX_PLOT_EXPORT_REFINEMENT_REPORT.md)：绘图48列/仅汇总57列；删除电解重复编号及其条件计数、绘图9项均值/SD/汇总结果列。保留逐点对应、每通道检测编号、永久记录分组/后置身份、整组相邻及电位/日期/ID排序。数值最多显示4位小数，仅改格式不改底层精度。
 源码digest `272a382219cc40bd6a6b88868b40eb13853dd76caa8c51aa51d4af78bfa4b84f`；主工作区96文件1229测试、专项35测试、lint/typecheck/Web/Mobile及10项文档维护测试通过，当前102保护hash与两版Stable未变。提交后保护核验见本轮报告/receipt；此限定跟进不替换最后完整工程验证身份。前轮Debug包不含这次变更；新源码真机、独立fresh/Android Debug/live安全检查未在本轮执行，不授予Release/Stable身份。
 当前102路径按前轮已授权Debug收录后的基线保护（原98项不变、4项交付索引已在前轮更新）；本轮不修改这些索引或两版Stable。
+
+## 当前限定范围验证：中文多产物XLSX
+
+[当前48列/57列导出与逐通道映射](XLSX_MULTI_PRODUCT_CHINESE_EXPORT_REPORT.md)：主产物、副产物NO₂⁻和附加氨各自对应保存值与结果；第三列为真实检测产物，检测项目/峰位仍独立。全部表头中文化，由稳定key/schema统一定义顺序、类型、宽度与格式，不靠展示标题定位。未知产物保留原标识并标记；不从反应物名称推断检测产品。有效时间为UTC数值日期，长ID为文本，不改变数值底层精度。
+源码digest `2eac8b788a7dcf4c37395c248820a2b98890acf4d0fb2fbb1073a290f2a91a78`；96文件1239测试、专项45测试、lint/typecheck/Web/Mobile及10项文档维护测试通过，独立回读4个Sheet/版式检查通过，两版Stable及当前102保护hash不变。最终验证与提交后状态见本轮报告/receipt；没有新的fresh/Android Debug/live安全检查，不覆盖上方最后完整工程基线或Stable身份。Android device smoke、原生Excel/Origin、新源码真机继续PENDING。
 
 ## Current / Previous Local Stable
 
