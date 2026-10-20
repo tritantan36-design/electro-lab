@@ -1,10 +1,10 @@
 # Current Engineering Baseline
 
-2026-10-20 · Development Friction收尾后的最小npm日志修复。此页仅说明当前工程；唯一 Stable 机器权威仍为 [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json)。
+2026-10-20 · Development Friction收尾、npm日志修复及XLSX只读科研导出。此页仅说明当前工程；唯一 Stable 机器权威仍为 [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json)。
 [F01–F13 最终审计](DEVELOPMENT_FRICTION_FINAL_AUDIT.md)：6 RESOLVED / 7 PARTIAL，不宣称全部解决。
 旧状态保留于[历史快照](HISTORICAL_CURRENT_ENGINEERING_BASELINE_THROUGH_PHASE_5.md)，不自动恢复旧任务。
 
-## 最后完整工程验证（不是原 APK 来源）
+## 保留的 Phase5 工程验证身份（历史，不是原 APK 来源）
 
 <!-- engineering:start -->
 Verified engineering commit: `bfff44c081742a83eb547db658a7007247c269b9`
@@ -14,7 +14,13 @@ Engineering closeout commit: `5e1e3bc67deff11e1f16faecfa522a38d68eaea1`
 
 [Phase5](DEVELOPMENT_FRICTION_PHASE_5_REPORT.md)/[原证据](../outputs/audits/development-friction-phase5-20261019/final/)：
 主/fresh各91文件1173测试PASS；主lint/typecheck/Web/Mobile/Android Debug通过；live/fresh安全仅原例外CONDITIONAL PASS，非audit clean。
-上述仍是最后完整工程/构建/fresh安全基线；[后续npm日志修复](NPM_LOG_RETENTION_REPAIR_REPORT.md)改变工具源码，新增全量测试/lint/typecheck不冒充已执行新Web/Mobile/Android或fresh安全。旧收尾的17文件218专项及10项文档测试是当时结果。
+上述是保留的Phase5工程/构建/fresh安全基线；[后续npm日志修复](NPM_LOG_RETENTION_REPAIR_REPORT.md)当时只新增全量测试/lint/typecheck，不追改为当时已执行新Web/Mobile/Android或fresh安全。旧收尾的17文件218专项及10项文档测试是当时结果，不覆盖下方新一轮工程验证。
+
+## 最新完整工程验证（XLSX功能，不是新RC或Stable）
+
+可执行实现提交 `be40c21887def0593afed83672dfac51c0c3b9c7`；源码digest `8bda648bf6f3a868ba22405d5037390249f174c90d1d5094e92e3b284e6987ef`。
+[独立报告](XLSX_RESEARCH_EXPORT_IMPLEMENTATION_REPORT.md)及 `outputs/audits/xlsx-research-export-20261020/final-frozen/`：主/fresh各96文件1218测试PASS、零skip；主/fresh lint/typecheck，主Web/Mobile/Android Debug及只读旧签名检查通过；live/fresh安全维持原例外CONDITIONAL PASS，非零漏洞结论。
+实测真实XLSX回读、全部/筛选/详情下载及生产Worker首次断网生成；没有新增Release构建、版本递进、签名或Stable晋升。上方保留的历史工程身份和下方两版Stable原始来源均不被新源码覆盖。
 
 ## Current / Previous Local Stable
 
@@ -36,7 +42,7 @@ APK SHA256: `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`
 
 ## 当前边界与剩余事项
 
-2026-10-20 后续功能开发：[XLSX科研导出](XLSX_RESEARCH_EXPORT_IMPLEMENTATION_REPORT.md)替换实验记录CSV用户入口，保留真实原始点与保存逐点结果，不修改计算/schema/锁文件。验证进度与缺口以该独立报告为准；本页上述完整工程历史身份及两版Stable原APK来源不被工作中源码替换。
+2026-10-20 后续功能开发：[XLSX科研导出](XLSX_RESEARCH_EXPORT_IMPLEMENTATION_REPORT.md)替换实验记录CSV用户入口，保留真实原始点与保存逐点结果，不修改计算/schema/锁文件。工程验证已完成，真机及原生Excel/Origin打开仍待执行；ADB未发现可用设备/模拟器。
 
 | 项目 | 当前结论 |
 | --- | --- |
