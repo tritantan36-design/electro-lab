@@ -10,7 +10,7 @@ let server: ViteDevServer;
 let page: Awaited<ReturnType<Browser["newPage"]>>;
 let url: string;
 let errors: string[];
-const shotDir = resolve("outputs/audits/material-comparison-calibration-20261020/visual-comparison");
+const shotDir = resolve("outputs/audits/material-comparison-history-tabs-20261020/visuals");
 
 async function openAllMaterials(query: string) {
   await page.goto(`${url}?${query}`, { timeout: 60000 });
@@ -49,9 +49,12 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     const legend = await card.locator(".material-comparison-legend-item").allTextContents();
     expect(legend).toEqual(["材料 A · A", "材料 B · B"]);
     const legendColors = await card.locator(".material-comparison-legend-item .material-comparison-dot").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
-    const toggleColors = await card.locator(".material-comparison-history-toggle .material-comparison-dot").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
+    const toggleColors = await card.locator(".material-comparison-history-tab .material-comparison-dot").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
     expect(new Set(legendColors).size).toBe(2);
     expect(toggleColors).toEqual(legendColors);
+    expect(await card.textContent()).not.toContain("图表每个电位显示");
+    expect(await card.getByRole("tablist").count()).toBe(1);
+    expect(await card.getByRole("tabpanel").count()).toBe(1);
     expect(await card.locator(".material-comparison-chart svg").count()).toBe(1);
     expect(await card.locator(".material-comparison-chart .recharts-scatter").count()).toBe(2);
     expect(await card.locator(".material-comparison-chart circle").count()).toBeGreaterThanOrEqual(4);
@@ -91,63 +94,90 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     await page.screenshot({ path: resolve(shotDir, "single-material-375.png"), fullPage: true });
   });
 
-  it("prevents the same material in both selectors and refreshes each independent history panel", async () => {
+  it("switches one name-only history tab at a time and resets potential details when material selection changes", async () => {
     const card = await openAllMaterials("hierarchyUi=1");
-    await card.locator(".material-comparison-history-toggle").first().click();
-    const historyA = card.locator("#comparison-history-a");
-    await historyA.waitFor();
-    expect(await historyA.locator("[data-record-id]").count()).toBe(6);
-    expect(await historyA.locator("[data-record-id]").evaluateAll((rows) => [...new Set(rows.map((row) => row.getAttribute("data-material")))]))
-      .toEqual(["A"]);
-    expect(await historyA.locator("[data-record-id]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-record-id"))))
-      .toEqual(["hierarchy-14", "hierarchy-13", "a", "b", "c", "d"]);
-    const rowA = await historyA.locator('[data-record-id="a"]').textContent();
-    expect(rowA).toContain("-1.2 V · FE 20.00%");
-    expect(rowA).toContain("NO₂⁻ → 肟 · KOH");
-    expect(rowA).toContain("09/30");
-    expect(await card.locator("#comparison-history-b").count()).toBe(0);
-
-    await card.locator(".material-comparison-history-toggle").nth(1).click();
-    const historyB = card.locator("#comparison-history-b");
-    await historyB.waitFor();
-    expect(await historyB.locator("[data-record-id]").count()).toBe(1);
-    expect(await historyB.locator("[data-record-id]").first().getAttribute("data-record-id")).toBe("e");
-    expect(await card.locator("[id^=comparison-history-]").count()).toBe(2);
-
+    expect(await card.getByRole("tab").allTextContents()).toEqual(["A", "B"]);
+    expect(await card.getByRole("tabpanel").count()).toBe(1);
+    let panel = card.getByRole("tabpanel", { name: "A", exact: true });
+    expect(await panel.locator(".insight-potential-disclosure").count()).toBe(3);
+    const potential = panel.locator(".insight-potential-disclosure").last();
+    await potential.locator(":scope > summary").click();
+    expect(await potential.textContent()).toContain("最佳 FE 65.00%");
+    expect(await potential.locator(".insight-expanded-conditions").textContent()).toContain("NaOH");
+    expect(await potential.locator("[data-record-id]:visible").evaluateAll(rows => rows.map(row => row.getAttribute("data-record-id")))).toEqual(["c", "d"]);
+    await potential.locator(".insight-secondary-disclosure > summary").click();
+    expect(await potential.locator(".insight-secondary-disclosure [data-record-id]").evaluateAll(rows => rows.map(row => row.getAttribute("data-record-id")))).toEqual(["a", "b", "c", "d"]);
+    await card.getByRole("tab", { name: "B", exact: true }).click();
+    panel = card.getByRole("tabpanel", { name: "B", exact: true });
+    expect(await card.getByRole("tabpanel").count()).toBe(1);
+    expect(await panel.locator("details[open]").count()).toBe(0);
+    await panel.locator(".insight-potential-disclosure > summary").click();
+    expect(await panel.locator("[data-record-id]").getAttribute("data-record-id")).toBe("e");
+    await card.getByRole("tab", { name: "A", exact: true }).click();
+    expect(await card.getByRole("tabpanel").locator("details[open]").count()).toBe(0);
     await card.locator(".material-comparison-select").first().click();
     const dialogA = page.getByRole("dialog", { name: "选择材料 A" });
-    const optionsA = await dialogA.getByRole("button").filter({ hasText: /^A|^new 3-1/ }).allTextContents();
-    expect(optionsA.some((text) => text.startsWith("B"))).toBe(false);
+    expect((await dialogA.getByRole("button").allTextContents()).some(text => /^B/.test(text))).toBe(false);
     await dialogA.getByRole("button").filter({ hasText: "new 3-1 BiCe-CNT" }).click();
-    expect(await card.locator(".material-comparison-select").first().getAttribute("aria-label")).toBe("材料 A：new 3-1 BiCe-CNT 长材料名称用于窄屏验收");
-    expect(await card.locator("#comparison-history-a").count()).toBe(1);
-    expect(await card.locator("#comparison-history-a [data-record-id]").count()).toBe(1);
-    expect(await card.locator("#comparison-history-a [data-record-id]").getAttribute("data-record-id")).toBe("hierarchy-long-material");
-    expect(await card.locator("#comparison-history-a").textContent()).not.toContain("-1.2 V · FE 20.00%");
-    expect(await card.locator("#comparison-history-b").count()).toBe(1);
-    expect(await card.locator(".material-comparison-history-toggle").first().getAttribute("aria-expanded")).toBe("true");
-
+    const longName = "new 3-1 BiCe-CNT 长材料名称用于窄屏验收";
+    expect(await card.getByRole("tab").first().textContent()).toBe(longName);
+    expect(await card.getByRole("tabpanel").getAttribute("data-material")).toBe(longName);
+    expect(await card.getByRole("tabpanel").locator("details[open]").count()).toBe(0);
+    await card.getByRole("tabpanel").locator(".insight-potential-disclosure > summary").click();
+    expect(await card.getByRole("tabpanel").locator("[data-record-id]").getAttribute("data-record-id")).toBe("hierarchy-long-material");
     await card.locator(".material-comparison-select").nth(1).click();
     const dialogB = page.getByRole("dialog", { name: "选择材料 B" });
-    const optionsB = await dialogB.getByRole("button").allTextContents();
-    expect(optionsB.some((text) => text.startsWith("new 3-1 BiCe-CNT"))).toBe(false);
+    expect((await dialogB.getByRole("button").allTextContents()).some(text => text.startsWith(longName))).toBe(false);
     await dialogB.getByRole("button").filter({ hasText: /^B/ }).click();
-    expect(await card.locator("#comparison-history-b [data-record-id]").first().getAttribute("data-record-id")).toBe("e");
-    await page.screenshot({ path: resolve(shotDir, "comparison-history-375.png"), fullPage: true });
+    await page.screenshot({ path: resolve(shotDir, "tabs-expanded-375.png"), fullPage: true });
   });
 
-  it("navigates a history row to its exact saved record and Back keeps the expanded panel", async () => {
+  it("navigates the exact non-best saved record and Back restores the selected tab and its potential details", async () => {
     const card = await openAllMaterials("hierarchyUi=1");
-    await card.locator(".material-comparison-history-toggle").first().click();
-    await card.locator('#comparison-history-a [data-record-id="a"]').click();
+    await card.getByRole("tabpanel").locator(".insight-potential-disclosure").last().locator(":scope > summary").click();
+    await card.getByRole("tabpanel").locator(".insight-secondary-disclosure > summary").click();
+    await card.getByRole("tabpanel").locator('[data-record-id="a"]').click();
     await page.waitForSelector(".detail-page");
     expect(await page.locator(".detail-page").textContent()).toContain("KOH");
     expect(await page.locator(".detail-page").textContent()).not.toContain("NaOH");
     await page.getByRole("button", { name: "返回", exact: true }).click();
     await page.waitForSelector(".insights-page");
-    expect(await card.locator("#comparison-history-a").count()).toBe(1);
-    expect(await card.locator("#comparison-history-a [data-record-id]").count()).toBe(6);
-    expect(await card.locator(".material-comparison-history-toggle").first().getAttribute("aria-expanded")).toBe("true");
+    expect(await card.getByRole("tab", { name: "A", exact: true }).getAttribute("aria-selected")).toBe("true");
+    expect(await card.getByRole("tabpanel").locator("details[open]").count()).toBe(2);
+    expect(await card.getByRole("tabpanel").locator(".insight-secondary-disclosure [data-record-id]").count()).toBe(4);
+  });
+
+  it("supports keyboard tab selection with one roving focus target and clears old details", async () => {
+    const card = await openAllMaterials("hierarchyUi=1");
+    const a = card.getByRole("tab", { name: "A", exact: true }), b = card.getByRole("tab", { name: "B", exact: true });
+    await card.getByRole("tabpanel").locator(".insight-potential-disclosure").last().locator(":scope > summary").click();
+    await a.focus(); await page.keyboard.press("ArrowRight");
+    expect(await b.evaluate(element => element === document.activeElement)).toBe(true);
+    expect(await b.getAttribute("aria-selected")).toBe("true"); expect(await a.getAttribute("tabindex")).toBe("-1");
+    expect(await card.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(await b.getAttribute("id"));
+    expect(await card.getByRole("tabpanel").locator("details[open]").count()).toBe(0);
+    await page.keyboard.press("Home"); expect(await a.getAttribute("aria-selected")).toBe("true");
+    await page.keyboard.press("End"); expect(await b.getAttribute("aria-selected")).toBe("true");
+    await page.keyboard.press("ArrowRight"); expect(await a.evaluate(element => element === document.activeElement)).toBe(true);
+    expect(await card.getByRole("tabpanel").locator("details[open]").count()).toBe(0);
+  });
+
+  it("invalidates history on global filter changes and saved record deletion without leaking old expansions", async () => {
+    const card = await openAllMaterials("hierarchyUi=1");
+    await card.getByRole("tab", { name: "B", exact: true }).click();
+    await card.getByRole("tabpanel").locator(".insight-potential-disclosure > summary").click();
+    await page.getByRole("button", { name: "全部时间", exact: true }).click();
+    await page.getByRole("dialog", { name: "选择时间范围" }).getByRole("button").filter({ hasText: "近3个月" }).click();
+    expect(await card.getByRole("tab", { name: "A", exact: true }).getAttribute("aria-selected")).toBe("true");
+    expect(await card.getByRole("tabpanel").locator("details[open]").count()).toBe(0);
+    await card.getByRole("tab", { name: "B", exact: true }).click();
+    await card.getByRole("tabpanel").locator(".insight-potential-disclosure > summary").click();
+    await card.getByRole("tabpanel").locator('[data-record-id="e"]').click();
+    await page.getByRole("button", { name: "删除", exact: true }).click();
+    await page.waitForSelector(".insights-page");
+    await page.waitForFunction(() => !Array.from(document.querySelectorAll('[role="tab"]')).some(element => element.textContent === "B"));
+    expect(await card.getByRole("tabpanel").locator("details[open]").count()).toBe(0);
+    expect(await card.getByRole("tabpanel").getAttribute("data-material")).not.toBe("B");
   });
 
   it("keeps long material names inside 320/375/430 layouts with accessible full names", async () => {
@@ -164,12 +194,87 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
       expect(boxes[1].right).toBeLessThanOrEqual(width);
       expect(await card.locator(".material-comparison-select").first().getAttribute("aria-label")).toContain(longName);
       expect(await card.locator(".material-comparison-select").first().locator("strong").getAttribute("title")).toBe(longName);
-      expect(await card.locator(".material-comparison-history-toggle").first().getAttribute("aria-label")).toContain(longName);
+      expect(await card.getByRole("tab").first().getAttribute("aria-label")).toBe(longName);
+      expect(await card.getByRole("tab").first().textContent()).toBe(longName);
+      expect(await card.getByRole("tab").first().getAttribute("title")).toBe(longName);
+      const tabs = await card.getByRole("tab").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
+      expect(Math.abs(tabs[0].width - tabs[1].width)).toBeLessThan(1);
       await page.screenshot({ path: resolve(shotDir, `comparison-long-name-${width}.png`), fullPage: true });
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
     await settle();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(430);
+    await card.evaluate(element => { const nodes = [element, ...element.querySelectorAll<HTMLElement>("*")];
+      const sizes = nodes.map(node => parseFloat(getComputedStyle(node).fontSize));
+      nodes.forEach((node, index) => { (node as HTMLElement).style.fontSize = `${sizes[index] * 1.25}px`; }); });
+    for (const theme of ["light", "dark"]) for (const width of [320, 375, 430]) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      await page.setViewportSize({ width, height: 812 }); await settle();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const sizes = await card.getByRole("tab").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
+      expect(sizes[0].right).toBeLessThanOrEqual(sizes[1].left);
+      expect(sizes.every(size => size.height >= 44 && size.right <= width)).toBe(true);
+      await page.screenshot({ path: resolve(shotDir, `tabs-${theme}-${width}-125.png`), fullPage: true });
+    }
+  });
+
+  it("shares roomy numeric chart geometry without clipping labels, boundary points or errors at all mobile sizes", async () => {
+    await page.goto(`${url}?hierarchyUi=1&chartEdges=1`, { timeout: 60000 });
+    await page.waitForSelector(".calculate-page");
+    await page.getByRole("button", { name: "洞察", exact: true }).click();
+    const measurements: unknown[] = [];
+    for (const mode of ["core", "comparison"]) {
+      if (mode === "comparison") await page.getByRole("button", { name: "清除A筛选", exact: true }).click();
+      const chart = page.locator(mode === "core" ? ".insight-analysis-card .fe-potential-chart" : ".material-comparison-chart");
+      await chart.locator("circle").first().waitFor();
+      for (const scale of [1, 1.25]) {
+        await chart.locator("svg text").evaluateAll((nodes, factor) => nodes.forEach(node => {
+          (node as SVGElement).style.fontSize = `${12 * factor}px`;
+        }), scale);
+        for (const theme of ["light", "dark"]) for (const width of [320, 375, 430]) {
+          await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+          await page.setViewportSize({ width, height: 900 }); await settle();
+          await chart.evaluate(element => window.scrollTo({ top: window.scrollY + element.getBoundingClientRect().top - 80 }));
+          await settle();
+          const geometry = await chart.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            const box = (node: Element) => { const b = node.getBoundingClientRect(); return { x: b.x - bounds.x, y: b.y - bounds.y,
+              right: b.right - bounds.x, bottom: b.bottom - bounds.y, width: b.width, height: b.height, text: node.textContent ?? "" }; };
+            return { width: bounds.width, height: bounds.height, plot: box(element.querySelector(".recharts-cartesian-grid")!),
+              texts: Array.from(element.querySelectorAll("svg text")).map(box),
+              ticks: Array.from(element.querySelectorAll(".recharts-cartesian-axis-tick-value")).map(box),
+              dots: Array.from(element.querySelectorAll("circle")).map(box),
+              errors: Array.from(element.querySelectorAll('.recharts-errorBar line, .recharts-errorBars line')).map(box) };
+          });
+          measurements.push({ mode, scale, theme, viewportWidth: width, ...geometry });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+          expect(geometry.height).toBeGreaterThanOrEqual(254);
+          expect(geometry.plot.width / geometry.width).toBeGreaterThan(0.65);
+          expect(geometry.dots.length).toBe(mode === "core" ? 6 : 10);
+          expect(geometry.errors.length).toBeGreaterThan(0);
+          expect(await chart.evaluate(element => { const b = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(b.left + b.width / 2, b.bottom - 8)); })).toBe(true);
+          for (const item of [...geometry.texts, ...geometry.dots, ...geometry.errors]) {
+            expect(item.x, `${mode}/${width}/${scale}: ${item.text}`).toBeGreaterThanOrEqual(-1);
+            expect(item.y).toBeGreaterThanOrEqual(-1);
+            expect(item.right).toBeLessThanOrEqual(geometry.width + 1);
+            expect(item.bottom).toBeLessThanOrEqual(geometry.height + 1);
+          }
+          const xTicks = geometry.ticks.filter(tick => !tick.text.includes("%"));
+          expect(xTicks.length).toBeGreaterThanOrEqual(2);
+          expect(xTicks.every(tick => !tick.text.includes("V"))).toBe(true);
+          for (let i = 1; i < xTicks.length; i++) expect(xTicks[i - 1].right + 2).toBeLessThanOrEqual(xTicks[i].x);
+          const yTicks = geometry.ticks.filter(tick => tick.text.includes("%")).sort((a, b) => a.y - b.y);
+          for (let i = 1; i < yTicks.length; i++) expect(yTicks[i - 1].bottom + 2).toBeLessThanOrEqual(yTicks[i].y);
+          await chart.screenshot({ path: resolve(shotDir, `chart-${mode}-${theme}-${width}-${scale}.png`) });
+        }
+      }
+      await chart.locator("circle").last().hover();
+      await chart.locator(".recharts-tooltip-wrapper").waitFor({ state: "visible" });
+      expect(await chart.locator(".recharts-tooltip-wrapper").textContent()).toContain("115.55");
+    }
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(resolve(shotDir, "chart-geometry.json"), JSON.stringify(measurements, null, 2) + "\n");
   });
 
   it("shows explicit empty states for one material and for incompatible saved products", async () => {
@@ -181,16 +286,15 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     card = await openAllMaterials("comparisonMismatch=1");
     expect(await card.textContent()).toContain("反应产物不一致");
     expect(await card.locator(".material-comparison-chart").count()).toBe(0);
-    expect(await card.locator(".material-comparison-history-toggle").count()).toBe(2);
+    expect(await card.getByRole("tab").count()).toBe(2);
     await page.screenshot({ path: resolve(shotDir, "product-mismatch-375.png"), fullPage: true });
 
     card = await openAllMaterials("comparisonInvalid=1");
     expect(await card.textContent()).toContain("缺少有效 FE 或电位");
     expect(await card.locator(".material-comparison-chart .recharts-scatter").count()).toBe(1);
-    expect(await card.locator("#comparison-history-b").count()).toBe(0);
-    await card.locator(".material-comparison-history-toggle").nth(1).click();
-    expect(await card.locator("#comparison-history-b [data-record-id]").count()).toBe(1);
-    expect(await card.locator("#comparison-history-b [data-record-id]").textContent()).toContain("FE —");
+    await card.getByRole("tab", { name: "B", exact: true }).click();
+    expect(await card.getByRole("tabpanel").locator("[data-record-id]").count()).toBe(1);
+    expect(await card.getByRole("tabpanel").locator("[data-record-id]").textContent()).toContain("—");
     await page.screenshot({ path: resolve(shotDir, "invalid-fe-375.png"), fullPage: true });
   });
 

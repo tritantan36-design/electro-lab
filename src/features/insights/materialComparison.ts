@@ -1,6 +1,7 @@
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
 import { createRecordNormalizer, type RecordNormalizer } from "@/src/utils/recordDerivation";
 import { formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
+import { aggregateFeByCompleteCondition } from "./bestCondition";
 import type { ExperimentRecord, ProductType, ReactionTemplate } from "@/src/types/domain";
 import {
   aggregateAmmoniaFeByPotential,
@@ -35,10 +36,17 @@ export interface MaterialComparisonMaterial {
   material: string;
   points: MaterialComparisonPoint[];
   history: MaterialComparisonHistoryRow[];
+  sourceRecords: ExperimentRecord[];
+  potentialExperiments: Array<{
+    potential: number;
+    best: MaterialComparisonPoint & { conditionRows: ReturnType<typeof aggregateFeByCompleteCondition>[number]["conditionRows"]; rawRecords: ComparisonRecordRow[] };
+    allRecords: ComparisonRecordRow[];
+  }>;
   recordCount: number;
   products: ProductType[];
   emptyReason: "no-records" | "no-valid-data" | null;
 }
+interface ComparisonRecordRow { id: string; dateLabel: string; materialLabel: string; potentialLabel: string; valueLabel: string }
 
 export interface MaterialComparison {
   materials: MaterialComparisonMaterial[];
@@ -149,10 +157,22 @@ export function buildMaterialComparison({
       };
     }).sort(historyOrder);
 
+    const asRecordRow = (row: MaterialComparisonHistoryRow): ComparisonRecordRow => ({ id: row.id, dateLabel: row.dateLabel,
+      materialLabel: material, potentialLabel: row.potentialLabel, valueLabel: row.feLabel });
+    const potentialExperiments = points.map(point => {
+      const bestRecords = materialRecords.filter(record => point.recordIds.includes(record.id));
+      return { potential: point.potential,
+        best: { ...point, conditionRows: aggregateFeByCompleteCondition(bestRecords, normalize)[0]?.conditionRows ?? [],
+          rawRecords: history.filter(row => point.recordIds.includes(row.id)).map(asRecordRow) },
+        allRecords: history.filter(row => row.potentialValue === point.potential).map(asRecordRow) };
+    });
+
     return {
       material,
       points,
       history,
+      sourceRecords: materialRecords,
+      potentialExperiments,
       recordCount: materialRecords.length,
       products: Array.from(products),
       emptyReason: materialRecords.length === 0 ? "no-records" : points.length === 0 ? "no-valid-data" : null,

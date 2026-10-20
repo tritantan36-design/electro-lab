@@ -40,6 +40,8 @@ Engineering closeout commit: `5e1e3bc67deff11e1f16faecfa522a38d68eaea1`
 
 ## Current / Previous Local Stable
 
+当前洞察UI跟进见[材料历史Tabs与FE图布局报告](MATERIAL_COMPARISON_HISTORY_TABS_POLISH_REPORT.md)。全部材料历史由双展开入口收敛为单面板Tabs，与单材料复用逐电位详情；两张FE–电位图统一响应式布局。源码digest `db2d2e9651f3cb2810bcfad608c926b7a93393dc2b56d3ba123eb30ccca3c52b`；98文件1263测试、lint/typecheck/Web/Mobile/Android Debug通过，102当前保护文件与两版原Stable不变。该限定源码验证不替换上方历史工程身份或下方Stable来源，不表示新增Release/fresh安全/真机认证；未收录新Debug交付，真机PENDING。
+
 <!-- stable-current:start -->
 Current Local Stable: **1.0.62 / vc63**
 APK SHA256: `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590`

@@ -48,8 +48,12 @@ describe("core analysis presentation", () => {
     const page = readFileSync("src/ui/pages/InsightsPage.tsx", "utf8");
     expect(page).toContain("viewModel.chartSeries.feByPotential.length ? (");
     expect(page).not.toContain("viewModel.chartSeries.feByPotential.length > 1");
-    expect(page).toContain('<Scatter data={viewModel.potentialExperiments.map((point) => point.best)}');
-    expect(page).toContain('<ErrorBar dataKey="sd"');
+    expect(page).toContain("<FePotentialChart");
+    expect(page).toContain("points: viewModel.potentialExperiments.map(point => point.best)");
+    const chart = readFileSync("src/ui/shared/FePotentialChart.tsx", "utf8");
+    expect(chart).toContain('<ErrorBar dataKey="sd"');
+    expect(chart).toContain('<XAxis type="number"');
+    expect(chart).toContain('data={item.points}');
     expect(page).not.toContain("暂无趋势");
   });
 });

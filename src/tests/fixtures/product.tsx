@@ -46,6 +46,14 @@ if (new URLSearchParams(location.search).has("comparisonNumeric")) {
   });
   await db.experimentRecords.bulkPut(extras);
 }
+if (new URLSearchParams(location.search).has("chartEdges")) {
+  // Synthetic saved points only: exercise long signed X labels, Y=0 and a high boundary.
+  await db.experimentRecords.bulkPut(["A", "B"].flatMap(material =>
+    [[-12.34567, 0], [-0.0001, 99.999], [2.56789, 115.55]].map(([potentialV, fe], index) => {
+      const record = insightFixture(`chart-edge-${material}-${index}`, fe, "KOH", material);
+      return { ...record, potentialV, inputSnapshot: { ...record.inputSnapshot, potentialV } };
+    })));
+}
 if (new URLSearchParams(location.search).has("expandedUi")) {
   const long = insightFixture("long-ui", 75, "0.5 M NaOH + 0.5 M NaNO₂ + 60 μL CYC + 长电解液条件文本用于窄屏检查，不裁剪保存配方");
   long.potentialV = -1.3;

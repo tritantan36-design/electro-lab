@@ -7,21 +7,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import {
-  CartesianGrid,
-  ErrorBar,
-  ResponsiveContainer,
-  Scatter,
-  ScatterChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { MaterialFilter } from "@/src/components/filters/MaterialFilter";
 import { FilterChip } from "@/src/ui/shared/FilterChip";
 import { ExpandableListRow } from "@/src/ui/shared/ExpandableListRow";
 import { InsightSectionTitle } from "@/src/ui/shared/InsightSectionTitle";
 import { MaterialComparisonPanel } from "@/src/ui/shared/MaterialComparisonPanel";
+import { FePotentialChart } from "@/src/ui/shared/FePotentialChart";
+import { ExperimentRows, ExpandedConditionRows, InsightPotentialDetails } from "@/src/ui/shared/InsightPotentialDetails";
+export { ExperimentRows, ExpandedConditionRows } from "@/src/ui/shared/InsightPotentialDetails";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
 import { SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { type InsightTimeRangeKey } from "@/src/features/insights/material";
@@ -37,6 +30,7 @@ import {
   type InsightRawRecordRow,
 } from "@/src/viewmodels/insightsViewModel";
 import { formatCompact, formatNumber } from "@/src/utils/format";
+import type { MaterialComparison } from "@/src/features/insights/materialComparison";
 import type { MaterialBestPerformance } from "@/src/viewmodels/insightsViewModel";
 import type { ExperimentRecord } from "@/src/types/domain";
 
@@ -217,34 +211,6 @@ function ElectrolyteComparisonPanel({
   );
 }
 
-export function ExperimentRows({ records, onOpenRecord }: { records: InsightRawRecordRow[]; onOpenRecord: (id: string) => void }) {
-  return <div className="insight-linked-experiments"><h4>对应实验（{records.length}）</h4>
-    <div className="divider-list">{records.map((record) => <button type="button" className="insight-raw-record-row" key={record.id} data-record-id={record.id} onClick={() => onOpenRecord(record.id)}>
-      <span>{record.dateLabel}</span><strong>{record.valueLabel}</strong><ChevronRight size={17} />
-    </button>)}</div></div>;
-}
-export function ExpandedConditionRows({ rows, records }: {
-  rows: MaterialBestPerformance["conditionRows"];
-  records: ExperimentRecord[];
-}) {
-  // Read saved fields only. A complete-condition group can contain different measured
-  // charges/times: show each distinct value, never infer or average them for display.
-  const savedValues = (field: "chargeC" | "durationSeconds", unit: string) => {
-    const values = records.map((record) => {
-      const value = record[field];
-      return typeof value === "number" && Number.isFinite(value) && value > 0 ? `${formatCompact(value, 3)} ${unit}` : "—";
-    });
-    return [...new Set(values)].join(" / ") || "—";
-  };
-  const displayed = [
-    { label: "电位", value: rows.find((row) => row.label === "电位")?.value ?? "—" },
-    { label: "电解液", value: rows.find((row) => row.label === "电解液 / 反应物条件" || row.label === "电解液")?.value ?? "—" },
-    { label: "库伦量", value: savedValues("chargeC", "C") },
-    { label: "测试时间", value: savedValues("durationSeconds", "s") },
-  ];
-  return <div className="insight-expanded-conditions">{displayed.map((row) =>
-    <div className="material-best-condition-row" key={row.label}><span>{row.label}</span><strong>{row.value}</strong></div>)}</div>;
-}
 
 function InsightsSummary({ metrics }: { metrics: Array<{ key: string; label: string; value: string; unit?: string }> }) {
   return (
@@ -291,23 +257,17 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   const toggleExperiments = (key: string, open: boolean) => setExpandedExperiments((current) => current[key] === open ? current : { ...current, [key]: open });
   const [expandedMaterial, setExpandedMaterial] = useState<string | null>(null);
   const [comparisonSelection, setComparisonSelection] = useState<{ a: string; b: string } | null>(null);
-  const [comparisonExpanded, setComparisonExpanded] = useState({ a: false, b: false });
+  const [comparisonHistory, setComparisonHistory] = useState<{ scope: MaterialComparison; a: string; b: string; side: "a" | "b"; expanded: Record<string, boolean> } | null>(null);
   const [electrolyteComparisonPotential, setElectrolyteComparisonPotential] = useState<number | null>(null);
   const insightScrollY = useRef(0);
   const shouldRestoreInsightScroll = useRef(false);
   const navigation = useRecordDetailNavigation(lab.records);
   const exportInFlight = useRef(false);
-  const comparisonExpandedAny = comparisonExpanded.a || comparisonExpanded.b;
-  useBackLayer("internal", () => {
-    if (comparisonExpandedAny) setComparisonExpanded({ a: false, b: false });
-    else if (Object.values(expandedExperiments).some(Boolean)) setExpandedExperiments({});
-    else setExpandedMaterial(null);
-  }, !navigation.selectedRecord && Boolean(comparisonExpandedAny || Object.values(expandedExperiments).some(Boolean) || expandedMaterial));
   const resetInsightDetailState = () => {
     setExpandedExperiments({});
     setExpandedMaterial(null);
     setComparisonSelection(null);
-    setComparisonExpanded({ a: false, b: false });
+    setComparisonHistory(null);
     setElectrolyteComparisonPotential(null);
   };
   const viewModel = useMemo(
@@ -337,6 +297,18 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   const comparisonB = requestedB === comparisonA
     ? materialComparison?.materials.find((item) => item.material !== comparisonA)?.material ?? ""
     : requestedB;
+  // Scope identity invalidates old details synchronously on filter/record/selection changes.
+  const currentHistory = comparisonHistory?.scope === materialComparison && comparisonHistory?.a === comparisonA && comparisonHistory?.b === comparisonB ? comparisonHistory : null;
+  const defaultHistorySide = !materialComparison?.materials.find(item => item.material === comparisonA)?.recordCount
+    && materialComparison?.materials.find(item => item.material === comparisonB)?.recordCount ? "b" : "a";
+  const comparisonActiveSide = currentHistory?.side ?? defaultHistorySide;
+  const comparisonExpanded = currentHistory?.expanded ?? {};
+  const comparisonExpandedAny = Object.values(comparisonExpanded).some(Boolean);
+  useBackLayer("internal", () => {
+    if (comparisonExpandedAny && materialComparison) setComparisonHistory({ scope: materialComparison, a: comparisonA, b: comparisonB, side: comparisonActiveSide, expanded: {} });
+    else if (Object.values(expandedExperiments).some(Boolean)) setExpandedExperiments({});
+    else setExpandedMaterial(null);
+  }, !navigation.selectedRecord && Boolean(comparisonExpandedAny || Object.values(expandedExperiments).some(Boolean) || expandedMaterial));
 
   useEffect(() => {
     writePreference("electro-insight-catalyst", viewModel.effectiveCatalyst);
@@ -374,10 +346,19 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
     const next = side === "a" ? { a: material, b: comparisonB } : { a: comparisonA, b: material };
     if (!next.a || !next.b || next.a === next.b) return;
     setComparisonSelection(next);
+    setComparisonHistory(null);
   }
 
-  function toggleComparisonHistory(side: "a" | "b") {
-    setComparisonExpanded((current) => ({ ...current, [side]: !current[side] }));
+  function selectComparisonHistory(side: "a" | "b") {
+    if (materialComparison && side !== comparisonActiveSide) setComparisonHistory({ scope: materialComparison, a: comparisonA, b: comparisonB, side, expanded: {} });
+  }
+  function toggleComparisonDetails(key: string, open: boolean) {
+    if (!materialComparison) return;
+    setComparisonHistory(current => {
+      const matching = current?.scope === materialComparison && current.a === comparisonA && current.b === comparisonB && current.side === comparisonActiveSide;
+      return { scope: materialComparison, a: comparisonA, b: comparisonB, side: comparisonActiveSide,
+        expanded: { ...(matching ? current.expanded : {}), [key]: open } };
+    });
   }
 
   if (navigation.selectedRecord) {
@@ -506,30 +487,11 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           <section className="card insight-analysis-card">
             <div className="section-heading insight-module-heading"><InsightSectionTitle>核心分析</InsightSectionTitle></div>
             {viewModel.chartSeries.feByPotential.length ? (
-              <div className="chart-box">
-                <ResponsiveContainer>
-                  <ScatterChart margin={{ left: 0, right: 8, top: 8, bottom: 8 }}>
-                    <CartesianGrid stroke="var(--line)" />
-                    <XAxis dataKey="potential" name="电位" unit=" V" tickLine={false} />
-                    <YAxis dataKey="mean" name={viewModel.selectedFeLabel} unit="%" tickLine={false} />
-                    <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-                    <Scatter data={viewModel.potentialExperiments.map((point) => point.best)} fill="var(--accent)">
-                      <ErrorBar dataKey="sd" width={6} stroke="var(--accent)" direction="y" />
-                    </Scatter>
-                  </ScatterChart>
-                </ResponsiveContainer>
-              </div>
+              <FePotentialChart feLabel={viewModel.selectedFeLabel} ariaLabel={`${viewModel.selectedFeLabel}–电位图`}
+                series={[{ name: viewModel.selectedFeLabel, color: "var(--accent)", errorWidth: 6,
+                  points: viewModel.potentialExperiments.map(point => point.best) }]} />
             ) : <p className="empty-state">当前筛选记录中没有可用的{viewModel.selectedFeLabel}数据。</p>}
-            <div className="divider-list">{viewModel.potentialExperiments.map(({ potential, best, allRecords }) => {
-              const key = `potential-${potential}`;
-              return <ExpandableListRow className="insight-condition-disclosure insight-potential-disclosure" key={key} open={Boolean(expandedExperiments[key])} onToggle={(open) => toggleExperiments(key, open)} summary={<><strong>{formatCompact(potential, 3)} V</strong><span className="insight-potential-fe"><span>最佳 FE {formatNumber(best.mean, 2)}%</span><ChevronRight size={16} /></span></>}>
-                <ExpandedConditionRows rows={best.conditionRows ?? []} records={lab.records.filter((record) => best.recordIds.includes(record.id))} />
-                <ExperimentRows records={best.rawRecords} onOpenRecord={openInsightRecord} />
-                {allRecords.length > best.rawRecords.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expandedExperiments[`${key}-all`])} onToggle={(open) => toggleExperiments(`${key}-all`, open)} summary={<>该电位全部实验（{allRecords.length}）<ChevronRight size={16} /></>}>
-                  <ExperimentRows records={allRecords} onOpenRecord={openInsightRecord} />
-                </ExpandableListRow> : null}
-              </ExpandableListRow>;
-            })}</div>
+            <InsightPotentialDetails groups={viewModel.potentialExperiments} sourceRecords={lab.records} expanded={expandedExperiments} onToggle={toggleExperiments} onOpenRecord={openInsightRecord} />
           </section>
         </section>
       ) : null}
@@ -549,9 +511,11 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
               feLabel={viewModel.selectedFeLabel}
               selectedA={comparisonA}
               selectedB={comparisonB}
+              activeSide={comparisonActiveSide}
               expanded={comparisonExpanded}
               onChange={changeComparisonMaterial}
-              onToggle={toggleComparisonHistory}
+              onSelectHistory={selectComparisonHistory}
+              onToggle={toggleComparisonDetails}
               onOpenRecord={openInsightRecord}
             />
           ) : null}

@@ -1,17 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import {
-  CartesianGrid,
-  ErrorBar,
-  ResponsiveContainer,
-  Scatter,
-  ScatterChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import {
   materialComparisonProductLabel,
   type MaterialComparison,
@@ -19,7 +9,8 @@ import {
 } from "@/src/features/insights/materialComparison";
 import { InsightSectionTitle } from "@/src/ui/shared/InsightSectionTitle";
 import { SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
-import { formatCompact } from "@/src/utils/format";
+import { ExperimentRows, InsightPotentialDetails } from "./InsightPotentialDetails";
+import { FePotentialChart } from "./FePotentialChart";
 
 type ComparisonSide = "a" | "b";
 
@@ -27,13 +18,6 @@ const seriesColor: Record<ComparisonSide, string> = {
   a: "var(--series-a)",
   b: "var(--series-b)",
 };
-
-function comparisonDot(fill: string) {
-  return function ComparisonDot({ cx, cy }: { cx?: number; cy?: number }) {
-    if (typeof cx !== "number" || typeof cy !== "number") return <g />;
-    return <circle cx={cx} cy={cy} r={4.5} fill={fill} stroke="var(--card)" strokeWidth={1.5} />;
-  };
-}
 
 function emptyReasonText(side: ComparisonSide, material: MaterialComparisonMaterial): string {
   const label = side === "a" ? "材料 A" : "材料 B";
@@ -56,21 +40,26 @@ export function MaterialComparisonPanel({
   feLabel,
   selectedA,
   selectedB,
+  activeSide,
   expanded,
   onChange,
   onToggle,
+  onSelectHistory,
   onOpenRecord,
 }: {
   comparison: MaterialComparison;
   feLabel: string;
   selectedA: string;
   selectedB: string;
-  expanded: Record<ComparisonSide, boolean>;
+  activeSide: ComparisonSide;
+  expanded: Record<string, boolean>;
   onChange: (side: ComparisonSide, material: string) => void;
-  onToggle: (side: ComparisonSide) => void;
+  onToggle: (key: string, open: boolean) => void;
+  onSelectHistory: (side: ComparisonSide) => void;
   onOpenRecord: (recordId: string) => void;
 }) {
   const [openSheet, setOpenSheet] = useState<ComparisonSide | null>(null);
+  const tabsId = useId();
   const materialA = comparison.materials.find((item) => item.material === selectedA) ?? null;
   const materialB = comparison.materials.find((item) => item.material === selectedB) ?? null;
 
@@ -88,6 +77,7 @@ export function MaterialComparisonPanel({
 
   const pointsA = materialA.points;
   const pointsB = materialB.points;
+  const historyMaterial = activeSide === "a" ? materialA : materialB;
   const products = new Set([...materialA.products, ...materialB.products]);
   const productMismatch = products.size > 1;
   const hasPoints = pointsA.length > 0 || pointsB.length > 0;
@@ -144,40 +134,10 @@ export function MaterialComparisonPanel({
 
       {!productMismatch && hasPoints ? (
         <>
-          <div className="chart-box material-comparison-chart" role="img" aria-label={`材料 A ${materialA.material} 与材料 B ${materialB.material} 的 ${feLabel}–电位对比图`}>
-            <ResponsiveContainer>
-              <ScatterChart margin={{ left: 0, right: 10, top: 8, bottom: 4 }}>
-                <CartesianGrid stroke="var(--line)" />
-                <XAxis
-                  type="number"
-                  dataKey="potential"
-                  name="电位"
-                  unit=" V"
-                  tickLine={false}
-                  tickFormatter={(value) => formatCompact(Number(value), 3)}
-                />
-                <YAxis
-                  type="number"
-                  dataKey="mean"
-                  name={feLabel}
-                  unit="%"
-                  tickLine={false}
-                  tickFormatter={(value) => formatCompact(Number(value), 2)}
-                />
-                <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-                {pointsA.length ? (
-                  <Scatter name={`材料 A · ${materialA.material}`} data={pointsA} fill={seriesColor.a} stroke={seriesColor.a} shape={comparisonDot(seriesColor.a)}>
-                    <ErrorBar dataKey="sd" width={5} stroke={seriesColor.a} direction="y" />
-                  </Scatter>
-                ) : null}
-                {pointsB.length ? (
-                  <Scatter name={`材料 B · ${materialB.material}`} data={pointsB} fill={seriesColor.b} stroke={seriesColor.b} shape={comparisonDot(seriesColor.b)}>
-                    <ErrorBar dataKey="sd" width={5} stroke={seriesColor.b} direction="y" />
-                  </Scatter>
-                ) : null}
-              </ScatterChart>
-            </ResponsiveContainer>
-          </div>
+          <FePotentialChart className="material-comparison-chart" feLabel={feLabel}
+            ariaLabel={`材料 A ${materialA.material} 与材料 B ${materialB.material} 的 ${feLabel}–电位对比图`}
+            series={[{ name: `材料 A · ${materialA.material}`, color: seriesColor.a, points: pointsA },
+              { name: `材料 B · ${materialB.material}`, color: seriesColor.b, points: pointsB }]} />
 
           <div className="material-comparison-legend" aria-label="图例">
             <span className="material-comparison-legend-item series-a" aria-label={`材料 A：${materialA.material}`}>
@@ -189,77 +149,38 @@ export function MaterialComparisonPanel({
               <span title={materialB.material}>材料 B · {materialB.material}</span>
             </span>
           </div>
-          <p className="material-comparison-chart-note">
-            图表每个电位显示该电位下的最佳条件均值（沿用单材料核心分析口径）；历史记录逐条保留每次独立实验，同电位不合并。
-          </p>
         </>
       ) : null}
 
-      <div className="material-comparison-history-actions">
+      <div className="material-comparison-history-tabs" role="tablist" aria-label="查看材料历史">
         {(["a", "b"] as const).map((side) => {
           const material = side === "a" ? materialA : materialB;
-          const isOpen = expanded[side];
-          return (
-            <button
-              key={side}
-              type="button"
-              className={`material-comparison-history-toggle series-${side}`}
-              aria-expanded={isOpen}
-              aria-controls={`comparison-history-${side}`}
-              aria-label={`材料 ${side.toUpperCase()} 的历史记录：${material.material}`}
-              onClick={() => onToggle(side)}
-            >
-              <i className="material-comparison-dot" aria-hidden="true" />
-              <span className="material-comparison-history-toggle-copy">
-                <strong>材料 {side.toUpperCase()} · 历史记录</strong>
-                <small title={material.material}>{material.material}</small>
-              </span>
-              <ChevronDown size={16} className={isOpen ? "expanded" : ""} aria-hidden="true" />
-            </button>
-          );
+          return <button key={side} type="button" role="tab" id={`${tabsId}-${side}`}
+            className={`material-comparison-history-tab series-${side}`}
+            aria-selected={activeSide === side} aria-controls={`${tabsId}-panel`}
+            tabIndex={activeSide === side ? 0 : -1} aria-label={material.material} title={material.material}
+            onClick={() => onSelectHistory(side)}
+            onKeyDown={(event) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+              event.preventDefault();
+              const next: ComparisonSide = event.key === "Home" ? "a" : event.key === "End" ? "b" : side === "a" ? "b" : "a";
+              onSelectHistory(next);
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next === "a" ? 0 : 1]?.focus();
+            }}>
+            <i className="material-comparison-dot" aria-hidden="true" /><span>{material.material}</span>
+          </button>;
         })}
       </div>
-
-      {(["a", "b"] as const).map((side) => {
-        if (!expanded[side]) return null;
-        const material = side === "a" ? materialA : materialB;
-        return (
-          <section
-            id={`comparison-history-${side}`}
-            className="material-comparison-history"
-            aria-label={`材料 ${side.toUpperCase()} 历史记录：${material.material}`}
-            key={side}
-          >
-            <div className="material-comparison-history-heading">
-              <h3>材料 {side.toUpperCase()} 历史记录</h3>
-              <span>{material.history.length} 条实验</span>
-            </div>
-            {material.history.length ? (
-              <div className="material-comparison-history-list">
-                {material.history.map((row) => (
-                  <button
-                    type="button"
-                    className="material-comparison-history-row"
-                    key={row.id}
-                    data-record-id={row.id}
-                    data-material={material.material}
-                    onClick={() => onOpenRecord(row.id)}
-                  >
-                    <span className="material-comparison-history-main">
-                      <strong>{row.potentialLabel} · FE {row.feLabel}</strong>
-                      <small>{row.reactionLabel} · {row.electrolyteLabel}</small>
-                    </span>
-                    <span className="material-comparison-history-date">{row.dateLabel}</span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="empty-state">当前筛选下没有该材料的保存实验。</p>
-            )}
-          </section>
-        );
-      })}
+      <section key={`${activeSide}-${historyMaterial.material}`} id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${activeSide}`} tabIndex={0}
+        className="material-comparison-history" data-material={historyMaterial.material}>
+        {historyMaterial.potentialExperiments.length ? <InsightPotentialDetails groups={historyMaterial.potentialExperiments}
+          sourceRecords={historyMaterial.sourceRecords} expanded={expanded} onToggle={onToggle} onOpenRecord={onOpenRecord} /> : <>
+          <p className="empty-state">当前筛选下没有可用电位分析。</p>
+          {historyMaterial.history.length ? <ExperimentRows records={historyMaterial.history.map(row => ({ id: row.id,
+            dateLabel: row.dateLabel, materialLabel: historyMaterial.material, potentialLabel: row.potentialLabel, valueLabel: row.feLabel }))}
+            onOpenRecord={onOpenRecord} /> : null}
+        </>}
+      </section>
 
       {openSheet ? (
         <SingleSelectSheet

@@ -71,6 +71,32 @@ function comparison(records: ExperimentRecord[], materials = ["A", "B"], expecte
 }
 
 describe("material performance comparison data", () => {
+  it("shares single-material best-condition details while keeping all independent same-potential records", () => {
+    const records = [withFe(makeRecord({ id: "a", fe: 50, electrolyte: "KOH" }), 50),
+      withFe(makeRecord({ id: "b", fe: 0, electrolyte: "KOH" }), 0),
+      withFe(makeRecord({ id: "c", fe: 36, electrolyte: "NaOH" }), 36),
+      withFe(makeRecord({ id: "d", fe: 40, electrolyte: "NaOH" }), 40)];
+    records[2].chargeC = 200; records[3].chargeC = 250;
+    records[2].durationSeconds = records[3].durationSeconds = 7200;
+    const before = JSON.stringify(records), material = comparison(records, ["A"]).materials[0];
+    const single = buildInsightsViewModel({ records, templates: defaultTemplates,
+      filters: { catalystName: "A", reactionTemplateId: template.id, timeRange: "all", customStart: "", customEnd: "" } });
+    expect(material.points[0]).toMatchObject({ mean: 38, count: 2, recordIds: ["c", "d"] });
+    expect(material.potentialExperiments[0].best.mean).toBe(single.potentialExperiments[0].best.mean);
+    expect(material.potentialExperiments[0].best.conditionRows).toEqual(single.potentialExperiments[0].best.conditionRows);
+    expect(material.potentialExperiments[0].best.rawRecords.map(row => row.id)).toEqual(["c", "d"]);
+    expect(material.potentialExperiments[0].allRecords.map(row => row.id)).toEqual(["a", "b", "c", "d"]);
+    expect(material.sourceRecords.map(row => row.chargeC)).toEqual([100, 100, 200, 250]);
+    expect(JSON.stringify(records)).toBe(before);
+  });
+  it("keeps invalid saved FE in all-record details but not in the plotted/best group", () => {
+    const valid = makeRecord({ id: "valid", fe: 30 }), missing = makeRecord({ id: "missing" });
+    missing.resultSnapshot = null; missing.resultSummary = undefined;
+    const material = comparison([valid, missing], ["A"]).materials[0];
+    expect(material.potentialExperiments[0].best.recordIds).toEqual(["valid"]);
+    expect(material.potentialExperiments[0].allRecords.map(row => row.id)).toEqual(["missing", "valid"]);
+    expect(material.potentialExperiments[0].allRecords[0].valueLabel).toBe("—");
+  });
   it("uses the existing per-potential best complete-condition mean instead of the highest single record", () => {
     const records = [
       withFe(makeRecord({ id: "a-1", fe: 80 }), 80),

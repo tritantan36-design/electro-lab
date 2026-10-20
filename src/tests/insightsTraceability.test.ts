@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const pageSource = readFileSync("src/ui/pages/InsightsPage.tsx", "utf8");
 const viewModelSource = readFileSync("src/viewmodels/insightsViewModel.ts", "utf8");
+const detailsSource = readFileSync("src/ui/shared/InsightPotentialDetails.tsx", "utf8");
 
 describe("Phase 3G Insights traceability contracts", () => {
   it("keeps the final information hierarchy without monthly or experiment-count modules", () => {
@@ -26,8 +27,8 @@ describe("Phase 3G Insights traceability contracts", () => {
 
   it("keeps raw records collapsed in Insights-only state and makes the whole row navigable", () => {
     expect(pageSource).toContain("const [expandedExperiments, setExpandedExperiments]");
-    expect(pageSource).toContain('className="insight-raw-record-row"');
-    expect(pageSource).toContain("onClick={() => onOpenRecord(record.id)}");
+    expect(detailsSource).toContain('className="insight-raw-record-row"');
+    expect(detailsSource).toContain("onClick={() => onOpenRecord(record.id)}");
     expect(pageSource).toContain("navigation.openRecord(record)");
     expect(pageSource).toContain("useRecordDetailNavigation(lab.records)");
   });
