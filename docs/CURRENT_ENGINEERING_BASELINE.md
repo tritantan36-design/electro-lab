@@ -36,6 +36,8 @@ APK SHA256: `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`
 
 ## 当前边界与剩余事项
 
+2026-10-20 后续功能开发：[XLSX科研导出](XLSX_RESEARCH_EXPORT_IMPLEMENTATION_REPORT.md)替换实验记录CSV用户入口，保留真实原始点与保存逐点结果，不修改计算/schema/锁文件。验证进度与缺口以该独立报告为准；本页上述完整工程历史身份及两版Stable原APK来源不被工作中源码替换。
+
 | 项目 | 当前结论 |
 | --- | --- |
 | 普通开发 / 新RC / 冻结核验 / 晋升 / 历史审计 | 按[最终审计的五类流程](DEVELOPMENT_FRICTION_FINAL_AUDIT.md)、[profiles](RELEASE_TASK_PROFILES.md)、[lifecycle](RELEASE_LIFECYCLE.md)分开；doctor不是认证 |
@@ -53,7 +55,7 @@ APK SHA256: `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`
 
 Offline recovery: **PENDING / NOT VERIFIED**
 
-Public / immutable distribution未认证；现行安全例外/失效条件不变。仅新增日志隔离/归档工具及测试；无新增历史清理、Release重建/重签、版本/科学/数据/schema/UI/依赖/政策修改、晋升、tag/push或公开分发。
+Public / immutable distribution未认证；现行安全例外/失效条件不变。日志修复之后的XLSX变更仅涉及只读数据导出与相应入口/测试/文档；无新增历史清理、Release重建/重签、版本/科学计算/数据/schema/依赖/政策修改、晋升、tag/push或公开分发。
 
 ## 日常入口
 

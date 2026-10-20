@@ -107,7 +107,14 @@ describe("frozen UI calculation contracts", () => {
     expect(app).not.toContain("serviceWorker.register");
     expect(hook).not.toContain("registerWebServiceWorker");
     expect(runtime).toContain("navigator.serviceWorker.register");
-    expect(recordsPage).toContain("@/src/platform/fileExport");
+    // Research export now goes through a read-only application service before
+    // the same single platform delivery boundary (not a second page-local one).
+    const recordExport = readFileSync(resolve(process.cwd(), "src/application/experiments/exportRecords.ts"), "utf8");
+    expect(recordsPage).toContain("@/src/application/experiments/exportRecords");
+    expect(insightsPage).toContain("@/src/application/experiments/exportRecords");
+    expect(recordExport).toContain("@/src/platform/fileExport");
+    expect(recordsPage).not.toContain("@capacitor/");
+    expect(insightsPage).not.toContain("@capacitor/");
     expect(settingsPage).toContain("@/src/platform/fileExport");
     for (const [name, page] of [["CalculatePage", calculatePage], ["InsightsPage", insightsPage], ["RecordsPage", recordsPage]] as const) {
       expect(page, name).toContain("@/src/ui/shared/InteractionPrimitives");

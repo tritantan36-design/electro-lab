@@ -7,7 +7,7 @@ import {
   FileSpreadsheet,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { MaterialFilter } from "@/src/components/filters/MaterialFilter";
 import { FilterChip } from "@/src/ui/shared/FilterChip";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
@@ -16,14 +16,8 @@ import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useRecordDetailNavigation } from "@/src/hooks/useRecordDetailNavigation";
 import { useRecordsPageState } from "@/src/hooks/useRecordsPageState";
 import { RecordDetailPage } from "@/src/ui/pages/RecordDetailPage";
-import {
-  recordExportFilename,
-  recordsToFlatCsv,
-  recordsToXlsxBlob,
-  type RecordExportFormat,
-  type RecordExportScope,
-} from "@/src/features/export/recordsExport";
-import { saveOrShareFile } from "@/src/platform/fileExport";
+import { type RecordExportScope } from "@/src/features/export/recordsExport";
+import { exportSavedRecords } from "@/src/application/experiments/exportRecords";
 import {
   buildRecordsViewModel,
   recordSortOptions,
@@ -166,6 +160,8 @@ export function RecordsPage({
 }) {
   const { filters, openSheet: openFilter, patchFilters, clearFilters, openFilterSheet, closeFilterSheet } = useRecordsPageState();
   const [showExportSheet, setShowExportSheet] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportInFlight = useRef(false);
   const { selectedRecord: selected, openRecord, openSource, back, setSelectedRecord: setSelected } = useRecordDetailNavigation(lab.records);
 
   const viewModel = useMemo(
@@ -174,25 +170,21 @@ export function RecordsPage({
   );
   const allActiveRecords = useMemo(() => lab.records.filter((record) => !record.deletedAt), [lab.records]);
 
-  async function exportSelection(records: typeof lab.records, scope: RecordExportScope, format: RecordExportFormat) {
+  async function exportSelection(records: typeof lab.records, scope: RecordExportScope) {
+    if (exportInFlight.current) return;
     if (!records.length) {
       onToast("没有可导出的实验记录");
       return;
     }
+    exportInFlight.current = true;
+    setExporting(true);
     try {
-      const filename = recordExportFilename(scope, format);
-      const content = format === "csv" ? recordsToFlatCsv(records) : await recordsToXlsxBlob(records);
-      await saveOrShareFile({
-        filename,
-        content,
-        mimeType: format === "csv" ? "text/csv;charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        dialogTitle: "保存或分享实验记录",
-      });
+      await exportSavedRecords(records.map(record => record.id), scope);
       setShowExportSheet(false);
       onToast(`已导出 ${records.length} 条实验记录`);
-    } catch {
-      onToast("导出失败，请重试");
-    }
+    } catch (error) {
+      onToast(error instanceof Error ? `导出失败：${error.message}` : "导出失败，请重试");
+    } finally { exportInFlight.current = false; setExporting(false); }
   }
 
   if (selected) {
@@ -222,7 +214,7 @@ export function RecordsPage({
           onToast("已恢复记录");
           setSelected(null);
         }}
-        onExport={() => exportSelection([selected], "filtered", "csv")}
+        onExport={() => exportSelection([selected], "filtered")}
         onToast={onToast}
       />
     );
@@ -370,20 +362,14 @@ export function RecordsPage({
         <BottomSheet title="导出实验记录" onClose={() => setShowExportSheet(false)}>
           <div className="saved-record-summary">
             <strong>当前结果 {viewModel.filteredRecords.length} 条 · 全部记录 {allActiveRecords.length} 条</strong>
-            <span>CSV 和 Excel 使用相同的扁平字段与当前列表顺序，可继续用于 Excel 或 Origin。</span>
+            <span>{exporting ? "正在生成 Excel…" : "Excel 包含总表和各催化剂工作表；逐点展示保存的检测数据，按电位降序排列。完整备份请使用 JSON 备份。"}</span>
           </div>
           <div className="select-list">
-            <button className="select-row" onClick={() => exportSelection(viewModel.filteredRecords, "filtered", "csv")}>
-              <span className="select-check"><FileDown size={17} /></span><span><strong>当前结果 · CSV</strong><em>只导出当前筛选和排序后的记录</em></span>
+            <button className="select-row" disabled={exporting} onClick={() => exportSelection(viewModel.filteredRecords, "filtered")}>
+              <span className="select-check"><FileSpreadsheet size={17} /></span><span><strong>当前结果 · Excel</strong><em>只导出当前筛选范围，数值保持数字类型</em></span>
             </button>
-            <button className="select-row" onClick={() => exportSelection(viewModel.filteredRecords, "filtered", "xlsx")}>
-              <span className="select-check"><FileSpreadsheet size={17} /></span><span><strong>当前结果 · Excel</strong><em>标准 .xlsx，数值保持数字类型</em></span>
-            </button>
-            <button className="select-row" onClick={() => exportSelection(allActiveRecords, "all", "csv")}>
-              <span className="select-check"><FileDown size={17} /></span><span><strong>全部记录 · CSV</strong><em>忽略当前筛选，不改变页面状态</em></span>
-            </button>
-            <button className="select-row" onClick={() => exportSelection(allActiveRecords, "all", "xlsx")}>
-              <span className="select-check"><FileSpreadsheet size={17} /></span><span><strong>全部记录 · Excel</strong><em>单工作表 Records</em></span>
+            <button className="select-row" disabled={exporting} onClick={() => exportSelection(allActiveRecords, "all")}>
+              <span className="select-check"><FileSpreadsheet size={17} /></span><span><strong>全部记录 · Excel</strong><em>忽略当前筛选，不改变页面状态</em></span>
             </button>
           </div>
         </BottomSheet>

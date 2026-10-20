@@ -1,15 +1,16 @@
-import writeXlsxFile, { type SheetData } from "write-excel-file/browser";
+import writeXlsxFile, { type Sheet, type SheetData, type Feature } from "write-excel-file/browser";
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 import type { ExperimentRecord } from "@/src/types/domain";
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
 import { quoteCsvCell } from "@/src/features/export/spreadsheetSafety";
 import { toLocalDateKey } from "@/src/utils/localDate";
+import { sanitizeSpreadsheetText } from "@/src/features/export/spreadsheetSafety";
+import { buildResearchExportRows, projectResearchRecord, RESEARCH_EXPORT_HEADERS, sortResearchRecords, type ExportValue } from "./researchRows";
 
 export type RecordExportScope = "filtered" | "all";
-export type RecordExportFormat = "csv" | "xlsx";
 export type RecordExportValue = string | number;
 
-export const RECORDS_WORKSHEET_NAME = "Records";
+export const RECORDS_WORKSHEET_NAME = "总表";
 export const RECORD_EXPORT_HEADERS = [
   "Record ID",
   "Experiment ID",
@@ -86,19 +87,103 @@ export function recordsToFlatCsv(records: ExperimentRecord[]): string {
   return `\uFEFF${rows.map((row) => row.map(quoteCsvCell).join(",")).join("\r\n")}`;
 }
 
-export function buildRecordExportSheet(records: ExperimentRecord[]): SheetData {
-  const header = RECORD_EXPORT_HEADERS.map((value) => ({ value, type: String, fontWeight: "bold" as const }));
-  return [header, ...buildRecordExportRows(records)];
+/** Legacy CSV projection remains only for internal regression/benchmark consumers. Not a UI format. */
+export function catalystSheetNames(rawNames: string[]): string[] {
+  const used = new Set([RECORDS_WORKSHEET_NAME.toLowerCase()]);
+  const truncate = (value: string, length: number) => {
+    let result = "";
+    for (const char of value) { if (result.length + char.length > length) break; result += char; }
+    return result;
+  };
+  return rawNames.map(raw => {
+    const base = (raw.trim() ? raw : "未命名催化剂").replace(/[\\/?*\[\]:\u0000-\u001f]/g, "_").replace(/^'+|'+$/g, "").trim() || "未命名催化剂";
+    let name = truncate(base, 31).replace(/'+$/g, "") || "未命名催化剂", suffix = 1;
+    while (used.has(name.toLowerCase())) {
+      const tail = ` (${++suffix})`;
+      name = truncate(base, 31 - tail.length) + tail;
+    }
+    used.add(name.toLowerCase());
+    return name;
+  });
 }
+
+function header(): SheetData[number] {
+  return RESEARCH_EXPORT_HEADERS.map(value => ({ value, type: String, fontWeight: "bold", backgroundColor: "#E6F0EF", wrap: true, height: 32, alignVertical: "center" }));
+}
+
+function cells(row: ExportValue[]): SheetData[number] {
+  return row.map(value => {
+    if (typeof value === "number") return { value, type: Number, align: "right",
+      // Display precision only: the saved numeric value is never rounded internally.
+      format: value !== 0 && (Math.abs(value) < 1e-8 || Math.abs(value) >= 1e10) ? "0.##########E+00" : "0.##########" };
+    if (value.length > 32767) throw new Error("单个文本超过 Excel 32767 字符上限；请使用完整 JSON 备份保留原文");
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new Error("文本含 Excel XML 不支持的控制字符；请使用完整 JSON 备份保留原文");
+    // An explicit String cell plus escaping: never let user text become an Excel formula.
+    return { value: sanitizeSpreadsheetText(value), type: String, wrap: true, alignVertical: "top" };
+  });
+}
+
+/** Supported writer extension; self-contained so the browser worker can serialize it. */
+export const researchAutoFilter: Feature<File | Blob | ArrayBuffer> = { files: { transform: { "xl/worksheets/sheet{id}.xml": {
+  transform(content, options) {
+    let col = "", n = options.columns?.length ?? 0;
+    while (n > 0) { n--; col = String.fromCharCode(65 + n % 26) + col; n = Math.floor(n / 26); }
+    const rows = [...content.matchAll(/<row\b[^>]*\br="(\d+)"/g)];
+    const last = rows.at(-1)?.[1] ?? "1";
+    return content.replace("</sheetData>", `</sheetData><autoFilter ref="A1:${col}${last}"/>`);
+  },
+} } } };
+
+function sheet(name: string, data: SheetData): Sheet<Blob> {
+  if (data.length > 1048576) throw new Error("导出超过 Excel 单表行数上限；请缩小筛选范围");
+  return { sheet: name, data, stickyRowsCount: 1, columns: RESEARCH_EXPORT_HEADERS.map((name, index) => ({
+    width: index === 5 || name === "Notes" || name === "Data Status" ? 44 : Math.min(30, Math.max(16, name.length + 2)),
+  })) };
+}
+
+export function buildResearchWorkbook(rows: ExportValue[][]): Sheet<Blob>[] {
+  const groups = new Map<string, ExportValue[][]>();
+  for (const row of rows) { const raw = String(row[27]); if (!groups.has(raw)) groups.set(raw, []); groups.get(raw)!.push(row); }
+  const names = catalystSheetNames([...groups.keys()]);
+  return [sheet(RECORDS_WORKSHEET_NAME, [header(), ...rows.map(cells)]),
+    ...[...groups.values()].map((group, index) => sheet(names[index], [header(), ...group.map(cells)]))];
+}
+
+export function buildRecordExportSheet(records: ExperimentRecord[]): SheetData {
+  return buildResearchWorkbook(buildResearchExportRows(records))[0].data;
+}
+
+const yieldToUI = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 export async function recordsToXlsxBlob(records: ExperimentRecord[]): Promise<Blob> {
-  return writeXlsxFile(buildRecordExportSheet(records), {
-    sheet: RECORDS_WORKSHEET_NAME,
-    columns: RECORD_EXPORT_HEADERS.map((header) => ({ width: Math.min(28, Math.max(12, header.length + 2)) })),
-  }).toBlob();
+  return generateResearchXlsx(records);
 }
 
-export function recordExportFilename(scope: RecordExportScope, format: RecordExportFormat, now = new Date()): string {
+/** Also used by the dedicated worker and non-browser regression tests. */
+export async function generateResearchXlsx(records: ExperimentRecord[]): Promise<Blob> {
+  if (!records.length) throw new Error("没有可导出的实验记录");
+  // Yield bounded projection batches; XLSX serialization/compression uses the library's offline worker.
+  const ordered = sortResearchRecords(records), rows: ExportValue[][] = [];
+  for (let index = 0; index < ordered.length; index += 100) {
+    await yieldToUI();
+    for (const record of ordered.slice(index, index + 100)) rows.push(...projectResearchRecord(record));
+  }
+  const groups = new Map<string, SheetData>(), total: SheetData = [header()];
+  for (let index = 0; index < rows.length; index += 200) {
+    await yieldToUI();
+    for (const row of rows.slice(index, index + 200)) {
+      const key = String(row[27]);
+      if (!groups.has(key)) groups.set(key, [header()]);
+      const typed = cells(row);
+      total.push(typed); groups.get(key)!.push(typed);
+    }
+  }
+  const names = catalystSheetNames([...groups.keys()]);
+  const sheets = [sheet(RECORDS_WORKSHEET_NAME, total), ...[...groups.values()].map((data, index) => sheet(names[index], data))];
+  return writeXlsxFile(sheets, { features: [researchAutoFilter], fontFamily: "Arial", fontSize: 11 }).toBlob();
+}
+
+export function recordExportFilename(scope: RecordExportScope, now = new Date()): string {
   const date = toLocalDateKey(now);
-  return `electro-lab-records${scope === "filtered" ? "-filtered" : ""}-${date}.${format}`;
+  return `electro-lab-records${scope === "filtered" ? "-filtered" : ""}-${date}.xlsx`;
 }

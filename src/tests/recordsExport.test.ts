@@ -12,6 +12,7 @@ import {
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 import { buildRecordsViewModel } from "@/src/viewmodels/recordsViewModel";
+import { RESEARCH_EXPORT_HEADERS } from "@/src/features/export/researchRows";
 
 const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
@@ -95,21 +96,21 @@ describe("Phase 4B flat record export", () => {
     expect(buildRecordExportRows(viewModel.filteredRecords).map((row) => row[0])).toEqual(["c", "a"]);
   });
 
-  it("generates a standard XLSX Blob with one Records sheet and numeric cells", async () => {
+  it("generates research XLSX with a total sheet and numeric cells", async () => {
     const sheet = buildRecordExportSheet(records), blob = await recordsToXlsxBlob(records);
     const signature = Array.from(new Uint8Array(await blob.slice(0, 2).arrayBuffer()));
-    expect(RECORDS_WORKSHEET_NAME).toBe("Records");
+    expect(RECORDS_WORKSHEET_NAME).toBe("总表");
     expect(sheet).toHaveLength(4);
-    expect(sheet[0].map((cell) => typeof cell === "object" && cell !== null && "value" in cell ? cell.value : cell)).toEqual(RECORD_EXPORT_HEADERS);
-    expect(typeof sheet[1][4]).toBe("number");
-    expect(sheet[1][3]).toBe("中文材料");
+    expect(sheet[0].map((cell) => typeof cell === "object" && cell !== null && "value" in cell ? cell.value : cell)).toEqual(RESEARCH_EXPORT_HEADERS);
+    expect(sheet[1][4]).toEqual(expect.objectContaining({ type: Number, value: 3600 }));
+    expect(sheet[1][0]).toEqual(expect.objectContaining({ value: "Other" }));
     expect(signature).toEqual([0x50, 0x4b]);
     expect(blob.size).toBeGreaterThan(1000);
   });
 
   it("uses stable filtered/all filenames", () => {
     const date = new Date("2026-08-22T12:00:00.000Z");
-    expect(recordExportFilename("filtered", "csv", date)).toBe("electro-lab-records-filtered-2026-08-22.csv");
-    expect(recordExportFilename("all", "xlsx", date)).toBe("electro-lab-records-2026-08-22.xlsx");
+    expect(recordExportFilename("filtered", date)).toBe("electro-lab-records-filtered-2026-08-22.xlsx");
+    expect(recordExportFilename("all", date)).toBe("electro-lab-records-2026-08-22.xlsx");
   });
 });

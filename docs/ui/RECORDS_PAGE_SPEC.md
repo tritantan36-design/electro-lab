@@ -5,6 +5,13 @@
 > Status: **FROZEN**
 > Last Updated: **2026-09-30**
 
+## 2026-10-20 导出入口覆盖
+
+导出Sheet只保留“当前结果 · Excel / 全部记录 · Excel”两项，使用原select-row/主题/返回关闭样式；不是两种格式选择。
+当前结果保留筛选范围、全部记录忽略筛选且排除删除记录；生成中禁用重复提交、显示生成说明，失败明确提示。
+列表排序/过滤状态不改变，只有导出数据按催化剂及电位数值降序组织。详情（含洞察进入）共用同一XLSX链路。
+输出规范以 [Export/backup](../data/EXPORT_AND_BACKUP_SPEC.md) 的当前契约为准，下方旧导出文案不再是有效要求。记录卡/UI其他冻结结构保持不变。
+
 ## Phase 5D 数据兼容边界
 
 - 新 Record 可保存 `testMode: constant_time | constant_charge`，旧记录允许缺失，不得为其迁移或补写推断值。

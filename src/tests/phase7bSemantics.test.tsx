@@ -148,7 +148,7 @@ describe("Phase 7B scientific contracts", () => {
       expect(vm.filteredRecords).toHaveLength(1);
       expect(vm.filteredRecords.map((row) => row.id)).toEqual(["date"]);
       expect(summarizeMonthlyInsights({ records: [item], templates: defaultTemplates, range, mixedReaction: false })[0].count).toBe(1);
-      expect(recordExportFilename("all", "csv", date)).toContain(expected);
+      expect(recordExportFilename("all", date)).toContain(expected);
       expect(buildRecordExportRows([item])[0][18]).toBe(timestamp);
     } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
   });

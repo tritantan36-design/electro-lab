@@ -30,8 +30,7 @@ import { useElectroLab } from "@/src/hooks/useElectroLab";
 import { useRecordDetailNavigation } from "@/src/hooks/useRecordDetailNavigation";
 import { useBackLayer } from "@/src/navigation/useBackLayer";
 import { RecordDetailPage } from "@/src/ui/pages/RecordDetailPage";
-import { downloadText, recordsToCsv } from "@/src/utils/export";
-import { sanitizeFilenamePart } from "@/src/features/experiments/experimentIdentity";
+import { exportSavedRecords } from "@/src/application/experiments/exportRecords";
 import {
   buildInsightsViewModel,
   insightRecordRow,
@@ -295,6 +294,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   const insightScrollY = useRef(0);
   const shouldRestoreInsightScroll = useRef(false);
   const navigation = useRecordDetailNavigation(lab.records);
+  const exportInFlight = useRef(false);
   useBackLayer("internal", () => {
     if (Object.values(expandedExperiments).some(Boolean)) setExpandedExperiments({});
     else setExpandedMaterial(null);
@@ -380,7 +380,13 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
           onToast("已恢复记录");
           navigation.setSelectedRecord(null);
         }}
-        onExport={() => downloadText(`${sanitizeFilenamePart(selected.catalystName) || "record"}.csv`, recordsToCsv([selected]), "text/csv;charset=utf-8")}
+        onExport={async () => {
+          if (exportInFlight.current) return;
+          exportInFlight.current = true;
+          try { await exportSavedRecords([selected.id], "filtered"); onToast("已导出 Excel"); }
+          catch (error) { onToast(error instanceof Error ? `导出失败：${error.message}` : "导出失败，请重试"); }
+          finally { exportInFlight.current = false; }
+        }}
         onToast={onToast}
       />
     );
