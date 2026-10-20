@@ -24,6 +24,8 @@ Evidence directory: `outputs/audits/xlsx-research-export-20261020/`.
 
 Initial failures retained: Node large real round-trip exceeded the new test's default5s (9s actual, independent ~336k-cell decode; this new capacity test has an explicit30s budget, no existing timeouts changed); a TypeScript writer FileContent generic was corrected; sandbox loopback access denial and an exact button-name selector mismatch were diagnosed, not bypassed. Original tests/concurrency/assertions remain intact.
 
+The first clean implementation `23398a2` passed all main engineering gates and live/fresh security, but a separate first-ever-offline-export probe found that lazily fetched Worker code was unavailable. `OFFLINE_FIRST_EXPORT_PROBE.json` retains that real failure. The correction bundles the worker inline with cached application JS, without changing Service Worker policy or adding network/permissions. A new real Chromium test uses a production memory-build (Vite dev deliberately serves workers over HTTP), disconnects before its first export and independently parses generated XLSX bytes. The regular UI tests still verify actual downloaded files. `OFFLINE_TARGETED_02.log`: 4 browser tests PASS. The earlier unbounded SW-cache-key wait was stopped; it was diagnostic-only, not a test PASS. The failed dev-mode offline test and cascading UI failures are retained. Final gates must bind the corrected commit, not reuse `23398a2` PASS.
+
 ## Acceptance scope and remaining items
 
 No user production database was inspected. Synthetic fixtures are not reconstructed from the old61-record/137-n CSV. No claim that all historical points can be recovered. Historical compatibility copies/irreversibly missing inputs remain explicitly unavailable in export.

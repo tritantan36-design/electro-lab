@@ -115,7 +115,7 @@ function cells(row: ExportValue[]): SheetData[number] {
   return row.map(value => {
     if (typeof value === "number") return { value, type: Number, align: "right",
       // Display precision only: the saved numeric value is never rounded internally.
-      format: value !== 0 && (Math.abs(value) < 1e-8 || Math.abs(value) >= 1e10) ? "0.##########E+00" : "0.##########" };
+      format: value !== 0 && (Math.abs(value) < 1e-8 || Math.abs(value) >= 1e10) ? "0.##########E+00" : Number.isInteger(value) ? "0" : "0.##########" };
     if (value.length > 32767) throw new Error("单个文本超过 Excel 32767 字符上限；请使用完整 JSON 备份保留原文");
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new Error("文本含 Excel XML 不支持的控制字符；请使用完整 JSON 备份保留原文");
     // An explicit String cell plus escaping: never let user text become an Excel formula.

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, Page, Download } from "playwright";
-import type { ViteDevServer } from "vite";
+import { build, type ViteDevServer } from "vite";
 import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
 import { readResearchXlsx } from "./helpers/readResearchXlsx";
 import { browserDiagnostics } from "./helpers/browserDiagnostics";
@@ -23,7 +23,23 @@ async function workbook(download: Download) {
 }
 describe("Real Chromium research Excel export (local-only worker + UI)", () => {
   beforeAll(async () => {
-    ({ browser, server } = await createBrowserFixture({ cacheDir: "node_modules/.vite-research-export", diagnostics }));
+    // Vite dev intentionally serves even ?worker&inline workers over HTTP.
+    // Verify offline capability against real production bundling, in memory.
+    const built = await build({ configFile: false, root: process.cwd(), publicDir: false, logLevel: "warn",
+      resolve: { alias: { "@": process.cwd() } }, build: { write: false, emptyOutDir: false,
+        rollupOptions: { input: resolve("src/tests/fixtures/research-export-offline.ts"), output: { entryFileNames: "offline.js" } } } });
+    const outputs = (Array.isArray(built) ? built : [built]).flatMap(result => "output" in result ? result.output : []);
+    const files = new Map(outputs.map(item => [item.fileName, item.type === "chunk" ? item.code : item.source]));
+    ({ browser, server } = await createBrowserFixture({ cacheDir: "node_modules/.vite-research-export", diagnostics, plugins: [{
+      name: "research-offline-production-fixture", configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const name = req.url?.replace(/^\/__research_offline__\//, "");
+          if (name === "index.html") { res.setHeader("Content-Type", "text/html"); res.end('<body><script type="module" src="./offline.js"></script></body>'); }
+          else if (name && files.has(name)) { res.setHeader("Content-Type", "text/javascript"); res.end(files.get(name)); }
+          else next();
+        });
+      },
+    }] }));
     page = await browser.newPage({ viewport: { width: 375, height: 812 }, acceptDownloads: true });
     diagnostics.page(page); page.on("pageerror", error => errors.push(error.message));
     page.on("request", request => requests.push(request.url()));
@@ -32,6 +48,17 @@ describe("Real Chromium research Excel export (local-only worker + UI)", () => {
     await page.waitForSelector('[data-ready="true"]', { timeout: 60000 });
   }, 90000);
   afterAll(async () => { try { await closeBrowserFixture(browser, server); } finally { diagnostics.finish(); } });
+
+  it("first-ever export succeeds after the loaded page goes completely offline", async () => {
+    const context = await browser.newContext(), offline = await context.newPage();
+    try {
+      await offline.goto(`${server.resolvedUrls!.local[0]}__research_offline__/index.html`, { timeout: 15000 });
+      await offline.waitForSelector('[data-ready="true"]', { timeout: 15000 });
+      await context.setOffline(true);
+      const bytes = await offline.evaluate(() => window.researchOfflineExport());
+      expect((await readResearchXlsx(new Blob([new Uint8Array(bytes)]))).sheets[0].rows).toHaveLength(4);
+    } finally { await context.close(); }
+  }, 30000);
 
   it("shows only two Excel scopes, cancel returns unchanged, and downloads real all-record XLSX", async () => {
     await page.getByRole("button", { name: "导出实验记录", exact: true }).click();
@@ -74,6 +101,7 @@ describe("Real Chromium research Excel export (local-only worker + UI)", () => {
     if (process.env.ELECTRO_XLSX_EVIDENCE) {
       const directory = resolve(process.env.ELECTRO_XLSX_EVIDENCE);
       if (!directory.startsWith(resolve(process.cwd(), "outputs") + "/") && !directory.startsWith(resolve(process.cwd(), "outputs") + "\\")) throw Error("Evidence must stay in project outputs");
+      mkdirSync(directory, { recursive: true });
       writeFileSync(resolve(directory, "worker-observation.json"), JSON.stringify({ ...observation, records: 1000, rawPoints: 3000, remoteRequests: requests.filter(url => new URL(url).hostname !== "127.0.0.1"), pageErrors: errors }, null, 2));
     }
   }, 30000);
