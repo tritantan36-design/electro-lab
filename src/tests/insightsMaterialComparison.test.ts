@@ -1,16 +1,17 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Browser } from "playwright";
 import type { ViteDevServer } from "vite";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
+import { createBrowserEvidenceRun, browserEvidencePath, finishBrowserEvidenceRun, verifyBrowserEvidenceRun, writeBrowserEvidence } from "../../scripts/browser-evidence.mjs";
 
 let browser: Browser;
 let server: ViteDevServer;
 let page: Awaited<ReturnType<Browser["newPage"]>>;
 let url: string;
 let errors: string[];
-const shotDir = resolve("outputs/audits/material-comparison-history-tabs-20261020/visuals");
+let evidence: ReturnType<typeof createBrowserEvidenceRun>;
+let evidenceFailed = false;
+const shotPath = (name: string) => browserEvidencePath(evidence, name);
 
 async function openAllMaterials(query: string) {
   await page.goto(`${url}?${query}`, { timeout: 60000 });
@@ -28,17 +29,29 @@ async function settle() {
 
 describe("Insights all-material performance comparison", { timeout: 60000 }, () => {
   beforeAll(async () => {
-    ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-insights-comparison" }));
+    evidence = createBrowserEvidenceRun("material-comparison");
+    console.info(`Material comparison evidence: ${evidence.directory}`);
+    try { ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-insights-comparison" })); }
+    catch (error) { evidenceFailed = true; throw error; }
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
-    mkdirSync(shotDir, { recursive: true });
   }, 60000);
   beforeEach(async () => {
     errors = [];
     page = await browser.newPage({ viewport: { width: 375, height: 812 }, reducedMotion: "reduce" });
     page.on("pageerror", (error: Error) => errors.push(error.message));
   }, 60000);
-  afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await closeBrowserFixture(browser, server); });
+  afterEach(async (context) => {
+    if (context.task.result?.state === "fail") evidenceFailed = true;
+    try { await page?.close(); expect(errors).toEqual([]); }
+    catch (error) { evidenceFailed = true; throw error; }
+  });
+  afterAll(async () => {
+    try { await closeBrowserFixture(browser, server); }
+    catch (error) { evidenceFailed = true; throw error; }
+    finally { if (evidence) { const receipt = finishBrowserEvidenceRun(evidence, evidenceFailed ? "FAILED" : "COMPLETED");
+      expect(verifyBrowserEvidenceRun(evidence.directory).manifestSha256).toBe(receipt.manifestSha256);
+      console.info(`Material comparison evidence manifest: ${receipt.manifestSha256}`); } }
+  });
 
   it("renders one numeric chart with two distinct series and no single-material summary row", async () => {
     const card = await openAllMaterials("hierarchyUi=1");
@@ -75,7 +88,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     expect(seriesB[0].cy).toBeGreaterThan(aAtShared.cy);
     expect(await page.locator(".insight-core-result-row").count()).toBe(0);
     expect(await page.locator(".insight-analysis-card").count()).toBe(0);
-    await page.screenshot({ path: resolve(shotDir, "all-materials-375.png"), fullPage: true });
+    await page.screenshot({ path: shotPath("all-materials-375.png"), fullPage: true });
   });
 
   it("keeps the single-material chart and list while deleting only the pre-chart summary", async () => {
@@ -91,7 +104,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     expect(await analysis.locator(".insight-potential-disclosure").first().textContent()).toContain("最佳 FE");
     expect(await page.locator(".material-comparison-card").count()).toBe(0);
     expect(await page.locator(".insights-summary-card").textContent()).toContain("最高 FE");
-    await page.screenshot({ path: resolve(shotDir, "single-material-375.png"), fullPage: true });
+    await page.screenshot({ path: shotPath("single-material-375.png"), fullPage: true });
   });
 
   it("switches one name-only history tab at a time and resets potential details when material selection changes", async () => {
@@ -129,7 +142,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     const dialogB = page.getByRole("dialog", { name: "选择材料 B" });
     expect((await dialogB.getByRole("button").allTextContents()).some(text => text.startsWith(longName))).toBe(false);
     await dialogB.getByRole("button").filter({ hasText: /^B/ }).click();
-    await page.screenshot({ path: resolve(shotDir, "tabs-expanded-375.png"), fullPage: true });
+    await page.screenshot({ path: shotPath("tabs-expanded-375.png"), fullPage: true });
   });
 
   it("navigates the exact non-best saved record and Back restores the selected tab and its potential details", async () => {
@@ -199,7 +212,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
       expect(await card.getByRole("tab").first().getAttribute("title")).toBe(longName);
       const tabs = await card.getByRole("tab").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
       expect(Math.abs(tabs[0].width - tabs[1].width)).toBeLessThan(1);
-      await page.screenshot({ path: resolve(shotDir, `comparison-long-name-${width}.png`), fullPage: true });
+      await page.screenshot({ path: shotPath(`comparison-long-name-${width}.png`), fullPage: true });
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
     await settle();
@@ -214,7 +227,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
       const sizes = await card.getByRole("tab").evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
       expect(sizes[0].right).toBeLessThanOrEqual(sizes[1].left);
       expect(sizes.every(size => size.height >= 44 && size.right <= width)).toBe(true);
-      await page.screenshot({ path: resolve(shotDir, `tabs-${theme}-${width}-125.png`), fullPage: true });
+      await page.screenshot({ path: shotPath(`tabs-${theme}-${width}-125.png`), fullPage: true });
     }
   });
 
@@ -266,15 +279,14 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
           for (let i = 1; i < xTicks.length; i++) expect(xTicks[i - 1].right + 2).toBeLessThanOrEqual(xTicks[i].x);
           const yTicks = geometry.ticks.filter(tick => tick.text.includes("%")).sort((a, b) => a.y - b.y);
           for (let i = 1; i < yTicks.length; i++) expect(yTicks[i - 1].bottom + 2).toBeLessThanOrEqual(yTicks[i].y);
-          await chart.screenshot({ path: resolve(shotDir, `chart-${mode}-${theme}-${width}-${scale}.png`) });
+          await chart.screenshot({ path: shotPath(`chart-${mode}-${theme}-${width}-${scale}.png`) });
         }
       }
       await chart.locator("circle").last().hover();
       await chart.locator(".recharts-tooltip-wrapper").waitFor({ state: "visible" });
       expect(await chart.locator(".recharts-tooltip-wrapper").textContent()).toContain("115.55");
     }
-    const { writeFileSync } = await import("node:fs");
-    writeFileSync(resolve(shotDir, "chart-geometry.json"), JSON.stringify(measurements, null, 2) + "\n");
+    writeBrowserEvidence(evidence, "chart-geometry.json", JSON.stringify(measurements, null, 2) + "\n");
   });
 
   it("shows explicit empty states for one material and for incompatible saved products", async () => {
@@ -287,7 +299,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     expect(await card.textContent()).toContain("反应产物不一致");
     expect(await card.locator(".material-comparison-chart").count()).toBe(0);
     expect(await card.getByRole("tab").count()).toBe(2);
-    await page.screenshot({ path: resolve(shotDir, "product-mismatch-375.png"), fullPage: true });
+    await page.screenshot({ path: shotPath("product-mismatch-375.png"), fullPage: true });
 
     card = await openAllMaterials("comparisonInvalid=1");
     expect(await card.textContent()).toContain("缺少有效 FE 或电位");
@@ -295,7 +307,40 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     await card.getByRole("tab", { name: "B", exact: true }).click();
     expect(await card.getByRole("tabpanel").locator("[data-record-id]").count()).toBe(1);
     expect(await card.getByRole("tabpanel").locator("[data-record-id]").textContent()).toContain("—");
-    await page.screenshot({ path: resolve(shotDir, "invalid-fe-375.png"), fullPage: true });
+    await page.screenshot({ path: shotPath("invalid-fe-375.png"), fullPage: true });
+  });
+
+  it("blocks cross-material, internal mixed and unknown references while keeping real history readable", async () => {
+    for (const variant of ["cross", "internal", "unknown"]) {
+      const card = await openAllMaterials(`comparisonAuditCase=${variant}`);
+      expect(await card.locator(".material-comparison-chart").count()).toBe(0);
+      expect(await card.locator('[role="status"]').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining("电位参比")]));
+      expect(await card.textContent()).not.toContain("缺少有效 FE 或电位");
+      await card.getByRole("tab", { name: variant === "internal" ? "A" : "B", exact: true }).click();
+      const panel = card.getByRole("tabpanel");
+      if (await panel.locator(".insight-potential-disclosure").count()) await panel.locator(".insight-potential-disclosure > summary").click();
+      expect(await panel.locator("[data-record-id]:visible").count()).toBeGreaterThan(0);
+      await page.screenshot({ path: shotPath(`reference-${variant}.png`), fullPage: true });
+    }
+  });
+
+  it("keeps mixed valid/missing/invalid-potential history reachable and opens exact original record details", async () => {
+    const card = await openAllMaterials("comparisonAuditCase=orphans");
+    const unplotted = card.locator(".insight-unplotted-history");
+    expect(await unplotted.locator("h4").textContent()).toBe("未入图实验（2）");
+    expect(await unplotted.locator("[data-record-id]").evaluateAll(rows => rows.map(row => row.getAttribute("data-record-id")))).toEqual(["missing-other-potential", "invalid-potential"]);
+    expect(await unplotted.textContent()).toContain("-1.5 V");
+    expect(await unplotted.textContent()).toContain("电位 —");
+    expect(await card.locator(".material-comparison-chart circle").count()).toBe(2);
+    for (const id of ["missing-other-potential", "invalid-potential"]) {
+      await unplotted.locator(`[data-record-id="${id}"]`).click();
+      await page.waitForSelector(".detail-page");
+      if (id === "missing-other-potential") expect(await page.locator(".detail-page").textContent()).toContain("-1.5");
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await unplotted.waitFor();
+      expect(await unplotted.locator("[data-record-id]").count()).toBe(2);
+    }
+    await page.screenshot({ path: shotPath("unplotted-history.png"), fullPage: true });
   });
 
   it("places non-equidistant potentials on a numeric X axis", async () => {
@@ -311,7 +356,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     // A spans -1.4..-1.2 (0.2 V); B spans -1.5..-1.0 (0.5 V). Numeric spacing keeps the 0.4 ratio.
     const ratio = (seriesA[seriesA.length - 1] - seriesA[0]) / (seriesB[seriesB.length - 1] - seriesB[0]);
     expect(ratio).toBeCloseTo(0.4, 1);
-    await page.screenshot({ path: resolve(shotDir, "comparison-numeric-axis-375.png"), fullPage: true });
+    await page.screenshot({ path: shotPath("comparison-numeric-axis-375.png"), fullPage: true });
   });
 });
 

@@ -2588,6 +2588,7 @@ input::placeholder {
 }
 .insight-analysis-card { padding: 16px; }
 .fe-potential-chart { min-width: 0; height: clamp(254px, 64vw, 286px); }
+.insight-history-potential { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .material-comparison-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
 .material-comparison-legend-item {
   display: flex;

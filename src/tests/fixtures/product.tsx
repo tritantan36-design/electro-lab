@@ -12,6 +12,20 @@ await db.delete();
 await db.open();
 await ensureSeedData();
 await db.experimentRecords.bulkPut(insightFixtures());
+const comparisonAuditCase = new URLSearchParams(location.search).get("comparisonAuditCase");
+if (comparisonAuditCase) {
+  const records = await db.experimentRecords.toArray();
+  await db.experimentRecords.bulkPut(records.map(record => ({ ...record, parameterSnapshot: {
+    ...record.parameterSnapshot, voltageReference: comparisonAuditCase === "unknown" && record.catalystName === "B" ? "未知"
+      : comparisonAuditCase === "internal" && record.id === "a" || comparisonAuditCase === "cross" && record.catalystName === "B"
+        ? "V vs Ag/AgCl" : "V vs Hg/HgO" } })));
+  if (comparisonAuditCase === "orphans") {
+    const missing = insightFixture("missing-other-potential", 20); missing.potentialV = -1.5;
+    missing.resultSnapshot = null; missing.resultSummary = undefined;
+    const invalid = insightFixture("invalid-potential", 30); invalid.potentialV = Number.NaN;
+    await db.experimentRecords.bulkPut([missing, invalid]);
+  }
+}
 if (new URLSearchParams(location.search).has("hierarchyUi")) {
   const second = insightFixture("hierarchy-13", 75, "0.5 M NaOH + 0.5 M NaNO₂ + 60 μL CYC + 长电解液配方用于视觉验收");
   const third = insightFixture("hierarchy-14", 45);

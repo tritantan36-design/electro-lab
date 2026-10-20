@@ -36,6 +36,9 @@ export interface MaterialComparisonMaterial {
   material: string;
   points: MaterialComparisonPoint[];
   history: MaterialComparisonHistoryRow[];
+  unplottedHistory: ComparisonRecordRow[];
+  referenceStatus: "compatible" | "mixed" | "unknown" | "not-applicable";
+  references: Array<{ key: string; label: string }>;
   sourceRecords: ExperimentRecord[];
   potentialExperiments: Array<{
     potential: number;
@@ -56,6 +59,31 @@ export interface MaterialComparison {
 
 export function materialComparisonProductLabel(product: ProductType): string {
   return product === "ammonia" ? "NH₃" : "环己酮肟";
+}
+
+/** Compatibility only. No conversion, inferred reference or changes to saved potential. */
+function referenceScope(records: ExperimentRecord[]): Pick<MaterialComparisonMaterial, "referenceStatus" | "references"> {
+  const known = new Map<string, string>();
+  let unknown = false;
+  records.forEach(record => {
+    const saved = record.parameterSnapshot.voltageReference ?? record.parameterSnapshot.template.voltageReference;
+    const label = typeof saved === "string" ? saved.trim().replace(/^(?:V\s*)?vs\s*/i, "").replace(/\s+/g, " ").trim() : "";
+    if (!label || /^(?:未知|未记录|unknown|n\/?a|—|-)$/i.test(label)) unknown = true;
+    else known.set(label.toLowerCase(), label);
+  });
+  return { references: Array.from(known, ([key, label]) => ({ key, label })),
+    referenceStatus: !records.length ? "not-applicable" : unknown ? "unknown" : known.size > 1 ? "mixed" : "compatible" };
+}
+
+export function materialComparisonReferenceIssue(a: MaterialComparisonMaterial, b: MaterialComparisonMaterial): string | null {
+  for (const material of [a, b]) {
+    if (material.referenceStatus === "unknown") return `「${material.material}」含电位参比未知的有效记录，不能直接比较；请核查原记录。`;
+    if (material.referenceStatus === "mixed") return `「${material.material}」包含多种电位参比（${material.references.map(ref => ref.label).join(" / ")}），不能直接比较。`;
+  }
+  if (a.referenceStatus === "compatible" && b.referenceStatus === "compatible" && a.references[0].key !== b.references[0].key) {
+    return `所选材料的电位参比不一致（${a.references[0].label} / ${b.references[0].label}），不能在同一电位轴直接比较。`;
+  }
+  return null;
 }
 
 function finitePotential(value: number): number | null {
@@ -129,8 +157,9 @@ export function buildMaterialComparison({
     const materialRecords = activeRecords.filter((record) => record.catalystName.trim() === material);
     const comparability = checkRecordComparability(materialRecords, normalize);
     const assessment = assessInsightComparability(materialRecords, normalize);
+    const reference = referenceScope(assessment.ammoniaFeRecords);
     // Mirrors buildMaterialInsight: keep chart points only for a single reaction dimension.
-    const aggregate = comparability.reactionCount <= 1
+    const aggregate = comparability.reactionCount <= 1 && reference.referenceStatus === "compatible"
       ? aggregateAmmoniaFeByPotential(assessment.ammoniaFeRecords, normalize)
       : [];
     const points = bestPointPerPotential(aggregate);
@@ -166,16 +195,21 @@ export function buildMaterialComparison({
           rawRecords: history.filter(row => point.recordIds.includes(row.id)).map(asRecordRow) },
         allRecords: history.filter(row => row.potentialValue === point.potential).map(asRecordRow) };
     });
+    const coveredIds = new Set(potentialExperiments.flatMap(point => point.allRecords.map(row => row.id)));
 
     return {
       material,
       points,
       history,
+      unplottedHistory: history.filter(row => !coveredIds.has(row.id)).map(asRecordRow),
+      ...reference,
       sourceRecords: materialRecords,
       potentialExperiments,
       recordCount: materialRecords.length,
       products: Array.from(products),
-      emptyReason: materialRecords.length === 0 ? "no-records" : points.length === 0 ? "no-valid-data" : null,
+      emptyReason: materialRecords.length === 0 ? "no-records"
+        : reference.referenceStatus === "mixed" || reference.referenceStatus === "unknown" ? null
+          : points.length === 0 ? "no-valid-data" : null,
     };
   });
 

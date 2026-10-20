@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import {
   materialComparisonProductLabel,
+  materialComparisonReferenceIssue,
   type MaterialComparison,
   type MaterialComparisonMaterial,
 } from "@/src/features/insights/materialComparison";
@@ -80,6 +81,7 @@ export function MaterialComparisonPanel({
   const historyMaterial = activeSide === "a" ? materialA : materialB;
   const products = new Set([...materialA.products, ...materialB.products]);
   const productMismatch = products.size > 1;
+  const referenceIssue = materialComparisonReferenceIssue(materialA, materialB);
   const hasPoints = pointsA.length > 0 || pointsB.length > 0;
   const messages = [materialA, materialB]
     .map((material, index) => emptyReasonText(index === 0 ? "a" : "b", material))
@@ -131,8 +133,9 @@ export function MaterialComparisonPanel({
       ) : null}
 
       {messages.map((message) => <p className="material-comparison-notice" role="status" key={message}>{message}</p>)}
+      {referenceIssue ? <p className="material-comparison-notice" role="status">{referenceIssue}</p> : null}
 
-      {!productMismatch && hasPoints ? (
+      {!productMismatch && !referenceIssue && hasPoints ? (
         <>
           <FePotentialChart className="material-comparison-chart" feLabel={feLabel}
             ariaLabel={`材料 A ${materialA.material} 与材料 B ${materialB.material} 的 ${feLabel}–电位对比图`}
@@ -173,12 +176,18 @@ export function MaterialComparisonPanel({
       </div>
       <section key={`${activeSide}-${historyMaterial.material}`} id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${activeSide}`} tabIndex={0}
         className="material-comparison-history" data-material={historyMaterial.material}>
-        {historyMaterial.potentialExperiments.length ? <InsightPotentialDetails groups={historyMaterial.potentialExperiments}
-          sourceRecords={historyMaterial.sourceRecords} expanded={expanded} onToggle={onToggle} onOpenRecord={onOpenRecord} /> : <>
+        {historyMaterial.potentialExperiments.length ? <>
+          <InsightPotentialDetails groups={historyMaterial.potentialExperiments}
+            sourceRecords={historyMaterial.sourceRecords} expanded={expanded} onToggle={onToggle} onOpenRecord={onOpenRecord} />
+          {historyMaterial.unplottedHistory.length ? <div className="insight-unplotted-history">
+            <ExperimentRows records={historyMaterial.unplottedHistory} heading={`未入图实验（${historyMaterial.unplottedHistory.length}）`}
+              showPotential onOpenRecord={onOpenRecord} />
+          </div> : null}
+        </> : <>
           <p className="empty-state">当前筛选下没有可用电位分析。</p>
           {historyMaterial.history.length ? <ExperimentRows records={historyMaterial.history.map(row => ({ id: row.id,
             dateLabel: row.dateLabel, materialLabel: historyMaterial.material, potentialLabel: row.potentialLabel, valueLabel: row.feLabel }))}
-            onOpenRecord={onOpenRecord} /> : null}
+            showPotential onOpenRecord={onOpenRecord} /> : null}
         </>}
       </section>
 

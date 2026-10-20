@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateExperiment } from "@/src/calculations";
 import { buildInsightsViewModel } from "@/src/viewmodels/insightsViewModel";
-import { buildMaterialComparison } from "@/src/features/insights/materialComparison";
+import { buildMaterialComparison, materialComparisonReferenceIssue } from "@/src/features/insights/materialComparison";
 import { defaultStandardCurves, defaultTemplates } from "@/src/features/templates/templates";
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 
@@ -71,6 +71,45 @@ function comparison(records: ExperimentRecord[], materials = ["A", "B"], expecte
 }
 
 describe("material performance comparison data", () => {
+  it("checks only selected eligible reference scales without converting values or rejecting harmless prefixes", () => {
+    const a = makeRecord({ id: "a" }), b = makeRecord({ id: "b", catalystName: "B" }), c = makeRecord({ id: "c", catalystName: "C" });
+    a.parameterSnapshot.voltageReference = "V vs Hg/HgO";
+    b.parameterSnapshot.voltageReference = "  vs Hg/HgO  ";
+    c.parameterSnapshot.voltageReference = "V vs Ag/AgCl";
+    const before = JSON.stringify([a, b, c]), result = comparison([a, b, c], ["A", "B", "C"]);
+    expect(materialComparisonReferenceIssue(result.materials[0], result.materials[1])).toBeNull();
+    expect(materialComparisonReferenceIssue(result.materials[0], result.materials[2])).toContain("电位参比不一致");
+    expect(result.materials[0].points[0].potential).toBe(-1.2);
+    expect(JSON.stringify([a, b, c])).toBe(before);
+    const empty = comparison([], ["B"]).materials[0];
+    expect(materialComparisonReferenceIssue(result.materials[0], empty)).toBeNull();
+  });
+  it("preserves reference identity and rejects a material mixing reference scales before best-point selection", () => {
+    const a = makeRecord({ id: "a" }), b = makeRecord({ id: "b" });
+    a.parameterSnapshot.voltageReference = "V vs Hg/HgO";
+    b.parameterSnapshot.voltageReference = "V vs Ag/AgCl";
+    const material = comparison([a, b], ["A"]).materials[0];
+    expect(material.referenceStatus).toBe("mixed");
+    expect(material.points).toEqual([]);
+    expect(material.history.map(row => row.id)).toEqual(["a", "b"]);
+  });
+  it("refuses unknown saved reference scales without treating missing FE as a comparison blocker", () => {
+    const unknown = makeRecord({ id: "unknown" }); unknown.parameterSnapshot.voltageReference = "未知";
+    expect(comparison([unknown], ["A"]).materials[0].referenceStatus).toBe("unknown");
+    expect(comparison([unknown], ["A"]).materials[0].points).toEqual([]);
+    unknown.resultSnapshot = null; unknown.resultSummary = undefined;
+    expect(comparison([unknown], ["A"]).materials[0].referenceStatus).toBe("not-applicable");
+  });
+  it("retains unreachable mixed-history records separately without fabricating plotted points", () => {
+    const valid = makeRecord({ id: "valid" }), missing = makeRecord({ id: "missing", potentialV: -1.5 });
+    missing.resultSnapshot = null; missing.resultSummary = undefined;
+    const invalid = makeRecord({ id: "invalid", potentialV: Number.NaN });
+    const material = comparison([valid, missing, invalid], ["A"]).materials[0];
+    expect(material.points.map(point => point.recordIds)).toEqual([["valid"]]);
+    expect(material.unplottedHistory.map(row => row.id)).toEqual(["missing", "invalid"]);
+    expect(new Set([...material.potentialExperiments.flatMap(point => point.allRecords.map(row => row.id)),
+      ...material.unplottedHistory.map(row => row.id)])).toEqual(new Set(["valid", "missing", "invalid"]));
+  });
   it("shares single-material best-condition details while keeping all independent same-potential records", () => {
     const records = [withFe(makeRecord({ id: "a", fe: 50, electrolyte: "KOH" }), 50),
       withFe(makeRecord({ id: "b", fe: 0, electrolyte: "KOH" }), 0),

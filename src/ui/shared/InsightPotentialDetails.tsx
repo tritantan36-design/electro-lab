@@ -32,10 +32,12 @@ export function InsightPotentialDetails({ groups, sourceRecords, expanded, onTog
   })}</div>;
 }
 
-export function ExperimentRows({ records, onOpenRecord }: { records: InsightRawRecordRow[]; onOpenRecord: (id: string) => void }) {
-  return <div className="insight-linked-experiments"><h4>对应实验（{records.length}）</h4>
+export function ExperimentRows({ records, onOpenRecord, heading, showPotential = false }: {
+  records: InsightRawRecordRow[]; onOpenRecord: (id: string) => void; heading?: string; showPotential?: boolean;
+}) {
+  return <div className="insight-linked-experiments"><h4>{heading ?? `对应实验（${records.length}）`}</h4>
     <div className="divider-list">{records.map((record) => <button type="button" className="insight-raw-record-row" key={record.id} data-record-id={record.id} onClick={() => onOpenRecord(record.id)}>
-      <span>{record.dateLabel}</span><strong>{record.valueLabel}</strong><ChevronRight size={17} />
+      <span>{record.dateLabel}{showPotential ? <small className="insight-history-potential">电位 {record.potentialLabel}</small> : null}</span><strong>{record.valueLabel}</strong><ChevronRight size={17} />
     </button>)}</div></div>;
 }
 export function ExpandedConditionRows({ rows, records }: {
