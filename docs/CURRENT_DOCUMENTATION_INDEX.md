@@ -12,7 +12,8 @@
 | Development Friction 最终结论 | [F01–F13逐项审计、五类流程与剩余事项](DEVELOPMENT_FRICTION_FINAL_AUDIT.md)：6 RESOLVED / 7 PARTIAL；不是全部解决或新Release认证 |
 | 后续npm日志保留修复 | [受管入口、原字节归档与真实npm回归](NPM_LOG_RETENTION_REPAIR_REPORT.md)；原2份2107 bytes仍RETENTION FAIL，旧receipt不重写 |
 | XLSX科研导出 | [原始点映射调查](RAW_POINT_EXPORT_MAPPING.md)、[实现与验证报告](XLSX_RESEARCH_EXPORT_IMPLEMENTATION_REPORT.md)；不继承Stable验收 |
-| 电解实验/检测平行分层 | [独立分组、两层展示编号及排序](XLSX_EXPERIMENT_HIERARCHY_REPORT.md)；不跨记录统计或合并 |
+| XLSX当前绘图/历史汇总分离 | [48列绘图、57列仅汇总及数值格式](XLSX_PLOT_EXPORT_REFINEMENT_REPORT.md)；不再生成电解重复编号；永久分组、检测编号与排序保留 |
+| 上一轮电解实验/检测平行分层 | [独立分组与排序实现历史](XLSX_EXPERIMENT_HIERARCHY_REPORT.md)；其中电解重复编号及58列已由上方契约取代，原报告保留 |
 | 阶段6结果/验证 | [初始登记报告](DEVELOPMENT_FRICTION_PHASE_6_REPORT.md)、[原目录候选](DIRECTORY_CLEANUP_REVIEW_PHASE_6.md)、[最终逐路径审批方案](PHASE_6_CLEANUP_FINAL_OWNER_APPROVAL_PLAN.md)、[已授权两批清理执行报告](PHASE_6_CLEANUP_EXECUTION_REPORT.md)；旧计划中的待授权/零回收仅为当时事实 |
 | 能力/安装/单轮gate | [能力矩阵](PROJECT_CAPABILITY_BOUNDARIES.md)：D1默认安装裁剪仍待独立评审 |
 | 文档维护方法 | [自动检查与历史保留](maintenance/README.md) |

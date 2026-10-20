@@ -25,12 +25,17 @@ export async function readResearchXlsx(blob: Blob) {
     return new DOMParser().parseFromString(xml, "application/xml");
   };
   const shared = files.has("xl/sharedStrings.xml") ? Array.from(parse("xl/sharedStrings.xml").getElementsByTagName("si"), item => item.textContent ?? "") : [];
+  const styles = parse("xl/styles.xml");
+  const numberFormats = new Map<string, string>([["0", "General"], ["1", "0"]]);
+  for (const fmt of Array.from(styles.getElementsByTagName("numFmt"))) numberFormats.set(fmt.getAttribute("numFmtId")!, fmt.getAttribute("formatCode")!);
+  const cellStyles = Array.from(styles.getElementsByTagName("cellXfs")[0].getElementsByTagName("xf"), xf => numberFormats.get(xf.getAttribute("numFmtId")!) ?? "unknown");
   const rels = new Map(Array.from(parse("xl/_rels/workbook.xml.rels").getElementsByTagName("Relationship"), rel => [rel.getAttribute("Id"), rel.getAttribute("Target")!]));
   const sheets = Array.from(parse("xl/workbook.xml").getElementsByTagName("sheet"), info => {
     const target = rels.get(info.getAttribute("r:id"));
     if (!target) throw Error("Missing sheet relationship");
     const name = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
     const doc = parse(name), xml = files.get(name)!;
+    const formats = new Map(Array.from(doc.getElementsByTagName("c"), cell => [cell.getAttribute("r")!, cellStyles[Number(cell.getAttribute("s") ?? 0)]]));
     const rows = Array.from(doc.getElementsByTagName("row"), row => {
       const values: Array<string | number> = [];
       for (const cell of Array.from(row.getElementsByTagName("c"))) {
@@ -43,7 +48,7 @@ export async function readResearchXlsx(blob: Blob) {
       }
       return values;
     });
-    return { name: info.getAttribute("name")!, rows, xml, formulaCount: doc.getElementsByTagName("f").length,
+    return { name: info.getAttribute("name")!, rows, xml, formats, formulaCount: doc.getElementsByTagName("f").length,
       filter: doc.getElementsByTagName("autoFilter")[0]?.getAttribute("ref"),
       frozenRows: doc.getElementsByTagName("pane")[0]?.getAttribute("ySplit") };
   });
