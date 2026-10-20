@@ -22,6 +22,11 @@ Engineering closeout commit: `5e1e3bc67deff11e1f16faecfa522a38d68eaea1`
 [独立报告](XLSX_RESEARCH_EXPORT_IMPLEMENTATION_REPORT.md)及 `outputs/audits/xlsx-research-export-20261020/final-frozen/`：主/fresh各96文件1218测试PASS、零skip；主/fresh lint/typecheck，主Web/Mobile/Android Debug及只读旧签名检查通过；live/fresh安全维持原例外CONDITIONAL PASS，非零漏洞结论。
 实测真实XLSX回读、全部/筛选/详情下载及生产Worker首次断网生成；没有新增Release构建、版本递进、签名或Stable晋升。上方保留的历史工程身份和下方两版Stable原始来源均不被新源码覆盖。
 
+## 后续限定范围验证：两级重复导出
+
+[独立电解实验 / 检测平行分层](XLSX_EXPERIMENT_HIERARCHY_REPORT.md)：58列、永久记录ID派生分组、条件内电解展示编号、原顺序检测编号；同电位按创建日期/永久ID排序，不跨记录合并或统计。源码digest `50cbe5726866b9fd51bd54911b711a01189fe323ec76087ebe67808a5f9059fa`，主工作区96文件1225测试、专项31测试、lint/typecheck/Web/Mobile及10项文档检查通过，Stable/102保护不变。
+本次没有新fresh/Android Debug/live安全检查，不能覆盖上方最后完整工程验证身份；不是新RC或Stable，真机待验。
+
 ## Current / Previous Local Stable
 
 <!-- stable-current:start -->

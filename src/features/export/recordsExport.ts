@@ -5,7 +5,7 @@ import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
 import { quoteCsvCell } from "@/src/features/export/spreadsheetSafety";
 import { toLocalDateKey } from "@/src/utils/localDate";
 import { sanitizeSpreadsheetText } from "@/src/features/export/spreadsheetSafety";
-import { buildResearchExportRows, projectResearchRecord, RESEARCH_EXPORT_HEADERS, sortResearchRecords, type ExportValue } from "./researchRows";
+import { buildResearchExportRows, projectResearchRecord, RESEARCH_EXPORT_HEADERS, RAW_CATALYST_COLUMN, prepareResearchExperiments, type ExportValue } from "./researchRows";
 
 export type RecordExportScope = "filtered" | "all";
 export type RecordExportValue = string | number;
@@ -143,7 +143,7 @@ function sheet(name: string, data: SheetData): Sheet<Blob> {
 
 export function buildResearchWorkbook(rows: ExportValue[][]): Sheet<Blob>[] {
   const groups = new Map<string, ExportValue[][]>();
-  for (const row of rows) { const raw = String(row[27]); if (!groups.has(raw)) groups.set(raw, []); groups.get(raw)!.push(row); }
+  for (const row of rows) { const raw = String(row[RAW_CATALYST_COLUMN]); if (!groups.has(raw)) groups.set(raw, []); groups.get(raw)!.push(row); }
   const names = catalystSheetNames([...groups.keys()]);
   return [sheet(RECORDS_WORKSHEET_NAME, [header(), ...rows.map(cells)]),
     ...[...groups.values()].map((group, index) => sheet(names[index], [header(), ...group.map(cells)]))];
@@ -163,16 +163,16 @@ export async function recordsToXlsxBlob(records: ExperimentRecord[]): Promise<Bl
 export async function generateResearchXlsx(records: ExperimentRecord[]): Promise<Blob> {
   if (!records.length) throw new Error("没有可导出的实验记录");
   // Yield bounded projection batches; XLSX serialization/compression uses the library's offline worker.
-  const ordered = sortResearchRecords(records), rows: ExportValue[][] = [];
+  const ordered = prepareResearchExperiments(records), rows: ExportValue[][] = [];
   for (let index = 0; index < ordered.length; index += 100) {
     await yieldToUI();
-    for (const record of ordered.slice(index, index + 100)) rows.push(...projectResearchRecord(record));
+    for (const { record, electrolysisRepeat } of ordered.slice(index, index + 100)) rows.push(...projectResearchRecord(record, electrolysisRepeat));
   }
   const groups = new Map<string, SheetData>(), total: SheetData = [header()];
   for (let index = 0; index < rows.length; index += 200) {
     await yieldToUI();
     for (const row of rows.slice(index, index + 200)) {
-      const key = String(row[27]);
+      const key = String(row[RAW_CATALYST_COLUMN]);
       if (!groups.has(key)) groups.set(key, [header()]);
       const typed = cells(row);
       total.push(typed); groups.get(key)!.push(typed);
