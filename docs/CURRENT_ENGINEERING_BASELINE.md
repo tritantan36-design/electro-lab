@@ -6,7 +6,7 @@
 
 ## 当前 RC：1.0.63 / vc64（未晋升）
 
-后续独立开发：[XLSX 材料分表交替浅色背景](XLSX_MATERIAL_SHEET_COLORS_REPORT.md)。只在不同材料数据区按绿/蓝交替，总表/辅助表/数据与计算不改；工程验证与原字节证据见报告。**下列已冻结 RC 不包含此后续修改**；新源码没有继承该 RC 的完整 Release/真机认证，不改变两版 Stable 身份。
+后续独立开发：[XLSX 材料分表内按独立电解记录交替底色](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)。每张材料表按原始永久记录 ID 首次出现顺序绿/蓝交替，同记录跨产物/平行保持同色，每表从绿开始；取代上一版跨 Sheet 交替规则，总表/辅助表/数据与计算不改。工程与真实 XLSX 证据见报告。**下列已冻结 RC 不包含此后续修改**；新源码不继承其完整 Release/真机认证，两版 Stable 身份不变。
 
 2026-10-21 [定向修复与Release RC报告](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)：最终构建源 `1e826bebc2310a5448374f630a14e449e8dcf4e3`，source `7558ccb9b8122c8e1279ca167e82efe436d88929121e1551d20007dc5ed45cfa`。Vite 8.1.6消除新增三公告；路径校验只减少重复realpath，原lstat/fsync/断言/5000ms/2 workers不减，新增11边界/竞态测试。主/fresh完整重跑及实际artifact-aware full各100文件1287测试PASS，lint/typecheck/Web/Mobile/Android Debug/旧签名通过，安全仅原braces例外重新验证后的CONDITIONAL PASS。网络EIDLETIMEOUT的原FAIL保留，不用外层exit0代替安全断言。
 

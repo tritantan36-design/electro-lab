@@ -4,20 +4,27 @@ import { resolve, relative, isAbsolute } from "node:path";
 import writeXlsxFile from "write-excel-file/browser";
 import { buildResearchWorkbook, recordsToXlsxBlob, researchAutoFilter } from "@/src/features/export/recordsExport";
 import { buildResearchExportRows } from "@/src/features/export/researchRows";
+import { researchColumnIndex } from "@/src/features/export/researchColumns";
 import { researchRecord, researchMultiProductRecord } from "./helpers/researchExportFixture";
 import { readResearchXlsx } from "./helpers/readResearchXlsx";
 
 function fixtures() {
   const a = researchMultiProductRecord("a"); a.catalystName = "A";
-  const b = researchRecord("a2", "A", -1.45);
+  a.nitriteByproduct!.signalValues = a.nitriteByproduct!.signalValues.slice(0, 1);
+  a.nitriteByproduct!.replicateResults = a.nitriteByproduct!.replicateResults!.slice(0, 1);
+  const b = structuredClone(a); b.id = "b"; b.experimentId = "TEST-b"; delete b.nitriteByproduct;
+  const c = structuredClone(b); c.id = "c"; c.experimentId = "TEST-c";
+  c.signalValues = c.signalValues!.slice(0, 1); c.inputSnapshot.signalValues = [...c.signalValues];
+  c.replicateResults = c.replicateResults!.slice(0, 1);
+  c.signalStatistics!.count = 1; c.resultSummary!.replicateCount = 1;
   const summary = researchRecord("summary", "辅助表材料");
   delete summary.signalValues; delete summary.signalValue; delete summary.replicateResults;
   delete summary.inputSnapshot.signalValues; delete summary.inputSnapshot.signalValue;
-  return [researchRecord("d", "D"), b, summary, researchRecord("c", "C"), a, researchRecord("b", "B")];
+  return [researchRecord("other-c", "C"), b, summary, researchRecord("other-b", "B"), c, a];
 }
 
 describe("material worksheet fills in actual XLSX", () => {
-  it("alternates sheets, not experiments/products/parallel rows, preserving all non-fill content", async () => {
+  it("alternates immutable records within each sheet, preserving all non-fill content", async () => {
     const records = fixtures(), before = structuredClone(records);
     const sheets = buildResearchWorkbook(buildResearchExportRows(records));
     // Pre-change layout: same writer/settings and cells, but no body fill on any sheet.
@@ -40,10 +47,14 @@ describe("material worksheet fills in actual XLSX", () => {
     if (process.env.XLSX_COLOR_BASELINE_FILE) {
       // Optional retained pre-edit bytes, in addition to the reproducible legacy layout above.
       const original = await readResearchXlsx(new Blob([readFileSync(process.env.XLSX_COLOR_BASELINE_FILE)]));
-      expect(baseline.sheets.map(({ rows, xml, formats, cellAppearance }) => ({ rows, xml, formats, cellAppearance })))
-        .toEqual(original.sheets.map(({ rows, xml, formats, cellAppearance }) => ({ rows, xml, formats, cellAppearance })));
+      const preserved = (book: typeof original) => book.sheets.map(({ name, rows, xml, formats, cellAppearance }) => ({
+        name, rows, xml: xml.replace(/ s="\d+"/g, ""), formats,
+        styles: [...cellAppearance].map(([address, style]) => [address, style.other,
+          name === "总表" || name === "仅汇总记录" || /\D1$/.test(address) ? style.fill : null]),
+      }));
+      expect(preserved(actual)).toEqual(preserved(original));
     }
-    expect(actual.sheets.map(s => s.name)).toEqual(["总表", "A", "B", "C", "D", "仅汇总记录"]);
+    expect(actual.sheets.map(s => s.name)).toEqual(["总表", "A", "B", "C", "仅汇总记录"]);
     for (const [index, sheet] of actual.sheets.entries()) {
       const previous = baseline.sheets[index];
       expect(sheet.rows).toEqual(previous.rows);
@@ -53,15 +64,21 @@ describe("material worksheet fills in actual XLSX", () => {
       for (const [address, style] of sheet.cellAppearance) {
         const old = previous.cellAppearance.get(address)!;
         expect(style.other).toBe(old.other);
-        if (index === 0 || index === 5 || /\D1$/.test(address)) {
+        if (index === 0 || index === 4 || /\D1$/.test(address)) {
           expect(style.fill).toBe(old.fill);
         } else {
-          expect(style.fill).toContain(index % 2 === 1 ? "EAF5EC" : "EAF3FA");
+          const rowNumber = Number(address.replace(/\D/g, ""));
+          const id = sheet.rows[rowNumber - 1][researchColumnIndex("recordId")];
+          expect(style.fill).toContain(id === "b" ? "EAF3FA" : "EAF5EC");
           expect(style.fill).toContain('patternType="solid"');
         }
       }
     }
-    expect(actual.sheets[1].rows.length).toBeGreaterThan(7);
+    const ownRows = actual.sheets[1].rows.slice(1);
+    expect(ownRows.map(row => row[researchColumnIndex("recordId")])).toEqual(["a", "a", "a", "b", "b", "c"]);
+    expect(ownRows.map(row => row[researchColumnIndex("detectionOrdinal")])).toEqual([1, 2, 1, 1, 2, 1]);
+    expect(ownRows.map(row => row[researchColumnIndex("product")])).toEqual(["NH₃（氨）", "NH₃（氨）", "NO₂⁻（亚硝酸根）", "NH₃（氨）", "NH₃（氨）", "NH₃（氨）"]);
+    expect(ownRows[0][researchColumnIndex("pointFE")]).toBe(ownRows[3][researchColumnIndex("pointFE")]);
     expect(records).toEqual(before);
   });
 
@@ -94,5 +111,27 @@ describe("material worksheet fills in actual XLSX", () => {
       expect(style.fill).not.toMatch(/EAF5EC|EAF3FA/);
       if (/\D1$/.test(address)) expect(style.fill).toContain("E6F0EF");
     }
+  });
+
+  it("restarts filtered records at green without condition-based merging", async () => {
+    const records = fixtures().filter(record => ["b", "c"].includes(record.id));
+    const { sheets } = await readResearchXlsx(await recordsToXlsxBlob(records));
+    expect(sheets[1].rows.slice(1).map(row => row[researchColumnIndex("recordId")])).toEqual(["b", "b", "c"]);
+    for (const address of ["A2", "AV2", "A3", "AV3"]) expect(sheets[1].cellAppearance.get(address)!.fill).toContain("EAF5EC");
+    for (const address of ["A4", "AV4"]) expect(sheets[1].cellAppearance.get(address)!.fill).toContain("EAF3FA");
+  });
+
+  it("preserves missing and duplicate permanent-ID rejection", async () => {
+    const record = researchRecord();
+    await expect(recordsToXlsxBlob([record, structuredClone(record)])).rejects.toThrow("重复记录 ID");
+    await expect(recordsToXlsxBlob([{ ...record, id: "" }])).rejects.toThrow("缺少永久记录 ID");
+  });
+
+  it("uses raw immutable IDs even when formula-safe display strings collide", async () => {
+    const a = researchRecord("=id", "A"), b = researchRecord("'=id", "A");
+    const { sheets } = await readResearchXlsx(await recordsToXlsxBlob([a, b]));
+    // '=id sorts first; both display safely as '=id, but their independent IDs must not merge.
+    expect(sheets[1].rows.slice(1).map(row => row[researchColumnIndex("recordId")])).toEqual(Array(6).fill("'=id"));
+    for (let row = 2; row <= 7; row++) expect(sheets[1].cellAppearance.get(`A${row}`)!.fill).toContain(row < 5 ? "EAF5EC" : "EAF3FA");
   });
 });

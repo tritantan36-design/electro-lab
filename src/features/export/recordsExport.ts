@@ -148,7 +148,7 @@ function sheet(name: string, data: SheetData, columns: readonly ResearchColumn[]
 }
 
 function workbookRows() {
-  const groups = new Map<string, SheetData>(), total: SheetData = [header()], summary: SheetData = [header(SUMMARY_COLUMNS)];
+  const groups = new Map<string, { data: SheetData; recordColors: Map<string, string> }>(), total: SheetData = [header()], summary: SheetData = [header(SUMMARY_COLUMNS)];
   return { groups, total, summary };
 }
 function appendWorkbookRow(book: ReturnType<typeof workbookRows>, row: ExportValue[]) {
@@ -157,21 +157,21 @@ function appendWorkbookRow(book: ReturnType<typeof workbookRows>, row: ExportVal
     return;
   }
   const key = String(row[researchColumnIndex("rawCatalyst")]);
-  if (!book.groups.has(key)) book.groups.set(key, [header()]);
+  if (!book.groups.has(key)) book.groups.set(key, { data: [header()], recordColors: new Map() });
+  const group = book.groups.get(key)!;
+  // Use the immutable raw ID before spreadsheet text escaping, not conditions or point ordinals.
+  const recordId = String(row[researchColumnIndex("recordId")]);
+  if (!group.recordColors.has(recordId)) group.recordColors.set(recordId, group.recordColors.size % 2 === 0 ? "#EAF5EC" : "#EAF3FA");
+  const backgroundColor = group.recordColors.get(recordId)!;
   const typed = cells(row);
-  book.total.push(typed); book.groups.get(key)!.push(typed);
+  book.total.push(typed);
+  // Copy every material body cell (including blanks); never mutate the total or header.
+  group.data.push(typed.map(cell => typeof cell === "object" && cell !== null ? { ...cell, backgroundColor } : cell));
 }
 function workbookSheets(book: ReturnType<typeof workbookRows>): Sheet<Blob>[] {
   const names = catalystSheetNames([...book.groups.keys()]);
   return [sheet(RECORDS_WORKSHEET_NAME, book.total),
-    ...[...book.groups.values()].map((data, index) => {
-      const backgroundColor = index % 2 === 0 ? "#EAF5EC" : "#EAF3FA";
-      // Body cells are shared with the total sheet: copy, never mutate them.
-      // Only material sheets participate; headers and auxiliary sheets keep their styles.
-      const colored = data.map((row, rowIndex) => rowIndex === 0 ? row :
-        row.map(cell => typeof cell === "object" && cell !== null ? { ...cell, backgroundColor } : cell));
-      return sheet(names[index], colored);
-    }),
+    ...[...book.groups.values()].map((group, index) => sheet(names[index], group.data)),
     ...(book.summary.length > 1 ? [sheet(SUMMARY_WORKSHEET_NAME, book.summary, SUMMARY_COLUMNS)] : [])];
 }
 export function buildResearchWorkbook(rows: ExportValue[][]): Sheet<Blob>[] {
