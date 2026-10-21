@@ -164,7 +164,14 @@ function appendWorkbookRow(book: ReturnType<typeof workbookRows>, row: ExportVal
 function workbookSheets(book: ReturnType<typeof workbookRows>): Sheet<Blob>[] {
   const names = catalystSheetNames([...book.groups.keys()]);
   return [sheet(RECORDS_WORKSHEET_NAME, book.total),
-    ...[...book.groups.values()].map((data, index) => sheet(names[index], data)),
+    ...[...book.groups.values()].map((data, index) => {
+      const backgroundColor = index % 2 === 0 ? "#EAF5EC" : "#EAF3FA";
+      // Body cells are shared with the total sheet: copy, never mutate them.
+      // Only material sheets participate; headers and auxiliary sheets keep their styles.
+      const colored = data.map((row, rowIndex) => rowIndex === 0 ? row :
+        row.map(cell => typeof cell === "object" && cell !== null ? { ...cell, backgroundColor } : cell));
+      return sheet(names[index], colored);
+    }),
     ...(book.summary.length > 1 ? [sheet(SUMMARY_WORKSHEET_NAME, book.summary, SUMMARY_COLUMNS)] : [])];
 }
 export function buildResearchWorkbook(rows: ExportValue[][]): Sheet<Blob>[] {

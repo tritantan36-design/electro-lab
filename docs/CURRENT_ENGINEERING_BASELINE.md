@@ -6,6 +6,8 @@
 
 ## 当前 RC：1.0.63 / vc64（未晋升）
 
+后续独立开发：[XLSX 材料分表交替浅色背景](XLSX_MATERIAL_SHEET_COLORS_REPORT.md)。只在不同材料数据区按绿/蓝交替，总表/辅助表/数据与计算不改；工程验证与原字节证据见报告。**下列已冻结 RC 不包含此后续修改**；新源码没有继承该 RC 的完整 Release/真机认证，不改变两版 Stable 身份。
+
 2026-10-21 [定向修复与Release RC报告](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)：最终构建源 `1e826bebc2310a5448374f630a14e449e8dcf4e3`，source `7558ccb9b8122c8e1279ca167e82efe436d88929121e1551d20007dc5ed45cfa`。Vite 8.1.6消除新增三公告；路径校验只减少重复realpath，原lstat/fsync/断言/5000ms/2 workers不减，新增11边界/竞态测试。主/fresh完整重跑及实际artifact-aware full各100文件1287测试PASS，lint/typecheck/Web/Mobile/Android Debug/旧签名通过，安全仅原braces例外重新验证后的CONDITIONAL PASS。网络EIDLETIMEOUT的原FAIL保留，不用外层exit0代替安全断言。
 
 已签名非debuggable Release RC SHA256 `161b9a6de9cfd357e63ab8dbc80526c188ac0d876a677d81881e85125e4701df`，正式收录于统一APK目录。**exact真机验收PENDING，未晋升Stable**；当前/上一版Stable仍为下方原1.0.62/1.0.61。原单次超时的瞬时外因尚未确定，不能宣称未来永不复现。本页下方较早“未新增Release/未收录”语句均限于各自当时跟进，不覆盖本段最新RC状态。102保护路径仅3个授权RC派生索引更新，其他99不变；原证据/Stable原包和政策不变。
