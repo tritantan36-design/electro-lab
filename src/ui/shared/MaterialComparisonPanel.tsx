@@ -117,9 +117,8 @@ export function MaterialComparisonPanel({
               aria-label={`材料 ${side.toUpperCase()}：${material.material}`}
               onClick={() => setOpenSheet(side)}
             >
-              <i className="material-comparison-dot" aria-hidden="true" />
               <span className="material-comparison-select-copy">
-                <small>材料 {side.toUpperCase()}</small>
+                <small><i className="material-comparison-dot" aria-hidden="true" />材料 {side.toUpperCase()}</small>
                 <strong title={material.material}>{material.material}</strong>
               </span>
               <ChevronDown size={16} aria-hidden="true" />
@@ -159,7 +158,7 @@ export function MaterialComparisonPanel({
         {(["a", "b"] as const).map((side) => {
           const material = side === "a" ? materialA : materialB;
           return <button key={side} type="button" role="tab" id={`${tabsId}-${side}`}
-            className={`material-comparison-history-tab series-${side}`}
+            className="material-comparison-history-tab"
             aria-selected={activeSide === side} aria-controls={`${tabsId}-panel`}
             tabIndex={activeSide === side ? 0 : -1} aria-label={material.material} title={material.material}
             onClick={() => onSelectHistory(side)}
@@ -170,7 +169,7 @@ export function MaterialComparisonPanel({
               onSelectHistory(next);
               event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next === "a" ? 0 : 1]?.focus();
             }}>
-            <i className="material-comparison-dot" aria-hidden="true" /><span>{material.material}</span>
+            <span>{material.material}</span>
           </button>;
         })}
       </div>
@@ -194,6 +193,8 @@ export function MaterialComparisonPanel({
       {openSheet ? (
         <SingleSelectSheet
           title={`选择材料 ${openSheet.toUpperCase()}`}
+          rowClassName="material-comparison-option"
+          copyClassName="material-comparison-option-copy"
           options={optionsFor(openSheet)}
           value={openSheet === "a" ? materialA.material : materialB.material}
           onSelect={(material) => onChange(openSheet, material)}

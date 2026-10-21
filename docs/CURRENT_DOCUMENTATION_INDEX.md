@@ -11,6 +11,7 @@
 | 最新工程说明与未完成事项 | [CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md) |
 | 当前洞察历史/图表UI跟进 | [材料历史Tabs、共用逐电位详情与FE图实测](MATERIAL_COMPARISON_HISTORY_TABS_POLISH_REPORT.md)；只读呈现，不继承Stable真机验收 |
 | 材料对比审计修复 | [参比保护、未入图记录入口及每次运行证据保留](MATERIAL_COMPARISON_AUDIT_REMEDIATION_REPORT.md)；原审计反例不改写，非新Release认证 |
+| 材料对比控件精修 | [双行选材卡、紧凑历史Tab及图例删除Stop项](MATERIAL_COMPARISON_SELECTOR_TABS_UI_POLISH_REPORT.md)；图表/统计不改，真机待验 |
 | Development Friction 最终结论 | [F01–F13逐项审计、五类流程与剩余事项](DEVELOPMENT_FRICTION_FINAL_AUDIT.md)：6 RESOLVED / 7 PARTIAL；不是全部解决或新Release认证 |
 | 后续npm日志保留修复 | [受管入口、原字节归档与真实npm回归](NPM_LOG_RETENTION_REPAIR_REPORT.md)；原2份2107 bytes仍RETENTION FAIL，旧receipt不重写 |
 | XLSX科研导出 | [原始点映射调查](RAW_POINT_EXPORT_MAPPING.md)、[实现与验证报告](XLSX_RESEARCH_EXPORT_IMPLEMENTATION_REPORT.md)；不继承Stable验收 |

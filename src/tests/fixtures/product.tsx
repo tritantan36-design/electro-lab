@@ -33,6 +33,13 @@ if (new URLSearchParams(location.search).has("hierarchyUi")) {
   third.potentialV = third.inputSnapshot.potentialV = -1.4;
   await db.experimentRecords.bulkPut([second, third, insightFixture("hierarchy-long-material", 35, "KOH", "new 3-1 BiCe-CNT 长材料名称用于窄屏验收")]);
 }
+if (new URLSearchParams(location.search).has("comparisonPolishNames")) {
+  await db.experimentRecords.bulkPut([
+    "铋铈复合碳纳米管催化剂超长中文名称用于双行验收",
+    "BiCeCNTUnbrokenCatalystNameForTwoLineResponsiveAcceptance",
+    "new 3-1 BiCe-CNT 长材料名称混合文字用于双行验收",
+  ].map((name, index) => insightFixture(`polish-name-${index}`, 10 + index * 30, "KOH", name)));
+}
 if (new URLSearchParams(location.search).has("comparisonSingle")) {
   const all = await db.experimentRecords.toArray();
   await db.experimentRecords.clear();

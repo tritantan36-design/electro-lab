@@ -62,9 +62,12 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     const legend = await card.locator(".material-comparison-legend-item").allTextContents();
     expect(legend).toEqual(["材料 A · A", "材料 B · B"]);
     const legendColors = await card.locator(".material-comparison-legend-item .material-comparison-dot").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
-    const toggleColors = await card.locator(".material-comparison-history-tab .material-comparison-dot").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
+    const selectorColors = await card.locator(".material-comparison-select .material-comparison-dot").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
+    const pointColors = await card.locator(".recharts-scatter").evaluateAll(groups => groups.map(group => getComputedStyle(group.querySelector("circle")!).fill));
     expect(new Set(legendColors).size).toBe(2);
-    expect(toggleColors).toEqual(legendColors);
+    expect(selectorColors).toEqual(legendColors);
+    expect(selectorColors).toEqual(pointColors);
+    expect(await card.getByRole("tab").locator(".material-comparison-dot").count()).toBe(0);
     expect(await card.textContent()).not.toContain("图表每个电位显示");
     expect(await card.getByRole("tablist").count()).toBe(1);
     expect(await card.getByRole("tabpanel").count()).toBe(1);
@@ -287,6 +290,95 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
       expect(await chart.locator(".recharts-tooltip-wrapper").textContent()).toContain("115.55");
     }
     writeBrowserEvidence(evidence, "chart-geometry.json", JSON.stringify(measurements, null, 2) + "\n");
+  });
+
+  it("polishes selectors and history tabs without losing series identity, two-line names or readable inactive controls", async () => {
+    const card = await openAllMaterials("hierarchyUi=1&comparisonPolishNames=1");
+    const names = ["铋铈复合碳纳米管催化剂超长中文名称用于双行验收",
+      "BiCeCNTUnbrokenCatalystNameForTwoLineResponsiveAcceptance",
+      "new 3-1 BiCe-CNT 长材料名称混合文字用于双行验收"];
+    const measurements: unknown[] = [];
+    for (let pair = 0; pair < names.length; pair++) {
+      await page.setViewportSize({ width: 320, height: 900 });
+      const aName = names[pair], bName = names[(pair + 1) % names.length];
+      for (const [side, name] of [[1, bName], [0, aName]] as const) {
+        await card.locator(".material-comparison-select").nth(side).click();
+        const sheet = page.getByRole("dialog", { name: `选择材料 ${side === 0 ? "A" : "B"}` });
+        await sheet.locator(".select-row strong").evaluateAll(nodes => nodes.forEach(node => { (node as HTMLElement).style.fontSize = "18.75px"; }));
+        const option = sheet.getByRole("button").filter({ hasText: name });
+        expect(await option.textContent()).toContain(name);
+        const optionGeometry = await option.evaluate(button => {
+          const text = button.querySelector("strong")!, range = document.createRange(); range.selectNodeContents(text);
+          const bounds = button.getBoundingClientRect();
+          return { right: bounds.right, left: bounds.left, textRects: [...range.getClientRects()].map(rect => ({ left: rect.left, right: rect.right })) };
+        });
+        expect(optionGeometry.textRects.every(rect => rect.left >= optionGeometry.left && rect.right <= optionGeometry.right), "full material name must remain readable inside Sheet row").toBe(true);
+        await option.click();
+      }
+      for (const theme of ["light", "dark"]) for (const scale of [1, 1.25]) {
+        await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await card.evaluate((element, factor) => {
+          element.querySelectorAll<HTMLElement>(".material-comparison-select small").forEach(node => node.style.fontSize = `${11 * factor}px`);
+          element.querySelectorAll<HTMLElement>(".material-comparison-select strong, .material-comparison-history-tab").forEach(node => node.style.fontSize = `${13 * factor}px`);
+        }, scale);
+        for (const width of [320, 375, 430]) {
+          await page.setViewportSize({ width, height: 900 }); await settle();
+          const result = await card.evaluate(element => {
+            const box = (node: Element) => { const b = node.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }; };
+            const readable = (node: Element) => { const s = getComputedStyle(node), b = box(node); return { ...b, clamp: s.webkitLineClamp,
+              fontSize: parseFloat(s.fontSize), lineHeight: parseFloat(s.lineHeight), whiteSpace: s.whiteSpace, color: s.color,
+              background: s.backgroundColor, weight: Number(s.fontWeight), border: s.borderColor }; };
+            return { selectors: [...element.querySelectorAll(".material-comparison-select")].map(readable),
+              selectorNames: [...element.querySelectorAll(".material-comparison-select strong")].map(readable),
+              tabs: [...element.querySelectorAll('[role="tab"]')].map(readable), tabNames: [...element.querySelectorAll('[role="tab"] > span')].map(readable),
+              inactive: readable(element.querySelector('[role="tab"][aria-selected="false"]')!),
+              strip: readable(element.querySelector('[role="tablist"]')!),
+              selected: readable(element.querySelector('[role="tab"][aria-selected="true"]')!),
+              pointColors: ["a", "b"].map(side => getComputedStyle(element.querySelector(`circle[fill="var(--series-${side})"]`)!).fill),
+              dots: [...element.querySelectorAll(".material-comparison-select .material-comparison-dot")].map(node => getComputedStyle(node).backgroundColor) };
+          });
+          measurements.push({ pair, theme, scale, width, result });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+          expect(result.selectors[0].right).toBeLessThanOrEqual(result.selectors[1].left);
+          for (const [index, name] of result.selectorNames.entries()) {
+            expect(name.clamp).toBe("2"); expect(name.whiteSpace).toBe("normal");
+            expect(name.height).toBeLessThanOrEqual(name.lineHeight * 2 + 1);
+            expect(name.width).toBeGreaterThan(result.selectors[index].width - 56);
+            expect(name.right).toBeLessThanOrEqual(result.selectors[index].right);
+            expect(name.bottom).toBeLessThanOrEqual(result.selectors[index].bottom);
+          }
+          expect(result.tabs.every(tab => tab.height >= 44)).toBe(true);
+          expect(result.dots).toEqual(result.pointColors);
+          expect(Math.abs(result.tabs[0].width - result.tabs[1].width)).toBeLessThan(1);
+          expect(result.tabNames.every(name => name.clamp === "2" && name.height <= name.lineHeight * 2 + 1)).toBe(true);
+          const luminance = (color: string) => { const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(value => {
+            const c = Number(value) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+          }); return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722; };
+          const l1 = luminance(result.inactive.color), l2 = luminance(result.strip.background);
+          expect((Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05)).toBeGreaterThanOrEqual(4.5);
+          expect(result.selected.background).not.toBe(result.inactive.background);
+          // Deletion subitem STOP: existing Tooltip has no material name and cannot be changed in this task.
+          expect(await card.locator(".material-comparison-legend").count()).toBe(1);
+          expect(await card.locator(".material-comparison-legend").textContent()).toContain(aName);
+          expect(await card.locator(".material-comparison-legend").textContent()).toContain(bName);
+          expect(await card.getByRole("tab").locator(".material-comparison-dot").count()).toBe(0);
+          expect(await card.locator(".material-comparison-chart").getAttribute("aria-label")).toContain(aName);
+          expect(await card.locator(".material-comparison-chart").getAttribute("aria-label")).toContain(bName);
+          if (width === 320) await card.screenshot({ path: shotPath(`controls-${pair}-${theme}-${scale}.png`) });
+        }
+      }
+      expect(await card.getByRole("tab").allTextContents()).toEqual([aName, bName]);
+      const seriesBefore = await card.locator(".material-comparison-chart circle").evaluateAll(nodes => nodes.map(node => [node.getAttribute("cx"), node.getAttribute("cy"), node.getAttribute("fill")]));
+      const selectorsBefore = await card.locator(".material-comparison-select").allTextContents();
+      await card.getByRole("tab", { name: bName, exact: true }).click();
+      expect(await card.locator(".material-comparison-select").allTextContents()).toEqual(selectorsBefore);
+      expect(await card.locator(".material-comparison-chart circle").evaluateAll(nodes => nodes.map(node => [node.getAttribute("cx"), node.getAttribute("cy"), node.getAttribute("fill")]))).toEqual(seriesBefore);
+      await card.locator('.material-comparison-chart circle[fill="var(--series-b)"]').last().hover();
+      await card.locator(".recharts-tooltip-wrapper").waitFor({ state: "visible" });
+      await expect.poll(() => card.locator(".recharts-tooltip-wrapper").textContent()).toContain(String(10 + ((pair + 1) % names.length) * 30));
+      expect(await card.locator(".material-comparison-legend-item").nth(1).textContent()).toContain(bName);
+    }
+    writeBrowserEvidence(evidence, "controls-geometry.json", JSON.stringify(measurements, null, 2) + "\n");
   });
 
   it("shows explicit empty states for one material and for incompatible saved products", async () => {
