@@ -9,8 +9,8 @@
 | 用途 | 入口 |
 | --- | --- |
 | 最新工程说明与未完成事项 | [CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md) |
-| XLSX 材料分表底色（修订） | [每表内按独立记录绿/蓝交替、真实 XLSX 回读与保护核验](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)；取代跨材料 Sheet 交替，未进入冻结 RC / Stable |
-| 1.0.63 / vc64 RC准备 | [安全/生命周期修复与签名Release RC验证](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)；exact真机待验、未晋升；[上一轮FAIL原记录](RELEASE_PREPARATION_1_0_63_VC64_REPORT.md)保留 |
+| XLSX 材料分表底色（修订） | [每表内按独立记录绿/蓝交替与真实回读](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)；已纳入最新RC，exact真机待验、未晋升Stable |
+| 1.0.63 / vc64 最新RC/验收 | [包含最新XLSX的exact候选与真机验收清单](RELEASE_CANDIDATE_1_0_63_VC64_LATEST_XLSX_REPORT.md)；6daecec8…待验、未晋升；[旧候选及修复](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)、[早期FAIL](RELEASE_PREPARATION_1_0_63_VC64_REPORT.md)均保留 |
 | 当前洞察历史/图表UI跟进 | [材料历史Tabs、共用逐电位详情与FE图实测](MATERIAL_COMPARISON_HISTORY_TABS_POLISH_REPORT.md)；只读呈现，不继承Stable真机验收 |
 | 材料对比审计修复 | [参比保护、未入图记录入口及每次运行证据保留](MATERIAL_COMPARISON_AUDIT_REMEDIATION_REPORT.md)；原审计反例不改写，非新Release认证 |
 | 材料对比控件精修 | [双行选材卡、紧凑历史Tab及图例删除Stop项](MATERIAL_COMPARISON_SELECTOR_TABS_UI_POLISH_REPORT.md)；图表/统计不改，真机待验 |

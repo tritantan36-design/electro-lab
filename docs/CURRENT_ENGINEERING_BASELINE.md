@@ -6,11 +6,11 @@
 
 ## 当前 RC：1.0.63 / vc64（未晋升）
 
-后续独立开发：[XLSX 材料分表内按独立电解记录交替底色](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)。每张材料表按原始永久记录 ID 首次出现顺序绿/蓝交替，同记录跨产物/平行保持同色，每表从绿开始；取代上一版跨 Sheet 交替规则，总表/辅助表/数据与计算不改。工程与真实 XLSX 证据见报告。**下列已冻结 RC 不包含此后续修改**；新源码不继承其完整 Release/真机认证，两版 Stable 身份不变。
+2026-10-21 [最新源码候选与 exact 验收入口](RELEASE_CANDIDATE_1_0_63_VC64_LATEST_XLSX_REPORT.md)：构建源 `85c13af5b0d706107e3774c686f6718f8924daf2`，source `9a937c7b4ddf37639d90f99287bdde48aa24e01071d2ab2625e6e7148fd2033b`。已纳入[按独立记录交替底色](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)，每材料从绿色开始，同记录跨产物/平行同色，总表/辅助表不改；不再使用跨 Sheet 交替规则。
 
-2026-10-21 [定向修复与Release RC报告](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)：最终构建源 `1e826bebc2310a5448374f630a14e449e8dcf4e3`，source `7558ccb9b8122c8e1279ca167e82efe436d88929121e1551d20007dc5ed45cfa`。Vite 8.1.6消除新增三公告；路径校验只减少重复realpath，原lstat/fsync/断言/5000ms/2 workers不减，新增11边界/竞态测试。主/fresh完整重跑及实际artifact-aware full各100文件1287测试PASS，lint/typecheck/Web/Mobile/Android Debug/旧签名通过，安全仅原braces例外重新验证后的CONDITIONAL PASS。网络EIDLETIMEOUT的原FAIL保留，不用外层exit0代替安全断言。
+新 exact Release RC SHA256 `6daecec8a0f4cc2ee0b341caf6d683017ba3e37f7a3fe008b706fc18fde38130`：主/fresh/实际artifact-aware full各101文件1294测试及工程门PASS，旧签名、manifest/原始provenance/native校验PASS；当前安全只原braces例外重新验证后的CONDITIONAL PASS。首次1个30000ms浏览器超时、registry TLS错误和fresh未完成证据保留，原时限/并发不变；一次超时外因未确定，不宣称已根治。
 
-已签名非debuggable Release RC SHA256 `161b9a6de9cfd357e63ab8dbc80526c188ac0d876a677d81881e85125e4701df`，正式收录于统一APK目录。**exact真机验收PENDING，未晋升Stable**；当前/上一版Stable仍为下方原1.0.62/1.0.61。原单次超时的瞬时外因尚未确定，不能宣称未来永不复现。本页下方较早“未新增Release/未收录”语句均限于各自当时跟进，不覆盖本段最新RC状态。102保护路径仅3个授权RC派生索引更新，其他99不变；原证据/Stable原包和政策不变。
+已通过现行工具收录，**现在等待Owner对本exact包真机验收，未晋升Stable**。Current/Previous仍为下方原1.0.62/1.0.61；102保护项仅3个RC派生索引更新，其他99不变。前一候选 `161b9a6de9cfd357e63ab8dbc80526c188ac0d876a677d81881e85125e4701df` 及[定向修复报告](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)原样保留，不替代本次验收。本页下方各轮旧状态仅限当时事实，不覆盖本段新候选；Offline Recovery仍PENDING / NOT VERIFIED。
 
 ## 保留的 Phase5 工程验证身份（历史，不是原 APK 来源）
 
