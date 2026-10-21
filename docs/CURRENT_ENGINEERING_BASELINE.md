@@ -4,13 +4,13 @@
 [F01–F13 最终审计](DEVELOPMENT_FRICTION_FINAL_AUDIT.md)：6 RESOLVED / 7 PARTIAL，不宣称全部解决。
 旧状态保留于[历史快照](HISTORICAL_CURRENT_ENGINEERING_BASELINE_THROUGH_PHASE_5.md)，不自动恢复旧任务。
 
-## 当前 RC：1.0.63 / vc64（未晋升）
+## 当前 Local Stable：1.0.63 / vc64
 
 2026-10-21 [最新源码候选与 exact 验收入口](RELEASE_CANDIDATE_1_0_63_VC64_LATEST_XLSX_REPORT.md)：构建源 `85c13af5b0d706107e3774c686f6718f8924daf2`，source `9a937c7b4ddf37639d90f99287bdde48aa24e01071d2ab2625e6e7148fd2033b`。已纳入[按独立记录交替底色](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)，每材料从绿色开始，同记录跨产物/平行同色，总表/辅助表不改；不再使用跨 Sheet 交替规则。
 
 新 exact Release RC SHA256 `6daecec8a0f4cc2ee0b341caf6d683017ba3e37f7a3fe008b706fc18fde38130`：主/fresh/实际artifact-aware full各101文件1294测试及工程门PASS，旧签名、manifest/原始provenance/native校验PASS；当前安全只原braces例外重新验证后的CONDITIONAL PASS。首次1个30000ms浏览器超时、registry TLS错误和fresh未完成证据保留，原时限/并发不变；一次超时外因未确定，不宣称已根治。
 
-已通过现行工具收录，**现在等待Owner对本exact包真机验收，未晋升Stable**。Current/Previous仍为下方原1.0.62/1.0.61；102保护项仅3个RC派生索引更新，其他99不变。前一候选 `161b9a6de9cfd357e63ab8dbc80526c188ac0d876a677d81881e85125e4701df` 及[定向修复报告](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)原样保留，不替代本次验收。本页下方各轮旧状态仅限当时事实，不覆盖本段新候选；Offline Recovery仍PENDING / NOT VERIFIED。
+Owner 已回复“此包人工验收 PASS”，仅绑定上述 exact SHA。[验收记录](EXACT_APK_DEVICE_ACCEPTANCE_1_0_63_VC64.md)及[现行 lifecycle 晋升报告](STABLE_PROMOTION_1_0_63_VC64_REPORT.md)：Current 1.0.63/vc64，Previous 1.0.62/vc63；无 rebuild/resign。原包移动到唯一 Stable archive，原 RC metadata/provenance 不改；1.0.61 转 retired historical 但二进制未删。此次102保护项中仅 authority/4个派生索引共5项按sealed计划更新，其余97不变，LATEST_DEBUG未变。apply当前live/fresh安全仍原例外CONDITIONAL PASS，generation/mirrors/native/验收绑定复核PASS。前一候选 `161b9a6d…` 及所有旧报告保留；本页下方旧待验/未晋升文字均限于各轮当时事实，不覆盖此最新身份。Offline Recovery仍PENDING / NOT VERIFIED。
 
 ## 保留的 Phase5 工程验证身份（历史，不是原 APK 来源）
 
@@ -57,19 +57,19 @@ Engineering closeout commit: `5e1e3bc67deff11e1f16faecfa522a38d68eaea1`
 当前洞察UI跟进见[材料历史Tabs与FE图布局报告](MATERIAL_COMPARISON_HISTORY_TABS_POLISH_REPORT.md)。全部材料历史由双展开入口收敛为单面板Tabs，与单材料复用逐电位详情；两张FE–电位图统一响应式布局。源码digest `db2d2e9651f3cb2810bcfad608c926b7a93393dc2b56d3ba123eb30ccca3c52b`；98文件1263测试、lint/typecheck/Web/Mobile/Android Debug通过，102当前保护文件与两版原Stable不变。该限定源码验证不替换上方历史工程身份或下方Stable来源，不表示新增Release/fresh安全/真机认证；未收录新Debug交付，真机PENDING。
 
 <!-- stable-current:start -->
-Current Local Stable: **1.0.62 / vc63**
-APK SHA256: `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590`
-Original build commit: `033a9fc77dc34a979d02df072bb95fde47977590`
-Original build source: `8bd564c5a0902d83a26b561d1de79977265b3acc7f856fa1fbaa5bc01dcfde66`
+Current Local Stable: **1.0.63 / vc64**
+APK SHA256: `6daecec8a0f4cc2ee0b341caf6d683017ba3e37f7a3fe008b706fc18fde38130`
+Original build commit: `85c13af5b0d706107e3774c686f6718f8924daf2`
+Original build source: `9a937c7b4ddf37639d90f99287bdde48aa24e01071d2ab2625e6e7148fd2033b`
 <!-- stable-current:end -->
 
 <!-- stable-previous:start -->
-Previous Local Stable: **1.0.61 / vc62**
-APK SHA256: `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`
+Previous Local Stable: **1.0.62 / vc63**
+APK SHA256: `532e754db47d371028a6d844f9ef6daa5c1beafb0edefac285e424f8ea13c590`
 <!-- stable-previous:end -->
 
-[Current验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_62_VC63.md)/[晋升](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)、
-[Previous验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)/[晋升](STABLE_PROMOTION_1_0_61_VC62_REPORT.md)只绑定各自exact原包。
+[Current验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_63_VC64.md)/[晋升](STABLE_PROMOTION_1_0_63_VC64_REPORT.md)、
+[Previous验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_62_VC63.md)/[晋升](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)只绑定各自exact原包。
 [交付入口](../outputs/apk/INDEX.md)及LATEST_STABLE/generation是派生镜像。新工程源码没有继承旧包验收；旧签名延续，新RSA不启用。
 
 ## 当前边界与剩余事项
@@ -87,13 +87,13 @@ APK SHA256: `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`
 | 历史二进制 | 17条仍FAIL / NOT REVERIFIED；本轮未重跑全库history，不阻有效目标的独立开发 |
 | npm日志保留机制 | **已修复，按Owner授权精确提交**：每运行隔离与原字节/hash归档；92文件1186测试、lint/typecheck通过，使用 `node scripts/npm-run.mjs -- ...`；裸npm兜底日志不是永久证据，见[修复报告](NPM_LOG_RETENTION_REPAIR_REPORT.md) |
 | 历史日志保留偏差 | 原2份2107 bytes缺件继续RETENTION FAIL / NOT RECOVERED；旧审计receipt不变，不因新机制通过追改为PASS，102发布保护集不受影响 |
-| 当前工程源码的Release/真机状态 | **1.0.63/vc64 signed Release RC及artifact-aware完整验证已完成；exact真机 PENDING / NOT EXECUTED，未晋升Stable**。参见页首最新RC；不能继承旧Debug或Stable exact APK验收 |
-| 新源码真机 / 远程Linux CI | PENDING / NOT EXECUTED；已配置workflow、本机fresh和旧exact验收均不能替代 |
+| 当前工程源码的Release/真机状态 | **1.0.63/vc64 exact签名APK经Owner总体真机PASS并晋升Local Stable**，仅绑定6daecec8…；未提供的设备/逐项数据不补写，后续源码修改不继承验收 |
+| 后续新源码真机 / 远程Linux CI | 后续任何新源码需另行验证；远程Linux CI仍PENDING / NOT EXECUTED，本机fresh及本包Owner验收均不能替代 |
 | A08/A10、A09、A11 | 维持原收口；相关修改维护行为保护；正常规模性能重构仍DEFERRED / NOT JUSTIFIED |
 
 Offline recovery: **PENDING / NOT VERIFIED**
 
-Public / immutable distribution未认证；现行安全例外/失效条件不变。日志修复之后的XLSX变更仅涉及只读数据导出与相应入口/测试/文档；无新增历史清理、Release重建/重签、版本/科学计算/数据/schema/依赖/政策修改、晋升、tag/push或公开分发。
+Public / immutable distribution未认证；现行安全例外/失效条件不变。此前XLSX只读导出及入口已纳入本exact Stable。本轮仅按Owner验收晋升同一原包、更新权威和文档；无新增清理、APK rebuild/resign、版本/科学计算/数据/schema/依赖/政策修改、tag/push或公开分发。
 
 ## 日常入口
 

@@ -9,8 +9,8 @@
 | 用途 | 入口 |
 | --- | --- |
 | 最新工程说明与未完成事项 | [CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md) |
-| XLSX 材料分表底色（修订） | [每表内按独立记录绿/蓝交替与真实回读](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)；已纳入最新RC，exact真机待验、未晋升Stable |
-| 1.0.63 / vc64 最新RC/验收 | [包含最新XLSX的exact候选与真机验收清单](RELEASE_CANDIDATE_1_0_63_VC64_LATEST_XLSX_REPORT.md)；6daecec8…待验、未晋升；[旧候选及修复](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)、[早期FAIL](RELEASE_PREPARATION_1_0_63_VC64_REPORT.md)均保留 |
+| XLSX 材料分表底色（修订） | [每表内按独立记录绿/蓝交替与真实回读](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)；已纳入exact验收通过的1.0.63 Local Stable |
+| 1.0.63 / vc64 Stable | [exact人工验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_63_VC64.md)、[lifecycle晋升与原包保护](STABLE_PROMOTION_1_0_63_VC64_REPORT.md)；6daecec8…，无rebuild/resign；[构建时RC证据](RELEASE_CANDIDATE_1_0_63_VC64_LATEST_XLSX_REPORT.md)、[旧候选修复](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)、[早期FAIL](RELEASE_PREPARATION_1_0_63_VC64_REPORT.md)均保留 |
 | 当前洞察历史/图表UI跟进 | [材料历史Tabs、共用逐电位详情与FE图实测](MATERIAL_COMPARISON_HISTORY_TABS_POLISH_REPORT.md)；只读呈现，不继承Stable真机验收 |
 | 材料对比审计修复 | [参比保护、未入图记录入口及每次运行证据保留](MATERIAL_COMPARISON_AUDIT_REMEDIATION_REPORT.md)；原审计反例不改写，非新Release认证 |
 | 材料对比控件精修 | [双行选材卡、紧凑历史Tab及图例删除Stop项](MATERIAL_COMPARISON_SELECTOR_TABS_UI_POLISH_REPORT.md)；图表/统计不改，真机待验 |
@@ -26,8 +26,8 @@
 | 开发与冻结产物任务 | [task profiles](RELEASE_TASK_PROFILES.md)、[lifecycle](RELEASE_LIFECYCLE.md) |
 | 唯一Current Local Stable机器权威 | [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json)，版本/hash/previous角色以此为准 |
 | 查找APK/交付 | [统一入口](../outputs/apk/INDEX.md)、[交付规则](APK_DELIVERY_RULES.md) |
-| Current exact验收/晋升证据 | [1.0.62验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_62_VC63.md)、[1.0.62晋升](STABLE_PROMOTION_1_0_62_VC63_REPORT.md) |
-| Previous exact证据 | [1.0.61验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_61_VC62_UI_REFRESH.md)、[1.0.61晋升](STABLE_PROMOTION_1_0_61_VC62_REPORT.md) |
+| Current exact验收/晋升证据 | [1.0.63验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_63_VC64.md)、[1.0.63晋升](STABLE_PROMOTION_1_0_63_VC64_REPORT.md) |
+| Previous exact证据 | [1.0.62验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_62_VC63.md)、[1.0.62晋升](STABLE_PROMOTION_1_0_62_VC63_REPORT.md)；1.0.61已转retired历史，原包/证据未删 |
 | 保留/清理规则 | [retention](PROJECT_FILE_RETENTION_POLICY.md)；仅S05–S11已按精确授权执行，其他候选不等于删除授权 |
 | 发布/签名/安全 | [治理](RELEASE_GOVERNANCE.md)、[签名](RELEASE_SIGNING_SETUP.md)、[standing decision](BRACES_STANDING_VERIFIED_BACKPORT_EXCEPTION_DECISION.md)；不是audit clean或新认证 |
 

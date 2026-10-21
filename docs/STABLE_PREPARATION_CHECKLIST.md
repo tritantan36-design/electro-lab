@@ -1,5 +1,20 @@
 # Stable preparation checklist
 
+## Current Local Stable — 1.0.63 / vc64 — 2026-10-21
+
+**STABLE PROMOTION PASS / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / LOCAL STABLE BASELINE READY.**
+见[验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_63_VC64.md)、[晋升](STABLE_PROMOTION_1_0_63_VC64_REPORT.md)和唯一[authority](LOCAL_STABLE_AUTHORITY.json)。下方所有旧 current/RC/pending 段落均为当时历史，不覆盖本节。
+
+- [x] Owner“此包人工验收 PASS”仅绑定 exact `6daecec8a0f4cc2ee0b341caf6d683017ba3e37f7a3fe008b706fc18fde38130`，不虚构设备或逐项 PASS。
+- [x] 原始manifest/provenance不改；同一原包归入canonical archive，无APK rebuild/resign/版本变更。
+- [x] 原构建main/fresh/artifact-aware full各101文件1294测试及工程门PASS；本次lifecycle apply再执行当前live/fresh安全，仅原例外CONDITIONAL PASS，非audit clean。
+- [x] 现行plan/prepare/apply DONE；Current 1.0.63/vc64，Previous 1.0.62/vc63；authority/LATEST_STABLE/generation/native/owner绑定一致。
+- [x] 原102保护项中97不变，5个authority/派生索引按sealed计划更新；LATEST_DEBUG/旧Stable及RC证据不改；1.0.61二进制保留，无额外清理。
+- [ ] Offline recovery PENDING / NOT VERIFIED；public/immutable readiness未认证。
+- [ ] 无tag/push/GitHub Release/公开分发，后续须单独授权。
+
+## Historical checklist below — NOT CURRENT AUTHORITY
+
 ## Current Local Stable — 1.0.62 / vc63 — 2026-10-18
 
 **STABLE PROMOTION PASS / EXACT-ARTIFACT DEVICE ACCEPTANCE PASS / LOCAL ARCHIVE COMPLETE.**
