@@ -40,6 +40,8 @@ Engineering closeout commit: `5e1e3bc67deff11e1f16faecfa522a38d68eaea1`
 
 ## Current / Previous Local Stable
 
+2026-10-21 发布准备：[1.0.63 / vc64 RC报告](RELEASE_PREPARATION_1_0_63_VC64_REPORT.md)。Owner授权版本单文件提交`afb037ce214677669d0b214cfb539065cc78d0f8`，源码digest `6b861ec16fea923a060c1b8134ecd52241ed677d8d7009426e36401ffb92e6e6`。主1276测试/lint/typecheck/Web/Mobile/Android Debug通过；fresh全量1275 PASS/1生命周期测试5000ms超时，单独71项复跑PASS不能代替full FAIL。主/fresh当前安全均因Vite新增3公告FAIL CLOSED，原braces例外不适用新图。**BLOCKED / NO RELEASE RC**；无assembleRelease、manifest、重签、收录或晋升。102保护项中仅授权appMeta改变，其他101项及原Stable/交付索引不变。下一步须另行授权定向安全修复与超时根因调查，不提高timeout、不扩例外；修复后重启clean主/fresh完整门。
+
 2026-10-21 限定UI跟进：[性能对比选材卡与历史Tab](MATERIAL_COMPARISON_SELECTOR_TABS_UI_POLISH_REPORT.md)。顶部色点归入A/B标签、名称最多两行，历史Tab去重复色点并提高未选中对比度；材料选择浮层局部修复长英文换行。图例删除因Tooltip缺少材料名且本轮禁止改Tooltip，按Stop条件暂缓。源码digest `3fd2ca87c6e90799eff16046b24b97f098982fb432a16241f6d9f1bd3128ed50`；99文件1276测试、专项35项、lint/typecheck/Web/Mobile/Android Debug及10项文档检查PASS，102保护/原两版Stable/图表数据及工具链源文件不变。构建provenance如实记录提交前dirty差异，提交后只复核同一digest；没有新Release、fresh安全、真机验收或Stable认证，未收录新APK。原历史缺件与Offline recovery状态不变。
 
 材料对比后续[审计修复](MATERIAL_COMPARISON_AUDIT_REMEDIATION_REPORT.md)：参比不一致/未知阻止合图，未入图真实历史保留入口，浏览器截图/几何改为每轮独立目录及原字节manifest/hash。源码digest `dcfd9fa55c99a5936c84cf068c002c97c6a2dd89628cb530d975c222a08e4ecc`；99文件1275项、lint/typecheck、Web/Mobile/Android Debug及10项文档回归PASS；102保护路径和旧79份审计证据Hash不变。未修改科学/数据库/依赖安全政策、版本或Stable，未收录新APK交付；新源码真机/新完整Release仍未认证。
