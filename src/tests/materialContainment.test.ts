@@ -15,7 +15,7 @@ describe('Material containment: all ancestors checked without repeated canonical
   expect(containedFile(f.root,f.file)).toBe(f.file);
   expect(vi.mocked(realpathSync).mock.calls.map(call=>call[0])).toEqual([f.root,f.file]);
   const expected=[f.root,...f.parts.map((_,i)=>join(f.root,...f.parts.slice(0,i+1))),f.file];
-  expect(vi.mocked(lstatSync).mock.calls.map(call=>call[0])).toEqual(expected);
+  expect(vi.mocked(lstatSync).mock.calls.map(call=>call[0])).toEqual([...expected,f.file]);
  });
  it('accepts a regular directory only with explicit directory mode',()=>{const f=fixture();expect(containedFile(f.root,f.directory,true)).toBe(f.directory);expect(()=>containedFile(f.root,f.directory)).toThrow('type mismatch');expect(()=>containedFile(f.root,f.file,true)).toThrow('type mismatch');});
  it.each(['..','../outside','./'])('rejects root or escaping material: %s',relative=>{const f=fixture();expect(()=>containedFile(f.root,relative)).toThrow('boundary');});
@@ -24,4 +24,9 @@ describe('Material containment: all ancestors checked without repeated canonical
  it('rejects a linked root and a final linked directory',()=>{const f=fixture(),target=fixture(),link=join(f.root,'jump');symlinkSync(target.directory,link,process.platform==='win32'?'junction':'dir');expect(()=>containedFile(link,join(link,'data.json'))).toThrow('root');expect(()=>containedFile(f.root,link,true)).toThrow('reparse');});
  it('does not cache an ancestor across calls when it is replaced by a junction',()=>{const f=fixture(),target=fixture();expect(containedFile(f.root,f.file)).toBe(f.file);renameSync(join(f.root,'one'),join(f.root,'preserved'));symlinkSync(target.directory,join(f.root,'one'),process.platform==='win32'?'junction':'dir');expect(()=>containedFile(f.root,join(f.root,'one','data.json'))).toThrow('reparse');});
  it('rejects noncanonical endpoint resolution even when lstat reports regular ancestors',()=>{const f=fixture();vi.mocked(realpathSync).mockImplementationOnce(()=>f.root).mockImplementationOnce(()=>f.file+sep+'alias');expect(()=>containedFile(f.root,f.file)).toThrow('reparse');});
+ it('rechecks endpoint type after canonical resolution if a file is replaced by a directory',async()=>{
+  const f=fixture(),actual=await vi.importActual<typeof import('node:fs')>('node:fs');let replaced=false;
+  vi.mocked(realpathSync).mockImplementation(p=>{if(p===f.file&&!replaced){renameSync(f.file,f.file+'.preserved');mkdirSync(f.file);replaced=true;}return actual.realpathSync(p);});
+  expect(()=>containedFile(f.root,f.file)).toThrow('type mismatch');
+ });
 });

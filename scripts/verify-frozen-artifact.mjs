@@ -14,16 +14,17 @@ export function containedFile(root, path, directory = false) {
   if (realpathSync(root) !== root || lstatSync(root).isSymbolicLink()) throw Error('Linked project/material root forbidden');
   const part = relative(root, path);
   if (!part || part === '..' || part.startsWith('..' + sep) || isAbsolute(part)) throw Error('Material path outside project boundary');
-  let cursor = root, stat;
+  let cursor = root;
   for (const name of part.split(sep)) {
     cursor = join(cursor, name);
-    stat = lstatSync(cursor);
+    const stat = lstatSync(cursor);
     if (stat.isSymbolicLink()) throw Error('Linked/reparse material path forbidden');
   }
   // Canonical resolution walks all ancestors itself. Repeating that walk for
   // every prefix adds quadratic path work; retain each lstat/link check above
   // and resolve the full endpoint once. Never cache across verification calls.
   if (realpathSync(path) !== path) throw Error('Linked/reparse material path forbidden');
+  const stat = lstatSync(path);
   if (directory ? !stat.isDirectory() : !stat.isFile()) throw Error('Material file/directory type mismatch');
   return path;
 }
