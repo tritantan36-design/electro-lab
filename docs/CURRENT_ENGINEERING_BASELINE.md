@@ -4,6 +4,12 @@
 [F01–F13 最终审计](DEVELOPMENT_FRICTION_FINAL_AUDIT.md)：6 RESOLVED / 7 PARTIAL，不宣称全部解决。
 旧状态保留于[历史快照](HISTORICAL_CURRENT_ENGINEERING_BASELINE_THROUGH_PHASE_5.md)，不自动恢复旧任务。
 
+## 当前 RC：1.0.63 / vc64（未晋升）
+
+2026-10-21 [定向修复与Release RC报告](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)：最终构建源 `1e826bebc2310a5448374f630a14e449e8dcf4e3`，source `7558ccb9b8122c8e1279ca167e82efe436d88929121e1551d20007dc5ed45cfa`。Vite 8.1.6消除新增三公告；路径校验只减少重复realpath，原lstat/fsync/断言/5000ms/2 workers不减，新增11边界/竞态测试。主/fresh完整重跑及实际artifact-aware full各100文件1287测试PASS，lint/typecheck/Web/Mobile/Android Debug/旧签名通过，安全仅原braces例外重新验证后的CONDITIONAL PASS。网络EIDLETIMEOUT的原FAIL保留，不用外层exit0代替安全断言。
+
+已签名非debuggable Release RC SHA256 `161b9a6de9cfd357e63ab8dbc80526c188ac0d876a677d81881e85125e4701df`，正式收录于统一APK目录。**exact真机验收PENDING，未晋升Stable**；当前/上一版Stable仍为下方原1.0.62/1.0.61。原单次超时的瞬时外因尚未确定，不能宣称未来永不复现。本页下方较早“未新增Release/未收录”语句均限于各自当时跟进，不覆盖本段最新RC状态。102保护路径仅3个授权RC派生索引更新，其他99不变；原证据/Stable原包和政策不变。
+
 ## 保留的 Phase5 工程验证身份（历史，不是原 APK 来源）
 
 <!-- engineering:start -->
@@ -79,7 +85,7 @@ APK SHA256: `37936e2db21296c5e950ba8121c1cb74945d789029bd2dba4c32ff2fac02ae3a`
 | 历史二进制 | 17条仍FAIL / NOT REVERIFIED；本轮未重跑全库history，不阻有效目标的独立开发 |
 | npm日志保留机制 | **已修复，按Owner授权精确提交**：每运行隔离与原字节/hash归档；92文件1186测试、lint/typecheck通过，使用 `node scripts/npm-run.mjs -- ...`；裸npm兜底日志不是永久证据，见[修复报告](NPM_LOG_RETENTION_REPAIR_REPORT.md) |
 | 历史日志保留偏差 | 原2份2107 bytes缺件继续RETENTION FAIL / NOT RECOVERED；旧审计receipt不变，不因新机制通过追改为PASS，102发布保护集不受影响 |
-| 当前工程源码的Release/真机状态 | **新的完整Release流程 PENDING / NOT VERIFIED；新源码真机验收 PENDING / NOT EXECUTED**。本轮提交/回归通过不授予Release或Stable身份，不能继承旧exact APK验收 |
+| 当前工程源码的Release/真机状态 | **1.0.63/vc64 signed Release RC及artifact-aware完整验证已完成；exact真机 PENDING / NOT EXECUTED，未晋升Stable**。参见页首最新RC；不能继承旧Debug或Stable exact APK验收 |
 | 新源码真机 / 远程Linux CI | PENDING / NOT EXECUTED；已配置workflow、本机fresh和旧exact验收均不能替代 |
 | A08/A10、A09、A11 | 维持原收口；相关修改维护行为保护；正常规模性能重构仍DEFERRED / NOT JUSTIFIED |
 
