@@ -9,6 +9,9 @@
 | 用途 | 入口 |
 | --- | --- |
 | 最新工程说明与未完成事项 | [CURRENT_ENGINEERING_BASELINE](CURRENT_ENGINEERING_BASELINE.md) |
+| 本次GitHub同步工程快照 | [最终速查UI、105项专项及原失败边界](GITHUB_SYNC_PREPARATION_2026_11_17.md)；后续展示修订以此为准，原报告保留 |
+| 实验速查稀释与矩阵初始阶段 | [静态稀释方案与独立核算](QUICK_REFERENCE_CALIBRATION_DILUTION_REPORT_2026_10_31.md)、[矩阵初版与EPERM记录](CALIBRATION_MATRIX_UNIT_SIMPLIFICATION_REPORT_2026_10_31.md) |
+| 测试截图隔离及历史清理记录 | [隔离修复](TEST_SCREENSHOT_OUTPUT_ISOLATION_REPAIR_2026_10_26.md)、[最终清理与未恢复截图](PROJECT_CLEANUP_CONFIRMATION_2026_10_26.md)；RETENTION FAIL不追改 |
 | XLSX 材料分表底色（修订） | [每表内按独立记录绿/蓝交替与真实回读](XLSX_EXPERIMENT_GROUP_COLORS_REPORT.md)；已纳入exact验收通过的1.0.63 Local Stable |
 | 1.0.63 / vc64 Stable | [exact人工验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_63_VC64.md)、[lifecycle晋升与原包保护](STABLE_PROMOTION_1_0_63_VC64_REPORT.md)；6daecec8…，无rebuild/resign；[构建时RC证据](RELEASE_CANDIDATE_1_0_63_VC64_LATEST_XLSX_REPORT.md)、[旧候选修复](RC63_SECURITY_AND_LIFECYCLE_REMEDIATION_REPORT.md)、[早期FAIL](RELEASE_PREPARATION_1_0_63_VC64_REPORT.md)均保留 |
 | 当前洞察历史/图表UI跟进 | [材料历史Tabs、共用逐电位详情与FE图实测](MATERIAL_COMPARISON_HISTORY_TABS_POLISH_REPORT.md)；只读呈现，不继承Stable真机验收 |
