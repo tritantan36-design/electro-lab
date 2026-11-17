@@ -13,6 +13,8 @@ export interface ExperimentReferenceSection {
   readonly rows?: readonly ExperimentReferenceRow[];
   readonly steps?: readonly string[];
   readonly note?: string;
+  readonly dilution?: CalibrationDilutionPlan;
+  readonly detectionVolume?: DetectionVolume;
   readonly groups?: readonly { readonly title: string; readonly rows: readonly ExperimentReferenceRow[] }[];
 }
 export interface ExperimentReferenceContent {
@@ -23,6 +25,83 @@ export interface ExperimentReferenceContent {
   readonly footer?: readonly string[];
   readonly sections: readonly ExperimentReferenceSection[];
 }
+
+export interface ReferenceDilution {
+  readonly targetPpm: number;
+  readonly sourcePpm: number;
+  readonly takeMl: number;
+  readonly waterMl: number;
+  readonly totalMl: number;
+  readonly supplement?: boolean;
+}
+export interface CalibrationDilutionPlan {
+  readonly sampleMl: number;
+  readonly working: readonly ReferenceDilution[];
+  readonly points: readonly ReferenceDilution[];
+  readonly balance: string;
+}
+export interface DetectionVolume {
+  readonly sampleMl: number;
+  readonly additions: readonly { readonly name: string; readonly volumeMl: number }[];
+  readonly finalMl: number;
+}
+export const detectionConsistencyNote = "同一检测方法中，标曲各点、空白与待测样品按相同取液量和试剂加入量处理；目标浓度指加入检测试剂前的标准液浓度。空白也须经过对应试剂流程，仪器参比方式沿用原方法。";
+export const detectionVolumes = [
+  { sampleMl: 3, additions: [{ name: "溶液 B", volumeMl: 0.2 }, { name: "溶液 A", volumeMl: 2 }, { name: "0.050 M NaClO", volumeMl: 1 }], finalMl: 6.2 },
+  { sampleMl: 5, additions: [{ name: "Griess 显色剂", volumeMl: 0.1 }], finalMl: 5.1 },
+  { sampleMl: 5, additions: [{ name: "1.0 M HCl", volumeMl: 0.1 }, { name: "0.8 wt% NH₂SO₃H", volumeMl: 0.01 }], finalMl: 5.11 },
+] as const satisfies readonly DetectionVolume[];
+
+/** Static bench instructions only; never calibration defaults or calculation inputs. */
+export const calibrationDilutionPlans = [
+  {
+    sampleMl: 3,
+    working: [
+      { targetPpm: 2, sourcePpm: 100, takeMl: 0.2, waterMl: 9.8, totalMl: 10 },
+    ],
+    points: [
+      { targetPpm: 2, sourcePpm: 2, takeMl: 3, waterMl: 0, totalMl: 3 },
+      { targetPpm: 1.5, sourcePpm: 2, takeMl: 2.25, waterMl: 0.75, totalMl: 3 },
+      { targetPpm: 1, sourcePpm: 2, takeMl: 2, waterMl: 2, totalMl: 4 },
+      { targetPpm: 0.5, sourcePpm: 2, takeMl: 1, waterMl: 3, totalMl: 4 },
+      { targetPpm: 0.25, sourcePpm: 2, takeMl: 1, waterMl: 7, totalMl: 8 },
+      { targetPpm: 0.125, sourcePpm: 0.25, takeMl: 2, waterMl: 2, totalMl: 4, supplement: true },
+      { targetPpm: 0, sourcePpm: 0, takeMl: 0, waterMl: 3, totalMl: 3 },
+    ],
+    balance: "2.00 ppm 工作液直接消耗 9.25 / 10.00 mL，理论剩余 0.75 mL（不含转移损耗）。0.250 ppm 配得 8.00 mL，取 2.00 mL 配补充点后余 6.00 mL，仍可取 3.00 mL 检测。0.125 ppm 仅为额外参考稀释点，不改变默认标曲点或已存曲线。",
+  },
+  {
+    sampleMl: 5,
+    working: [
+      { targetPpm: 2, sourcePpm: 100, takeMl: 0.4, waterMl: 19.6, totalMl: 20 },
+    ],
+    points: [
+      { targetPpm: 2, sourcePpm: 2, takeMl: 5, waterMl: 0, totalMl: 5 },
+      { targetPpm: 1.5, sourcePpm: 2, takeMl: 4.5, waterMl: 1.5, totalMl: 6 },
+      { targetPpm: 1, sourcePpm: 2, takeMl: 3, waterMl: 3, totalMl: 6 },
+      { targetPpm: 0.5, sourcePpm: 2, takeMl: 1.5, waterMl: 4.5, totalMl: 6 },
+      { targetPpm: 0.25, sourcePpm: 2, takeMl: 1, waterMl: 7, totalMl: 8 },
+      { targetPpm: 0, sourcePpm: 0, takeMl: 0, waterMl: 5, totalMl: 5 },
+    ],
+    balance: "2.00 ppm 工作液消耗 15.00 / 20.00 mL，理论剩余 5.00 mL（不含损耗）。各点配得体积可不同，每次检测均取 5.00 mL。",
+  },
+  {
+    sampleMl: 5,
+    working: [
+      { targetPpm: 2, sourcePpm: 100, takeMl: 0.1, waterMl: 4.9, totalMl: 5 },
+      { targetPpm: 0.2, sourcePpm: 2, takeMl: 2, waterMl: 18, totalMl: 20 },
+    ],
+    points: [
+      { targetPpm: 0.2, sourcePpm: 0.2, takeMl: 5, waterMl: 0, totalMl: 5 },
+      { targetPpm: 0.15, sourcePpm: 0.2, takeMl: 4.5, waterMl: 1.5, totalMl: 6 },
+      { targetPpm: 0.1, sourcePpm: 0.2, takeMl: 3, waterMl: 3, totalMl: 6 },
+      { targetPpm: 0.05, sourcePpm: 0.2, takeMl: 1.5, waterMl: 4.5, totalMl: 6 },
+      { targetPpm: 0.025, sourcePpm: 0.2, takeMl: 1, waterMl: 7, totalMl: 8 },
+      { targetPpm: 0, sourcePpm: 0, takeMl: 0, waterMl: 5, totalMl: 5 },
+    ],
+    balance: "0.200 ppm 工作液消耗 15.00 / 20.00 mL，理论剩余 5.00 mL；2.00 ppm 中间液余 3.00 mL（均不含损耗）。各点配得体积可不同，每次检测均取 5.00 mL。",
+  },
+] as const satisfies readonly CalibrationDilutionPlan[];
 
 /** Static recipe audit metadata, not an interactive calculator or experiment default. */
 export const commonElectrolyteRecipeContract = {
@@ -85,9 +164,9 @@ export const experimentReferenceModules = [
     id: "calibration-preparation", title: "标曲配置方案", description: "以 N 计的标曲范围与 100 ppm-N 母液",
     intro: "浓度均以 N 计 · ppm = mg-N·L⁻¹",
     sections: [
-      { title: "NH₄⁺-N", rows: [{ label: "范围", value: "0–2.00", unit: "ppm" }, { label: "常用点", value: "0 / 0.25 / 0.50 / 1.00 / 1.50 / 2.00", unit: "ppm" }] },
-      { title: "NO₃⁻-N", rows: [{ label: "范围", value: "0–2.00", unit: "ppm" }, { label: "常用点", value: "0 / 0.25 / 0.50 / 1.00 / 1.50 / 2.00", unit: "ppm" }] },
-      { title: "NO₂⁻-N", rows: [{ label: "常用范围", value: "0–0.20", unit: "ppm" }, { label: "常用点", value: "0 / 0.025 / 0.050 / 0.100 / 0.150 / 0.200", unit: "ppm" }, { label: "备用范围", value: "0–0.50", unit: "ppm" }], note: "备用范围的具体点位按实际标曲设置，暂不固定。" },
+      { title: "NH₄⁺-N", dilution: calibrationDilutionPlans[0], rows: [{ label: "范围", value: "0–2.00", unit: "ppm" }, { label: "常用点", value: "0 / 0.25 / 0.50 / 1.00 / 1.50 / 2.00", unit: "ppm" }] },
+      { title: "NO₃⁻-N", dilution: calibrationDilutionPlans[1], rows: [{ label: "范围", value: "0–2.00", unit: "ppm" }, { label: "常用点", value: "0 / 0.25 / 0.50 / 1.00 / 1.50 / 2.00", unit: "ppm" }] },
+      { title: "NO₂⁻-N", dilution: calibrationDilutionPlans[2], rows: [{ label: "常用范围", value: "0–0.20", unit: "ppm" }, { label: "常用点", value: "0 / 0.025 / 0.050 / 0.100 / 0.150 / 0.200", unit: "ppm" }, { label: "备用范围", value: "0–0.50", unit: "ppm" }], note: "备用范围的具体点位按实际标曲设置，暂不固定。" },
       {
         title: "100 ppm-N 母液 · 配制 50 mL", subtitle: "50 mL × 100 mg-N·L⁻¹ = 5.000 mg N",
         rows: [
@@ -105,7 +184,7 @@ export const experimentReferenceModules = [
     id: "detection-reagents", title: "显色/检测试剂配置", description: "NH₃ / NO₂⁻ / NO₃⁻",
     sections: [
       {
-        title: "NH₃ / NH₄⁺ · 溶液 A", subtitle: "靛酚蓝法 · 655 nm · 碱性水杨酸体系",
+        title: "NH₃ / NH₄⁺ · 溶液 A", subtitle: "靛酚蓝法 · 655 nm · 碱性水杨酸体系", detectionVolume: detectionVolumes[0],
         rows: [
           { label: "C₇H₆O₃", detail: "水杨酸", value: "5.00", unit: "g" },
           { label: "Na₃C₆H₅O₇", detail: "无水柠檬酸三钠", value: "5.00", unit: "g" },
@@ -117,7 +196,7 @@ export const experimentReferenceModules = [
       { title: "NH₃ · 溶液 C", rows: [{ label: "NaClO", value: "0.050 M 工作液" }] },
       { title: "NH₃ · 检测步骤", steps: ["样品先稀释至标曲范围", "加入 200 μL 溶液 B", "加入 2.00 mL 溶液 A", "加入 1.00 mL 0.050 M NaClO", "室温静置 20 min", "以水为参比，655 nm 检测"] },
       {
-        title: "NO₂⁻ · Griess 显色剂", subtitle: "Griess 法 · 540 nm",
+        title: "NO₂⁻ · Griess 显色剂", subtitle: "Griess 法 · 540 nm", detectionVolume: detectionVolumes[1],
         rows: [
           { label: "C₆H₈N₂O₂S", detail: "对氨基苯磺酰胺", value: "4.00", unit: "g" },
           { label: "C₁₂H₁₆Cl₂N₂", detail: "N-(1-萘基)乙二胺二盐酸盐 / NED·2HCl", value: "0.20", unit: "g" },
@@ -126,7 +205,7 @@ export const experimentReferenceModules = [
         ],
       },
       { title: "NO₂⁻ · 检测步骤", steps: ["取一定量样品并稀释至标曲范围", "加入 100 μL Griess 显色剂", "室温静置 20 min", "以水为参比，540 nm 检测"] },
-      { title: "NO₃⁻ · 检测预处理", subtitle: "UV 法 · 220 / 275 nm", rows: [{ label: "HCl", value: "1.0 M 工作液" }, { label: "NH₂SO₃H", detail: "氨基磺酸", value: "0.8 wt% 水溶液" }], note: "若由浓盐酸稀释：按 C₁V₁=C₂V₂ 配制，酸加入水中。" },
+      { title: "NO₃⁻ · 检测预处理", subtitle: "UV 法 · 220 / 275 nm", detectionVolume: detectionVolumes[2], rows: [{ label: "HCl", value: "1.0 M 工作液" }, { label: "NH₂SO₃H", detail: "氨基磺酸", value: "0.8 wt% 水溶液" }], note: "若由浓盐酸稀释：按 C₁V₁=C₂V₂ 配制，酸加入水中。" },
       { title: "NO₃⁻ · 检测步骤", steps: ["样品先稀释至标曲范围", "加入 100 μL 1.0 M HCl", "加入 10 μL 0.8 wt% NH₂SO₃H", "室温静置 20 min", "以水为参比，分别测定 220 nm、275 nm"], rows: [{ label: "校正吸光度", value: "A = A₂₂₀ − 2A₂₇₅" }] },
     ],
   },

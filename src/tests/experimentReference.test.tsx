@@ -20,8 +20,11 @@ describe("owner supplied experiment quick reference content", () => {
     expect(protocol.sections.map(section => section.title)).toEqual(["¹H NMR 样品", "核磁操作命令", "数据处理流程", "峰位速查"]);
     expect(experimentReferenceModules.flatMap((item: ExperimentReferenceContent) => item.sections).filter(section => section.title === "峰位速查")).toHaveLength(1);
   });
-  it("preserves all three pre-existing reference modules byte-for-byte as serialized content", () => {
-    expect(createHash("sha256").update(JSON.stringify(experimentReferenceModules.filter(item => item.id !== "common-electrolytes"))).digest("hex")).toBe("ab36e964be4d7af815fea1b7e0346c8ac9b27ca362c0cb4c7b3d2e29e9c4f284");
+  it("preserves original recipes, points, methods and NMR content while allowing the authorized dilution/volume additions", () => {
+    const original = experimentReferenceModules.filter(item => item.id !== "common-electrolytes").map(item => ({
+      ...item, sections: item.sections.map(section => Object.fromEntries(Object.entries(section).filter(([key]) => key !== "dilution" && key !== "detectionVolume"))),
+    }));
+    expect(createHash("sha256").update(JSON.stringify(original)).digest("hex")).toBe("ab36e964be4d7af815fea1b7e0346c8ac9b27ca362c0cb4c7b3d2e29e9c4f284");
   });
   it("provides fixed 500 mL pure-reagent recipes with all masses rounded half-up to two decimals", () => {
     expect(electrolytes).toBe(commonElectrolyteReference);
@@ -142,7 +145,9 @@ describe("owner supplied experiment quick reference content", () => {
       expect(html.includes("experiment-reference-nmr-protocol")).toBe(content.id === "nmr-protocol");
       if (content.id !== "detection-reagents") for (const section of content.sections) expect(html).toContain(section.title);
       expect((html.match(/<button/g) ?? [])).toHaveLength(1); // Shared Back only.
-      expect(html).not.toMatch(/<input|<textarea|<select|<details/);
+      expect(html).not.toMatch(/<input|<textarea|<select/);
+      expect((html.match(/<details/g) ?? [])).toHaveLength(content.id === "calibration-preparation" ? 3 : 0);
+      expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|>|=)/);
     }
     for (const file of ["src/features/experiment-reference/experimentReferenceData.ts", "src/ui/settings/experiment-reference/ExperimentQuickReferencePage.tsx"]) {
       const source = readFileSync(file, "utf8");
