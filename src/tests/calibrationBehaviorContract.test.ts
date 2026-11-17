@@ -2,16 +2,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { Browser } from 'playwright';
 import type { ViteDevServer } from 'vite';
 import { createBrowserFixture, closeBrowserFixture } from '../../scripts/test-browser.mjs';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
+import { createBrowserEvidenceRun, captureBrowserEvidence, writeBrowserEvidence, finishBrowserEvidenceRun, verifyBrowserEvidenceRun } from '../../scripts/browser-evidence.mjs';
 import { calibrationMutation } from './helpers/calibrationMutation';
 import { defaultStandardCurves } from '@/src/features/templates/templates';
 
 let browser: Browser, server: ViteDevServer, page: Awaited<ReturnType<Browser['newPage']>>, url: string;
 let errors: string[];
-const artifactRoot = resolve(process.env.P4_VISUAL_DIR ?? 'outputs/audits/development-friction-phase4-20261019/visual-current');
-const part = relative(resolve('outputs'), artifactRoot);
-if (part.startsWith('..') || isAbsolute(part)) throw Error('Evidence must stay inside project outputs');
+const artifactParent = process.env.P4_VISUAL_DIR ? resolve(process.env.P4_VISUAL_DIR) : undefined;
+if (artifactParent) {
+  const part = relative(resolve('outputs'), artifactParent);
+  if (part.startsWith('..') || isAbsolute(part)) throw Error('Evidence must stay inside project outputs');
+}
+let evidence: ReturnType<typeof createBrowserEvidenceRun>;
+let evidenceFailed = false;
 async function load(screen: string, extra = '') {
   await page.goto(`${url}?screen=${screen}${extra}`);
   await page.getByRole('heading', { level: 1 }).waitFor();
@@ -37,13 +41,27 @@ async function footer() {
 
 describe('Calibration behavior and frozen layout, independent of implementation location', { timeout: 30000 }, () => {
   beforeAll(async () => {
-    ({ server, browser } = await createBrowserFixture({ cacheDir: `node_modules/.vite-calibration-contract${process.env.P4_MUTATION ? '-'+process.env.P4_MUTATION : ''}`, plugins: [calibrationMutation()] }));
+    evidence = createBrowserEvidenceRun('calibration-contract', process.cwd(), artifactParent);
+    console.info(`Calibration contract screenshot evidence: ${evidence.directory}`);
+    try { ({ server, browser } = await createBrowserFixture({ cacheDir: `node_modules/.vite-calibration-contract${process.env.P4_MUTATION ? '-'+process.env.P4_MUTATION : ''}`, plugins: [calibrationMutation()] })); }
+    catch (error) { evidenceFailed = true; throw error; }
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/calibration-contract.html`;
-    mkdirSync(artifactRoot, { recursive: true });
   }, 30000);
   beforeEach(async () => { errors = []; page = await browser.newPage({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' }); page.on('pageerror', error => errors.push(error.message)); });
-  afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await closeBrowserFixture(browser, server); });
+  afterEach(async (context) => {
+    if (context.task.result?.state === 'fail') evidenceFailed = true;
+    try { await page?.close(); expect(errors).toEqual([]); }
+    catch (error) { evidenceFailed = true; throw error; }
+  });
+  afterAll(async () => {
+    try { await closeBrowserFixture(browser, server); }
+    catch (error) { evidenceFailed = true; throw error; }
+    finally { if (evidence) {
+      const receipt = finishBrowserEvidenceRun(evidence, evidenceFailed ? 'FAILED' : 'COMPLETED');
+      expect(verifyBrowserEvidenceRun(evidence.directory, evidence.root, evidence.outputParent).manifestSha256).toBe(receipt.manifestSha256);
+      console.info(`Calibration contract screenshot manifest: ${receipt.manifestSha256}`);
+    } }
+  });
 
   it('navigates four types through list/detail and back, with one creation entry and footer', async () => {
     await load('manager');
@@ -243,9 +261,9 @@ describe('Calibration behavior and frozen layout, independent of implementation 
           expect(tops[0]).toBe(tops[1]);
           expect(await quality.textContent()).toContain('—');
         }
-        await page.screenshot({ path: resolve(artifactRoot, `${width}-${theme}-${scale}-${screen}.png`), fullPage: true, animations: 'disabled' });
+        await captureBrowserEvidence(evidence, `${width}-${theme}-${scale}-${screen}.png`, () => page.screenshot({ fullPage: true, animations: 'disabled' }));
       }
-      writeFileSync(resolve(artifactRoot, `${width}-${theme}-${scale}.json`), JSON.stringify(measurements, null, 2)+'\n');
+      writeBrowserEvidence(evidence, `${width}-${theme}-${scale}.json`, JSON.stringify(measurements, null, 2)+'\n');
     });
   }
 });

@@ -2,8 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { ViteDevServer } from "vite";
 import type { Browser } from "playwright";
 import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
-import { resolve } from "node:path";
-import { mkdirSync } from "node:fs";
+import { createBrowserEvidenceRun, captureBrowserEvidence, finishBrowserEvidenceRun, verifyBrowserEvidenceRun } from "../../scripts/browser-evidence.mjs";
 import { browserDiagnostics } from "./helpers/browserDiagnostics";
 const diagnostics = browserDiagnostics("calculateManagementWorkflow");
 
@@ -12,6 +11,9 @@ let page: Awaited<ReturnType<Browser["newPage"]>>;
 let server: ViteDevServer;
 let url: string;
 let errors: string[];
+let evidence: ReturnType<typeof createBrowserEvidenceRun>;
+let evidenceFailed = false;
+const screenshot = (name: string) => captureBrowserEvidence(evidence, name, () => page.screenshot());
 async function load(template = "no3-to-nh3", extra = "") {
   await page.goto(`${url}?template=${template}${extra}`);
   await page.waitForSelector(".calculate-page");
@@ -37,9 +39,11 @@ async function openCurve(module = "primary", peak?: string) {
 
 describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
   beforeAll(async () => {
-    ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-management", diagnostics }));
+    evidence = createBrowserEvidenceRun("calculate-management");
+    console.info(`Calculate management screenshot evidence: ${evidence.directory}`);
+    try { ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-management", diagnostics })); }
+    catch (error) { evidenceFailed = true; throw error; }
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/management.html`;
-    mkdirSync(resolve("outputs/phase8b-ui"), { recursive: true });
   }, 30000);
   beforeEach(async () => {
     errors = []; page = await browser.newPage({ viewport: { width: 375, height: 812 } });
@@ -47,8 +51,23 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await load();
   }, 90000);
-  afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { try { await closeBrowserFixture(browser, server); } finally { diagnostics.finish(); } });
+  afterEach(async (context) => {
+    if (context.task.result?.state === "fail") evidenceFailed = true;
+    try { await page?.close(); expect(errors).toEqual([]); }
+    catch (error) { evidenceFailed = true; throw error; }
+  });
+  afterAll(async () => {
+    try { await closeBrowserFixture(browser, server); }
+    catch (error) { evidenceFailed = true; throw error; }
+    finally {
+      diagnostics.finish();
+      if (evidence) {
+        const receipt = finishBrowserEvidenceRun(evidence, evidenceFailed ? "FAILED" : "COMPLETED");
+        expect(verifyBrowserEvidenceRun(evidence.directory).manifestSha256).toBe(receipt.manifestSha256);
+        console.info(`Calculate management screenshot manifest: ${receipt.manifestSha256}`);
+      }
+    }
+  });
 
   it("curve editor Android Back confirms discard, failure retains input/DB, retry refreshes Calculate without changing draft", async () => {
     const before = await draft();
@@ -339,7 +358,7 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
       expect(box!.width).toBe(44); expect(box!.height).toBe(44);
       const center = await page.locator(".sheet-header h2").boundingBox();
       expect(Math.abs(center!.x + center!.width / 2 - 187.5)).toBeLessThan(1);
-      await page.screenshot({ path: resolve(`outputs/phase8b-ui/reaction-${theme}.png`) });
+      await screenshot(`reaction-${theme}.png`);
       await leading.focus(); await page.keyboard.press("Enter");
       await back(); await returned("templates");
       await page.locator(".reaction-pill").click();
@@ -362,7 +381,7 @@ describe("Calculate management shortcuts real app", { timeout: 30000 }, () => {
     expect(box!.width).toBe(44); expect(box!.height).toBe(44);
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
-      await page.screenshot({ path: resolve(`outputs/phase8b-ui/${kind}-${theme}.png`) });
+      await screenshot(`${kind}-${theme}.png`);
     }
     await leading.focus();
     for (let index = 0; index < 12; index++) {

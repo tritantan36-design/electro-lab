@@ -3,17 +3,24 @@ import type { ViteDevServer } from "vite";
 import type { Browser } from "playwright";
 import { createBrowserFixture, closeBrowserFixture } from "../../scripts/test-browser.mjs";
 import type { StandardCurve } from "@/src/types/domain";
-import { mkdirSync } from "node:fs";
+import { createBrowserEvidenceRun, captureBrowserEvidence, finishBrowserEvidenceRun, verifyBrowserEvidenceRun } from "../../scripts/browser-evidence.mjs";
 
 let browser: Browser;
 let page: Awaited<ReturnType<Browser["newPage"]>>;
 let server: ViteDevServer;
 let url: string;
 let errors: string[];
+let evidence: ReturnType<typeof createBrowserEvidenceRun>;
+let evidenceFailed = false;
+const screenshot = (name: string, options: Omit<NonNullable<Parameters<typeof page.screenshot>[0]>, "path"> = {}) =>
+  captureBrowserEvidence(evidence, name, () => page.screenshot(options));
 
 describe("Phase 7E real application workflow", () => {
   beforeAll(async () => {
-    ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-phase7e" }));
+    evidence = createBrowserEvidenceRun("phase7e-workflow");
+    console.info(`Phase 7E screenshot evidence: ${evidence.directory}`);
+    try { ({ server, browser } = await createBrowserFixture({ cacheDir: "node_modules/.vite-phase7e" })); }
+    catch (error) { evidenceFailed = true; throw error; }
     url = `${server.resolvedUrls!.local[0]}src/tests/fixtures/product.html`;
   }, 30000);
   beforeEach(async () => {
@@ -21,8 +28,20 @@ describe("Phase 7E real application workflow", () => {
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await page.goto(url, { timeout: 60000 }); await page.waitForSelector(".calculate-page", { timeout: 60000 });
   }, 90000);
-  afterEach(async () => { await page?.close(); expect(errors).toEqual([]); });
-  afterAll(async () => { await closeBrowserFixture(browser, server); });
+  afterEach(async (context) => {
+    if (context.task.result?.state === "fail") evidenceFailed = true;
+    try { await page?.close(); expect(errors).toEqual([]); }
+    catch (error) { evidenceFailed = true; throw error; }
+  });
+  afterAll(async () => {
+    try { await closeBrowserFixture(browser, server); }
+    catch (error) { evidenceFailed = true; throw error; }
+    finally { if (evidence) {
+      const receipt = finishBrowserEvidenceRun(evidence, evidenceFailed ? "FAILED" : "COMPLETED");
+      expect(verifyBrowserEvidenceRun(evidence.directory).manifestSha256).toBe(receipt.manifestSha256);
+      console.info(`Phase 7E screenshot manifest: ${receipt.manifestSha256}`);
+    } }
+  });
   it("experiment quick reference exposes four ordered modules, complete mobile details and no persistence writes", async () => {
     await page.getByRole("button", { name: "设置", exact: true }).click();
     const before = await page.evaluate(() => window.phase7eReference.snapshot());
@@ -31,7 +50,6 @@ describe("Phase 7E real application workflow", () => {
     const links = page.getByRole("region", { name: "实验速查分类" }).getByRole("button");
     expect(await links.count()).toBe(4);
     expect(await links.locator("strong").allTextContents()).toEqual(labels);
-    mkdirSync("outputs/quick-reference", { recursive: true });
     for (const [index, label] of labels.entries()) {
       await links.nth(index).click();
       await page.getByRole("heading", { name: label, exact: true }).waitFor();
@@ -69,7 +87,7 @@ describe("Phase 7E real application workflow", () => {
         for (const theme of ["light", "dark"]) {
           await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-          if (width === 320) await page.screenshot({ path: `outputs/quick-reference/${index}-${theme}-320.png`, fullPage: true });
+          if (width === 320) await screenshot(`quick-reference-${index}-${theme}-320.png`, { fullPage: true });
           if (index === 1) {
             const parts = detail.locator(".experiment-reference-detection-part");
             const bounds = await parts.evaluateAll((elements: Element[]) => elements.map(element => {
@@ -81,11 +99,11 @@ describe("Phase 7E real application workflow", () => {
               expect(bound.left).toBeCloseTo(bound.parentLeft, 1);
               expect(bound.right).toBeCloseTo(bound.parentRight, 1);
             }
-            await page.screenshot({ path: `outputs/quick-reference/detection-${theme}-${width}.png`, fullPage: true });
+            await screenshot(`detection-${theme}-${width}.png`, { fullPage: true });
           }
           if (index === 2) {
             expect(await detail.locator("dd").evaluateAll((elements: Element[]) => elements.every(element => element.scrollWidth <= element.clientWidth))).toBe(true);
-            await page.screenshot({ path: `outputs/quick-reference/common-electrolytes-${theme}-${width}.png`, fullPage: true });
+            await screenshot(`common-electrolytes-${theme}-${width}.png`, { fullPage: true });
           }
         }
       }
@@ -282,7 +300,7 @@ describe("Phase 7E real application workflow", () => {
     await page.waitForSelector(".calibration-manager");
     await page.setViewportSize({ width: 320, height: 812 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    await page.screenshot({ path: "outputs/calibration-versions-long-name-320.png", fullPage: true });
+    await screenshot("calibration-versions-long-name-320.png", { fullPage: true });
     const saved = (await page.evaluate(() => window.phase7eCurves()) as StandardCurve[]).find((item) => item.type === "ammonia" && item.isDefault)!;
     expect(saved.points![0].isBlank).toBe(true);
     expect(saved.includesBlank).toBe(true);
@@ -434,7 +452,7 @@ describe("Phase 7E real application workflow", () => {
       await page.getByRole("button", { name: "返回", exact: true }).click();
       if (index === 0) {
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.screenshot({ path: "outputs/calibration-closeout-detail-320.png", fullPage: true });
+        await screenshot("calibration-closeout-detail-320.png", { fullPage: true });
       }
       await page.getByRole("button", { name: "返回", exact: true }).click();
       expect(await page.locator(".calibration-group-sections").count()).toBe(1);
@@ -446,7 +464,7 @@ describe("Phase 7E real application workflow", () => {
       await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.screenshot({ path: `outputs/calibration-closeout-overview-${theme}-scaled-320.png`, fullPage: true });
+      await screenshot(`calibration-closeout-overview-${theme}-scaled-320.png`, { fullPage: true });
     }
     await page.locator(".calibration-group-link").last().click();
     expect(await page.locator('[data-curve-group="1.95"]').count()).toBe(1);
@@ -465,7 +483,7 @@ describe("Phase 7E real application workflow", () => {
     await page.getByRole("button", { name: "保存标准曲线", exact: true }).scrollIntoViewIfNeeded();
     expect(await page.getByRole("button", { name: "保存标准曲线", exact: true }).isVisible()).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: "outputs/calibration-closeout-manual-1.95-320.png", fullPage: true });
+    await screenshot("calibration-closeout-manual-1.95-320.png", { fullPage: true });
   }, 30000);
   it("template and calibration management keep compact rows, quality alignment and one fit result at 320px", async () => {
     await page.setViewportSize({ width: 320, height: 812 });
@@ -493,7 +511,7 @@ describe("Phase 7E real application workflow", () => {
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-      await page.screenshot({ path: `outputs/template-calibration-management-${theme}-320.png`, fullPage: true });
+      await screenshot(`template-calibration-management-${theme}-320.png`, { fullPage: true });
     }
     await page.getByRole("button", { name: "新建标曲", exact: true }).click();
     await page.getByRole("button").filter({ hasText: "标准点拟合" }).click();
@@ -547,7 +565,7 @@ describe("Phase 7E real application workflow", () => {
     expect(await page.locator(".fit-grid > span").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.label);
     expect(await page.locator(".fit-grid strong").first().evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe(templateFonts.value);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    await page.screenshot({ path: "outputs/calibration-fit-editor-320.png", fullPage: true });
+    await screenshot("calibration-fit-editor-320.png", { fullPage: true });
   }, 30000);
   it("Insights hierarchy keeps card titles together and existing values while supporting narrow screens and enlarged text", async () => {
     await page.setViewportSize({ width: 320, height: 812 });
@@ -574,7 +592,7 @@ describe("Phase 7E real application workflow", () => {
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value: string) => { document.documentElement.dataset.theme = value; }, theme);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-      await page.screenshot({ path: `outputs/insights-hierarchy-single-${theme}-320.png`, fullPage: true });
+      await screenshot(`insights-hierarchy-single-${theme}-320.png`, { fullPage: true });
     }
     await page.getByRole("button", { name: "清除A筛选", exact: true }).click();
     const ranking = page.locator(".material-ranking-card");
@@ -582,7 +600,7 @@ describe("Phase 7E real application workflow", () => {
     expect(await ranking.locator(".material-ranking-summary").count()).toBe(3);
     expect(await ranking.locator(".material-ranking-summary").first().textContent()).toContain("75.00%");
     expect(await ranking.locator("[aria-expanded=true]").count()).toBe(0);
-    await page.screenshot({ path: "outputs/insights-hierarchy-all-materials-320.png", fullPage: true });
+    await screenshot("insights-hierarchy-all-materials-320.png", { fullPage: true });
     // Select the long-name material: one potential still retains the chart.
     const name = "new 3-1 BiCe-CNT 长材料名称用于窄屏验收";
     await page.getByRole("button", { name: "全部材料", exact: true }).click();
@@ -598,7 +616,7 @@ describe("Phase 7E real application workflow", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     const bounds = await context.locator(":scope > span, strong").evaluateAll((els: Element[]) => els.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
     expect(bounds[0].right).toBeLessThanOrEqual(bounds[1].left);
-    await page.screenshot({ path: "outputs/insights-hierarchy-long-name-scaled-320.png", fullPage: true });
+    await screenshot("insights-hierarchy-long-name-scaled-320.png", { fullPage: true });
   }, 30000);
   it("expanded UI remains compact at narrow width and scaled fonts with multiple potentials, missing values and long electrolyte", async () => {
     await page.setViewportSize({ width: 320, height: 812 });
@@ -627,7 +645,7 @@ describe("Phase 7E real application workflow", () => {
       const boxes = await row.locator("span, strong, svg").evaluateAll((els: Element[]) => els.map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
       expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].left);
       expect(boxes[1].right).toBeLessThanOrEqual(boxes[2].left);
-      await page.screenshot({ path: `outputs/insights-expanded-ui-${theme}-320.png`, fullPage: true });
+      await screenshot(`insights-expanded-ui-${theme}-320.png`, { fullPage: true });
     }
     await row.click(); await page.waitForSelector(".detail-page");
     expect(await page.locator(".detail-page").textContent()).toContain("不裁剪保存配方");
@@ -636,7 +654,7 @@ describe("Phase 7E real application workflow", () => {
     const best = page.locator(".insight-analysis-card .insight-condition-disclosure").filter({ has: page.locator(":scope > summary").filter({ hasText: "-1.2 V" }) });
     expect(await best.textContent()).not.toContain("其他条件");
     expect(await best.locator(":scope > .expandable-list-content > .insight-expanded-conditions").textContent()).not.toContain("平行样数量");
-    await page.screenshot({ path: "outputs/insights-expanded-ui-n2-320.png", fullPage: true });
+    await screenshot("insights-expanded-ui-n2-320.png", { fullPage: true });
     await best.locator("details > summary").filter({ hasText: "该电位全部实验（4）" }).click();
     expect(await best.locator("details[open] [data-record-id]").count()).toBe(4);
     const secondary = best.locator(".insight-secondary-disclosure");
@@ -644,7 +662,7 @@ describe("Phase 7E real application workflow", () => {
     expect(await secondary.locator(":scope > summary").evaluate((el: Element) => getComputedStyle(el).fontSize)).toBe("13px");
     expect(await secondary.locator(".insight-linked-experiments").evaluate((el: Element) => getComputedStyle(el).borderTopWidth)).toBe("0px");
     expect(await best.locator(":scope > .expandable-list-content > .insight-linked-experiments").evaluate((el: Element) => getComputedStyle(el).borderTopWidth)).toBe("1px");
-    await page.screenshot({ path: "outputs/insights-expanded-ui-secondary-320.png", fullPage: true });
+    await screenshot("insights-expanded-ui-secondary-320.png", { fullPage: true });
   }, 30000);
   it("best potential experiments navigate by exact ID and Back preserves material, reaction, time and expanded group", async () => {
     await page.getByRole("button", { name: "洞察", exact: true }).click();
