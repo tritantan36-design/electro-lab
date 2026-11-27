@@ -68,6 +68,21 @@ export async function persistExperimentRecord(record: ExperimentRecord): Promise
   await db.experimentRecords.put(record);
 }
 
+export async function reviseExperimentRecord<T>(id: string, decide: (
+  current: ExperimentRecord | undefined,
+  revisions: ExperimentRevision[],
+) => { result: T; change?: { record: ExperimentRecord; revision: ExperimentRevision } }): Promise<T> {
+  return db.transaction("rw", db.experimentRecords, db.experimentRevisions, async () => {
+    const current = await db.experimentRecords.get(id);
+    const { result, change } = decide(current, await listExperimentRevisions(id));
+    if (change) {
+      await db.experimentRecords.put(change.record);
+      await db.experimentRevisions.add(change.revision);
+    }
+    return result;
+  });
+}
+
 /** All restore reads, application decisions and writes share the same serializable transaction. */
 export async function runExperimentRestoreTransaction<T>(operation: (repository: {
   getSource: typeof getExperimentRestoreSource;

@@ -4,7 +4,8 @@ import type { ExperimentRecord } from "@/src/types/domain";
 
 /** Owns only transient record-detail navigation; it never changes record filters or persisted data. */
 export function useRecordDetailNavigation(records: ExperimentRecord[]) {
-  const [selectedRecord, setSelectedRecord] = useState<ExperimentRecord | null>(null);
+  const [selection, setSelectedRecord] = useState<ExperimentRecord | null>(null);
+  const selectedRecord = selection ? records.find(record => record.id === selection.id) ?? selection : null;
   const [returnStack, setReturnStack] = useState<ExperimentRecord[]>([]);
 
   function openRecord(record: ExperimentRecord) {

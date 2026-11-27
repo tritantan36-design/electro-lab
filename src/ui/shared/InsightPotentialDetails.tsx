@@ -10,6 +10,7 @@ export interface PotentialDetailsGroup {
   potential: number;
   best: Pick<InsightPotentialSeriesPoint, "recordIds" | "conditionRows" | "rawRecords" | "mean">;
   allRecords: InsightRawRecordRow[];
+  metric?: { mean: number | null; count: number; rawRecords: InsightRawRecordRow[]; label: string; unit: string; feCount: number; isFe: boolean };
 }
 
 /** Presentation shared by single-material analysis and comparison history. No statistics here. */
@@ -20,12 +21,15 @@ export function InsightPotentialDetails({ groups, sourceRecords, expanded, onTog
   onToggle: (key: string, open: boolean) => void;
   onOpenRecord: (id: string) => void;
 }) {
-  return <div className="divider-list">{groups.map(({ potential, best, allRecords }) => {
+  return <div className="divider-list">{groups.map(({ potential, best, allRecords, metric }) => {
     const key = `potential-${potential}`;
-    return <ExpandableListRow className="insight-condition-disclosure insight-potential-disclosure" key={key} open={Boolean(expanded[key])} onToggle={(open) => onToggle(key, open)} summary={<><strong>{formatCompact(potential, 3)} V</strong><span className="insight-potential-fe"><span>最佳 FE {formatNumber(best.mean, 2)}%</span><ChevronRight size={16} /></span></>}>
+    const shown = metric?.rawRecords ?? best.rawRecords;
+    const metricValue = !metric || metric.mean === null ? "—" : `${formatNumber(metric.mean, 2)}${metric.unit && metric.unit !== "%" ? " " : ""}${metric.unit}`;
+    return <ExpandableListRow className="insight-condition-disclosure insight-potential-disclosure" key={key} open={Boolean(expanded[key])} onToggle={(open) => onToggle(key, open)} summary={<><strong>{formatCompact(potential, 3)} V</strong><span className="insight-potential-fe"><span>{metric ? `${metric.label} ${metricValue}` : `最佳 FE ${formatNumber(best.mean, 2)}%`}</span><ChevronRight size={16} /></span></>}>
       <ExpandedConditionRows rows={best.conditionRows ?? []} records={sourceRecords.filter((record) => best.recordIds.includes(record.id))} />
-      <ExperimentRows records={best.rawRecords} onOpenRecord={onOpenRecord} />
-      {allRecords.length > best.rawRecords.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expanded[`${key}-all`])} onToggle={(open) => onToggle(`${key}-all`, open)} summary={<>该电位全部实验（{allRecords.length}）<ChevronRight size={16} /></>}>
+      {metric ? <p className="muted-copy">最佳 FE 条件 n={metric.feCount}{metric.isFe ? "" : ` · ${metric.label} n=${metric.count}`}</p> : null}
+      {shown.length ? <ExperimentRows records={shown} onOpenRecord={onOpenRecord} /> : null}
+      {allRecords.length > shown.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expanded[`${key}-all`])} onToggle={(open) => onToggle(`${key}-all`, open)} summary={<>该电位全部实验（{allRecords.length}）<ChevronRight size={16} /></>}>
         <ExperimentRows records={allRecords} onOpenRecord={onOpenRecord} />
       </ExpandableListRow> : null}
     </ExpandableListRow>;

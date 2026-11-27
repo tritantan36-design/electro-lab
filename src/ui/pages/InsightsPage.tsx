@@ -26,7 +26,9 @@ import { RecordDetailPage } from "@/src/ui/pages/RecordDetailPage";
 import { exportSavedRecords } from "@/src/application/experiments/exportRecords";
 import {
   buildInsightsViewModel,
+  coreInsightMetrics,
   insightRecordRow,
+  type CoreInsightMetric,
   type InsightRawRecordRow,
 } from "@/src/viewmodels/insightsViewModel";
 import { formatCompact, formatNumber } from "@/src/utils/format";
@@ -254,6 +256,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   const [electrolyteFilter, setElectrolyteFilter] = useState(savedElectrolyte ?? "");
   const [openSheet, setOpenSheet] = useState<"reaction" | "range" | "customRange" | "electrolyte" | "exclusions" | null>(null);
   const [expandedExperiments, setExpandedExperiments] = useState<Record<string, boolean>>({});
+  const [coreMetric, setCoreMetric] = useState<CoreInsightMetric>("fe");
   const toggleExperiments = (key: string, open: boolean) => setExpandedExperiments((current) => current[key] === open ? current : { ...current, [key]: open });
   const [expandedMaterial, setExpandedMaterial] = useState<string | null>(null);
   const [comparisonSelection, setComparisonSelection] = useState<{ a: string; b: string } | null>(null);
@@ -264,6 +267,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   const navigation = useRecordDetailNavigation(lab.records);
   const exportInFlight = useRef(false);
   const resetInsightDetailState = () => {
+    setCoreMetric("fe");
     setExpandedExperiments({});
     setExpandedMaterial(null);
     setComparisonSelection(null);
@@ -287,6 +291,10 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
     [customEnd, customStart, electrolyteFilter, lab.electrolyteTemplates, lab.records, lab.templates, reactionFilter, selectedCatalyst, timeRange],
   );
   const materialComparison = viewModel.materialComparison;
+  const coreMetricLabel = coreInsightMetrics[coreMetric];
+  const coreChartLabel = coreMetric === "fe" ? viewModel.selectedFeLabel : coreMetricLabel;
+  const coreUnit = coreMetric === "fe" ? "%" : coreMetric === "yield" ? viewModel.yieldUnit ?? "" : "mA·cm⁻²";
+  const corePoints = viewModel.potentialExperiments.map(group => group.metrics[coreMetric]);
   const comparisonNames = materialComparison?.materials.map((item) => item.material) ?? [];
   const comparisonA = comparisonSelection?.a && comparisonNames.includes(comparisonSelection.a)
     ? comparisonSelection.a
@@ -484,14 +492,28 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
               <button className="secondary-button compact" onClick={() => setOpenSheet("exclusions")}>查看排除原因</button>
             </section>
           ) : null}
-          <section className="card insight-analysis-card">
-            <div className="section-heading insight-module-heading"><InsightSectionTitle>核心分析</InsightSectionTitle></div>
-            {viewModel.chartSeries.feByPotential.length ? (
-              <FePotentialChart feLabel={viewModel.selectedFeLabel} ariaLabel={`${viewModel.selectedFeLabel}–电位图`}
-                series={[{ name: viewModel.selectedFeLabel, color: "var(--accent)", errorWidth: 6,
-                  points: viewModel.potentialExperiments.map(point => point.best) }]} />
-            ) : <p className="empty-state">当前筛选记录中没有可用的{viewModel.selectedFeLabel}数据。</p>}
-            <InsightPotentialDetails groups={viewModel.potentialExperiments} sourceRecords={lab.records} expanded={expandedExperiments} onToggle={toggleExperiments} onOpenRecord={openInsightRecord} />
+          <section className="card insight-analysis-card" style={{ "--insight-metric-accent": viewModel.selectedReactionTemplate?.accentColor } as CSSProperties}>
+            <div className="section-heading insight-module-heading insight-metric-heading">
+              <InsightSectionTitle>核心分析</InsightSectionTitle>
+              <div className="insight-metric-switch" role="group" aria-label="核心分析指标">
+                {(Object.keys(coreInsightMetrics) as CoreInsightMetric[]).map(metric => <button type="button" key={metric}
+                  aria-pressed={coreMetric === metric} onClick={() => setCoreMetric(metric)}>{coreInsightMetrics[metric]}</button>)}
+              </div>
+            </div>
+            {corePoints.some(point => point.mean !== null) ? (
+              <FePotentialChart feLabel={coreChartLabel} unit={coreUnit} animate={false} ariaLabel={`${coreChartLabel}–电位图`}
+                series={[{ name: coreChartLabel, color: "var(--insight-metric-accent, var(--accent))", errorWidth: 6, points: corePoints }]} />
+            ) : <p className="chart-box fe-potential-chart insight-metric-empty empty-state">{viewModel.referenceIssue ?? (
+              coreMetric === "yield" && viewModel.yieldUnitIssue ? "最佳 FE 条件的产率单位不一致，无法同图比较。" : `当前筛选记录中没有可用的${coreMetricLabel}数据。`
+            )}</p>}
+            <InsightPotentialDetails groups={viewModel.potentialExperiments.map(group => ({
+              ...group, metric: { ...group.metrics[coreMetric], label: coreMetric === "fe" ? "最佳 FE" : coreMetricLabel, unit: coreUnit, feCount: group.best.count, isFe: coreMetric === "fe" },
+            }))} sourceRecords={lab.records} expanded={expandedExperiments} onToggle={toggleExperiments} onOpenRecord={openInsightRecord} />
+            {viewModel.unplottedRecords.length ? <ExpandableListRow className="insight-secondary-disclosure"
+              open={Boolean(expandedExperiments.unplotted)} onToggle={open => toggleExperiments("unplotted", open)}
+              summary={<>未绘图实验（{viewModel.unplottedRecords.length}）<ChevronRight size={16} /></>}>
+              <ExperimentRows records={viewModel.unplottedRecords} onOpenRecord={openInsightRecord} showPotential />
+            </ExpandableListRow> : null}
           </section>
         </section>
       ) : null}
@@ -556,7 +578,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
       ) : null}
       {openSheet === "exclusions" ? (
         <BottomSheet title="数据可比性说明" onClose={() => setOpenSheet(null)}>
-          <p className="muted-copy">实验数量仍基于当前筛选记录；FE 和产率统计只使用对应指标有效且单位、实验条件可比的记录。</p>
+          <p className="muted-copy">有效实验按正常状态计数。图表 n 按实际参与当前指标的独立电解记录计数，同条件平行 FE 偏差提示本身不影响入图。</p>
           <div className="exclusion-list">
             {viewModel.exclusionRows.map((item) => (
               <div className="parallel-row" key={item.id}>

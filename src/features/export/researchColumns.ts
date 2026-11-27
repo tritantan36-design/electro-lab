@@ -4,7 +4,7 @@ const numeric = <K extends string>(key: K, title: string, width = 18) => ({ key,
 const integer = <K extends string>(key: K, title: string) => ({ key, title, kind: "integer" as const, width: 18, format: "0" });
 const date = <K extends string>(key: K, title: string) => ({ key, title, kind: "date" as const, width: 26, format: 'yyyy-mm-dd hh:mm:ss" UTC"' });
 
-export const RESEARCH_COLUMNS = [
+const BASE_COLUMNS = [
   text("catalyst", "催化剂名称"), text("reaction", "反应类型", 24), text("product", "检测产物"),
   numeric("potential", "电压（V）"), numeric("charge", "库伦量（C）"), numeric("duration", "电解时间（s）"),
   text("electrolyte", "电解液", 44), text("detectionItem", "检测项目", 30), integer("detectionOrdinal", "检测平行编号"),
@@ -22,15 +22,17 @@ export const RESEARCH_COLUMNS = [
   text("anomalyFlags", "异常标记", 28), text("calculationVersion", "计算规则版本", 28), integer("schemaVersion", "记录数据结构版本"),
   integer("snapshotVersion", "计算快照版本"), text("groupId", "电解实验分组ID", 36),
 ] as const;
-export const SUMMARY_COLUMNS = [...RESEARCH_COLUMNS,
+const testNoteColumn = text("testNote", "测试备注", 44);
+export const RESEARCH_COLUMNS = [...BASE_COLUMNS, testNoteColumn] as const;
+export const SUMMARY_COLUMNS = [...BASE_COLUMNS,
   numeric("signalMean", "信号均值"), numeric("signalSD", "信号标准差"), integer("savedCount", "历史保存点数"),
   numeric("feMean", "法拉第效率均值（%）", 24), numeric("feSD", "法拉第效率标准差（%）", 26),
   numeric("yieldMean", "产率均值"), numeric("yieldSD", "产率标准差"),
-  numeric("aggregateFE", "历史保存法拉第效率（%）", 28), numeric("aggregateYield", "历史保存产率"),
+  numeric("aggregateFE", "历史保存法拉第效率（%）", 28), numeric("aggregateYield", "历史保存产率"), testNoteColumn,
 ] as const;
 export type ResearchColumn = typeof SUMMARY_COLUMNS[number];
 export type ResearchColumnKey = ResearchColumn["key"];
 export type ExportValue = string | number;
 export const RESEARCH_EXPORT_HEADERS = RESEARCH_COLUMNS.map(column => column.title);
 export const SUMMARY_EXPORT_HEADERS = SUMMARY_COLUMNS.map(column => column.title);
-export const researchColumnIndex = (key: ResearchColumnKey) => SUMMARY_COLUMNS.findIndex(column => column.key === key);
+export const researchColumnIndex = (key: ResearchColumnKey, columns: readonly ResearchColumn[] = SUMMARY_COLUMNS) => columns.findIndex(column => column.key === key);

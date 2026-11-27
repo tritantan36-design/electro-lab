@@ -896,9 +896,13 @@ input::placeholder {
   border-top: 0;
 }
 
+.form-label,
+.form-control .test-note-trigger {
+  font-size: 14px;
+}
+
 .form-label {
   color: var(--text);
-  font-size: 14px;
   font-weight: 760;
 }
 
@@ -910,16 +914,54 @@ input::placeholder {
   gap: 8px;
 }
 
-.form-control input {
+.form-control input,
+.form-control .test-note-trigger {
   width: 100%;
   min-width: 0;
   border: 0;
   outline: none;
   background: transparent;
   text-align: right;
-  font-size: 19px;
   font-weight: 850;
 }
+
+.form-control input { font-size: 19px; }
+
+.test-note-trigger {
+  padding: 0;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.test-note-trigger[data-placeholder="true"] { color: var(--muted); }
+.form-control .test-note-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.test-note-detail-value { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.test-note-toggle { min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
+.test-note-toggle input {
+  appearance: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  display: grid;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--card-soft);
+  cursor: pointer;
+}
+.test-note-toggle input::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.test-note-toggle input:checked { background: var(--accent); }
+.test-note-toggle input:checked::before { justify-self: end; background: white; }
+.test-note-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .form-select-button {
   min-width: 0;
@@ -2648,7 +2690,17 @@ input::placeholder {
   line-height: 1.5;
 }
 .insight-analysis-card { padding: 16px; }
-.fe-potential-chart { min-width: 0; height: clamp(254px, 64vw, 286px); }
+.fe-potential-chart { position: relative; min-width: 0; height: clamp(254px, 64vw, 286px); }
+
+.fe-potential-unit {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 12px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 11px;
+  pointer-events: none;
+}
 .insight-history-potential { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .material-comparison-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
 .material-comparison-legend-item {
@@ -2771,6 +2823,61 @@ input::placeholder {
 
 .insights-page .insight-module-heading {
   margin: 0 0 12px;
+}
+
+.insights-page .insight-metric-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.insight-metric-switch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(32px, 1fr));
+  margin-inline-start: auto;
+}
+
+.insight-metric-switch button {
+  border: 0;
+  position: relative;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px 4px 3px;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.insight-metric-switch button::before {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+}
+
+.insight-metric-switch button[aria-pressed="true"] {
+  color: var(--insight-metric-accent, var(--accent));
+  font-weight: 700;
+}
+
+.insight-metric-switch button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.insight-metric-empty {
+  display: grid;
+  place-items: center;
+  margin-block: 0;
 }
 
 .insights-page .insight-potential-disclosure > summary {

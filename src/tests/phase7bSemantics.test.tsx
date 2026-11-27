@@ -21,9 +21,10 @@ const template = defaultTemplates.find((item) => item.id === "no2-to-oxime")!;
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
 const baseInput: ExperimentInput = { reactionTemplateId: template.id, catalystName: "A", potentialV: -1.2, durationSeconds: 3600, chargeC: 100, signalValues: [0.2], testMode: "constant_time" };
 function record(id: string, fe: number, electrolyte = "KOH + 30 mM CYC"): ExperimentRecord {
-  const input = { ...baseInput, experimentalConditions: { electrolyte } };
+  const signal = curve.slope + curve.intercept;
+  const input = { ...baseInput, signalValues: [signal], experimentalConditions: { electrolyte } };
   const calculated = calculateExperimentReplicates({ input, template, standardCurve: curve })!;
-  return { id, reactionTemplateId: template.id, reactionTemplateName: template.name, catalystName: "A", potentialV: -1.2, durationSeconds: 3600, chargeC: 100, testMode: "constant_time", signalValues: [0.2], signalType: template.signalType, createdAt: "2026-09-30T00:00:00.000Z", updatedAt: "2026-09-30T00:00:00.000Z", status: "normal", anomalyFlags: [], inputSnapshot: input, parameterSnapshot: { template, standardCurve: curve }, resultSnapshot: calculated.result, resultSummary: { ...calculated.resultSummary, faradaicEfficiencyMean: fe }, experimentalConditions: { electrolyte }, revisionCount: 0 };
+  return { id, reactionTemplateId: template.id, reactionTemplateName: template.name, catalystName: "A", potentialV: -1.2, durationSeconds: 3600, chargeC: 100, testMode: "constant_time", signalValues: [signal], signalType: template.signalType, createdAt: "2026-09-30T00:00:00.000Z", updatedAt: "2026-09-30T00:00:00.000Z", status: "normal", anomalyFlags: [], inputSnapshot: input, parameterSnapshot: { template, standardCurve: curve }, resultSnapshot: calculated.result, resultSummary: { ...calculated.resultSummary, faradaicEfficiencyMean: fe }, experimentalConditions: { electrolyte }, revisionCount: 0 };
 }
 function view(records: ExperimentRecord[], electrolyte?: string) {
   return buildInsightsViewModel({ records, templates: defaultTemplates, filters: { catalystName: "A", reactionTemplateId: template.id, timeRange: "all", customStart: "", customEnd: "", electrolyte }, now: new Date(2026, 9, 1) });
@@ -48,7 +49,10 @@ describe("Phase 7B scientific contracts", () => {
     expect(points.map((point) => point.mean).sort()).toEqual([20, 80]);
     expect(points.every((point) => point.count === 1 && point.sd === null && point.recordIds.length === 1)).toBe(true);
     const model = view([a, b]);
-    expect(model.insightHeadline).toMatchObject({ meanFE: 80, n: 1 });
+    if (condition === "reference") {
+      expect(model.insightHeadline).toBeNull();
+      expect(model.referenceIssue).toContain("参比不一致");
+    } else expect(model.insightHeadline).toMatchObject({ meanFE: 80, n: 1 });
     expect(model.chartSeries.feByPotential.every((point) => point.recordIds.length === point.rawRecords.length)).toBe(true);
   });
 

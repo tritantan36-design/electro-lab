@@ -155,6 +155,7 @@ export function projectResearchRecord(record: ExperimentRecord): ExportValue[][]
         yieldUnit: point?.unit ?? channel.summary?.yieldUnit ?? (channel.id === "primary" ? record.resultSnapshot?.yieldUnit ?? p.yieldUnit ?? p.template.yieldUnit : ""),
         electrodeArea: number(p.electrodeAreaCm2 ?? p.template.electrodeAreaCm2), recordId: record.id, experimentId: record.experimentId ?? "",
         createdAt: Number.isNaN(time.getTime()) ? record.createdAt : time.toISOString(), notes: record.anomalyNote ?? "",
+        testNote: record.testNote?.trim() ? record.testNote : "",
         channel: channel.id, nmrPeak: channel.peak ?? "", rawCatalyst: record.catalystName ?? "", rawSource: channel.source,
         pointStatus, dataStatus, actualPointCount: count, statisticsCount: number(channel.stats?.count), summaryCount: number(channel.summary?.replicateCount),
         rawState: count ? state(value) : "无原始数据", potentialState: state(record.potentialV), voltageReference: p.voltageReference ?? p.template.voltageReference,

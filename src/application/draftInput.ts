@@ -49,6 +49,7 @@ export function inputFromDraft(draft: ExperimentDraft): ExperimentInput {
     sourceExperimentId: draft.sourceExperimentId,
     parameterOverrides: draft.parameterOverrides,
     experimentalConditions: draft.experimentalConditions,
+    testNote: draft.testNote,
   };
 }
 

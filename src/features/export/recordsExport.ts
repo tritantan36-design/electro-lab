@@ -34,6 +34,7 @@ export const RECORD_EXPORT_HEADERS = [
   "Electrode Area (cm²)",
   "Recorded Time",
   "Notes",
+  "测试备注",
 ] as const;
 
 function exportTime(value: string): string {
@@ -80,6 +81,7 @@ export function buildRecordExportRows(records: ExperimentRecord[]): RecordExport
       valueOrBlank(record.parameterSnapshot.electrodeAreaCm2 ?? record.parameterSnapshot.template.electrodeAreaCm2),
       exportTime(record.createdAt),
       record.anomalyNote ?? "",
+      record.testNote?.trim() ? record.testNote : "",
     ];
   });
 }

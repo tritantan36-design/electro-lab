@@ -4,6 +4,7 @@ import {
   buildCatalystOptions,
   buildDateRange,
   buildMaterialInsight,
+  checkRecordComparability,
   emptyMaterialInsight,
   type InsightTimeRangeKey,
   type PotentialAggregatePoint,
@@ -22,7 +23,9 @@ import {
 } from "@/src/features/insights/electrolyteFilter";
 import { buildElectrolyteComparisonInsight } from "@/src/features/insights/electrolyteComparison";
 import { buildMaterialComparison } from "@/src/features/insights/materialComparison";
-import { aggregateFeByCompleteCondition, getCompleteConditionKey, type ConditionAggregatePoint } from "@/src/features/insights/bestCondition";
+import { aggregateFeByCompleteCondition, buildScientificStatus, getCompleteConditionKey, savedReferenceLabel, type ConditionAggregatePoint } from "@/src/features/insights/bestCondition";
+import { createScientificAssessor } from "@/src/features/experiments/scientificValidity";
+import { mean, sampleStandardDeviation } from "@/src/statistics";
 import { createDateTimeFormatter, formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
 
 
@@ -44,6 +47,8 @@ export interface InsightRawRecordRow {
 }
 
 export type InsightsMode = "single-material" | "all-materials";
+export const coreInsightMetrics = { fe: "FE", yield: "产率", j: "j", jp: "jₚ" } as const;
+export type CoreInsightMetric = keyof typeof coreInsightMetrics;
 
 export interface MaterialBestPerformance {
   rank: number;
@@ -189,6 +194,8 @@ export function buildInsightsViewModel({
 }) {
   const dateLabel = createDateTimeFormatter();
   const normalize = createRecordNormalizer();
+  const assess = createScientificAssessor(normalize);
+  const statuses = buildScientificStatus(records, templates, assess);
   const activeRecords = records.filter((record) => !record.deletedAt);
   const selectedReactionTemplate = templates.find((template) => template.id === filters.reactionTemplateId);
   const isOximeReaction = selectedReactionTemplate?.product === "oxime";
@@ -230,6 +237,7 @@ export function buildInsightsViewModel({
         catalystName: effectiveCatalyst || "all",
         reactionTemplateId: filters.reactionTemplateId,
         range: dateRange,
+        statuses,
       }, normalize)
     : emptyMaterialInsight(dateRange);
   const chartSeries = {
@@ -239,8 +247,19 @@ export function buildInsightsViewModel({
   const materialRanking = mode === "all-materials" && isFilterComplete
     ? buildMaterialRanking(insight.records, dateLabel, normalize)
     : [];
+  const qualified = insight.assessment.ammoniaFeRecords;
+  const references = new Set(qualified.map(record => savedReferenceLabel(record)?.toLowerCase() ?? null));
+  const referenceIssue = references.has(null) ? "部分有效记录缺少电位参比，无法绘制可比较曲线。"
+    : references.size > 1 ? "有效记录的电位参比不一致，无法在同一坐标轴比较。" : null;
+  const bestConditions = new Map<number, InsightPotentialSeriesPoint>();
+  if (mode === "single-material" && !referenceIssue) {
+    for (const point of chartSeries.feByPotential) {
+      const current = bestConditions.get(point.potential);
+      if (!current || point.mean > current.mean || (point.mean === current.mean && point.key < current.key)) bestConditions.set(point.potential, point);
+    }
+  }
   const bestPotential = mode === "single-material"
-    ? chartSeries.feByPotential.reduce<InsightPotentialSeriesPoint | null>(
+    ? [...bestConditions.values()].reduce<InsightPotentialSeriesPoint | null>(
         (current, point) => current === null || point.mean > current.mean ? point : current,
         null,
       )
@@ -281,10 +300,61 @@ export function buildInsightsViewModel({
     const key = getCompleteConditionKey(record);
     conditionCounts.set(key, (conditionCounts.get(key) ?? 0) + 1);
   });
-  const maximumFe = { key: "maximum-fe", label: "最高 FE", value: insight.summary.maxFe === null ? "—" : `${formatNumber(insight.summary.maxFe, 1)}%` };
+  const maxFe = mode === "all-materials" ? insight.summary.maxFe : qualified.length && !referenceIssue
+    ? qualified.reduce((max, record) => Math.max(max, assess(record).metrics.fe!), 0) : null;
+  const maximumFe = { key: "maximum-fe", label: "最高 FE", value: maxFe === null ? "—" : `${formatNumber(maxFe, 1)}%` };
   const total = { key: "total", label: "实验总数", value: String(insight.summary.totalCount) };
   const valid = { key: "valid", label: "有效实验", value: String(insight.summary.effectiveCount) };
-  const yieldUnit = insight.assessment.comparisonMeta.yieldUnit;
+  const yieldRecords = insight.assessment.yieldRecords;
+  const maximumYieldUnit = yieldRecords.length ? normalize(yieldRecords[0]).resultSummary?.yieldUnit : undefined;
+  const maximumYield = maximumYieldUnit && yieldRecords.every(savedReferenceLabel) && checkRecordComparability(yieldRecords, normalize).comparable
+    ? yieldRecords.reduce((max, record) => Math.max(max, assess(record).metrics.yield!), 0)
+    : null;
+  const recordById = new Map(insight.records.map(record => [record.id, record]));
+  const groupsByPotential = new Map<number, InsightPotentialSeriesPoint[]>();
+  const rawByPotential = new Map<number, InsightRawRecordRow[]>();
+  for (const point of chartSeries.feByPotential) {
+    const groups = groupsByPotential.get(point.potential) ?? [];
+    groups.push(point);
+    groupsByPotential.set(point.potential, groups);
+  }
+  for (const record of insight.records) {
+    const rows = rawByPotential.get(record.potentialV) ?? [];
+    rows.push(formatInsightRecordRow(record, dateLabel, normalize));
+    rawByPotential.set(record.potentialV, rows);
+  }
+  const lockedYieldUnits = new Set<string>();
+  for (const best of bestConditions.values()) {
+    for (const id of best.recordIds) {
+      const record = recordById.get(id)!;
+      const unit = normalize(record).resultSummary?.yieldUnit;
+      if (unit && assess(record).metrics.yield !== null) lockedYieldUnits.add(unit);
+    }
+  }
+  const yieldUnit = lockedYieldUnits.size === 1 ? [...lockedYieldUnits][0] : null;
+  const potentialExperiments = [...bestConditions].sort(([a], [b]) => a - b).map(([potential, best]) => {
+    const locked = best.recordIds.map(id => recordById.get(id)!);
+    const metricPoint = (metric: CoreInsightMetric) => {
+      const entries = metric === "yield" && !yieldUnit ? [] : locked.flatMap(record => {
+        const value = assess(record).metrics[metric];
+        return value === null ? [] : [{ record, value }];
+      });
+      const values = entries.map(entry => entry.value);
+      return {
+        potential, mean: mean(values) ?? null, sd: sampleStandardDeviation(values) ?? null, count: entries.length,
+        rawRecords: entries.map(({ record, value }) => ({
+          ...formatInsightRecordRow(record, dateLabel, normalize),
+          valueLabel: `${formatNumber(value, 2)}${metric === "fe" ? "%" : ""}`,
+        })),
+      };
+    };
+    return {
+      potential, best, otherConditions: (groupsByPotential.get(potential) ?? []).filter(point => point !== best),
+      allRecords: rawByPotential.get(potential) ?? [],
+      metrics: { fe: { ...best }, yield: metricPoint("yield"), j: metricPoint("j"), jp: metricPoint("jp") },
+    };
+  });
+  const unplottedRecords = [...rawByPotential].flatMap(([potential, rows]) => bestConditions.has(potential) ? [] : rows);
   const materialCount = new Set(insight.records.map((record) => record.catalystName.trim()).filter(Boolean)).size;
   const parallelGroupCount = [...conditionCounts.values()].filter((count) => count >= 2).length;
   const potentialCount = new Set(insight.records.map((record) => record.potentialV).filter(Number.isFinite)).size;
@@ -312,11 +382,11 @@ export function buildInsightsViewModel({
       ]
     : [
         maximumFe,
-        { key: "average-fe", label: "平均 FE", value: insight.summary.avgFe === null ? "—" : `${formatNumber(insight.summary.avgFe, 1)}%` },
+        { key: "best-average-fe", label: "最佳平均 FE", value: !bestPotential ? "—" : `${formatNumber(bestPotential.mean, 1)}%` },
         {
-          key: "average-yield", label: "平均产率",
-          value: insight.summary.avgYield === null ? "—" : `${formatNumber(insight.summary.avgYield, 2)}${yieldUnit === "%" ? "%" : ""}`,
-          unit: insight.summary.avgYield !== null && yieldUnit && yieldUnit !== "%" ? yieldUnit : undefined,
+          key: "maximum-yield", label: "最高产率",
+          value: maximumYield === null ? "—" : `${formatNumber(maximumYield, 2)}${maximumYieldUnit === "%" ? "%" : ""}`,
+          unit: maximumYield !== null && maximumYieldUnit && maximumYieldUnit !== "%" ? maximumYieldUnit : undefined,
         },
         total,
         valid,
@@ -368,11 +438,11 @@ export function buildInsightsViewModel({
     },
     isFilterComplete,
     filteredRecords: insight.records,
-    potentialExperiments: [...new Set(chartSeries.feByPotential.map((point) => point.potential))].sort((a, b) => a - b).map((potential) => {
-      const conditions = chartSeries.feByPotential.filter((point) => point.potential === potential);
-      const best = conditions.reduce((current, point) => point.mean > current.mean ? point : current);
-      return { potential, best, otherConditions: conditions.filter((point) => point !== best), allRecords: insight.records.filter((record) => record.potentialV === potential).map((record) => formatInsightRecordRow(record, dateLabel, normalize)) };
-    }),
+    potentialExperiments,
+    referenceIssue,
+    unplottedRecords,
+    yieldUnit,
+    yieldUnitIssue: lockedYieldUnits.size > 1,
     chartSeries,
     rawRecordGroups: {
       feByPotential: chartSeries.feByPotential.map((point) => ({ key: point.key, records: point.rawRecords })),

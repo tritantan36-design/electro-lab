@@ -8,6 +8,8 @@ import {
 } from "@/src/features/experiments/filters";
 import { buildCatalystOptions } from "@/src/features/insights/material";
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
+import { buildScientificStatus } from "@/src/features/insights/bestCondition";
+import { createScientificAssessor } from "@/src/features/experiments/scientificValidity";
 import type { ExperimentRecord, ReactionTemplate } from "@/src/types/domain";
 import { createDateTimeFormatter, formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
 
@@ -93,7 +95,7 @@ function timeFilterLabel(filter: RecordTimeFilter, customStart: string, customEn
   return recordTimeOptions.find((option) => option.value === filter)?.label ?? "全部时间";
 }
 
-function buildRecordItem(record: ExperimentRecord, dateLabel: typeof formatDateTime, normalize: RecordNormalizer): RecordListItemViewModel {
+function buildRecordItem(record: ExperimentRecord, dateLabel: typeof formatDateTime, normalize: RecordNormalizer, needsReview: boolean): RecordListItemViewModel {
   const normalized = normalize(record);
   const result = normalized.resultSnapshot;
   const template = normalized.parameterSnapshot.template;
@@ -119,8 +121,8 @@ function buildRecordItem(record: ExperimentRecord, dateLabel: typeof formatDateT
     catalystName: normalized.catalystName,
     reactionLabel: template.shortName,
     reactionAccentColor: template.accentColor,
-    statusLabel: normalized.status === "needsReview" ? "需检查" : "正常",
-    needsReview: normalized.status === "needsReview",
+    statusLabel: needsReview ? "需检查" : "正常",
+    needsReview,
     modified: normalized.revisionCount > 0,
     deleted: Boolean(normalized.deletedAt),
     conditionMeta: [
@@ -157,7 +159,9 @@ export function buildRecordsViewModel({
 }): RecordsViewModel {
   const dateLabel = createDateTimeFormatter();
   const normalize = createRecordNormalizer();
-  const filteredRecords = applyRecordFilters(records, filters, now, normalize);
+  const scientificStatus = buildScientificStatus(records, templates, createScientificAssessor(normalize));
+  const needsReview = (record: ExperimentRecord) => Boolean(scientificStatus.get(record.id)?.length);
+  const filteredRecords = applyRecordFilters(records, filters, now, normalize, needsReview);
   const hasActiveFilters = hasActiveRecordFilters(filters);
   const materialSource = records.filter((record) => filters.showTrash ? Boolean(record.deletedAt) : !record.deletedAt);
   const reactionLabel = templates.find((template) => template.id === filters.reactionTemplateId)?.shortName ?? "全部反应";
@@ -165,7 +169,7 @@ export function buildRecordsViewModel({
 
   return {
     filteredRecords,
-    items: filteredRecords.map((record) => buildRecordItem(record, dateLabel, normalize)),
+    items: filteredRecords.map((record) => buildRecordItem(record, dateLabel, normalize, needsReview(record))),
     recordCount: filteredRecords.length,
     recordCountLabel: filters.showTrash ? "回收站" : `共 ${filteredRecords.length} 条记录`,
     emptyState: filteredRecords.length

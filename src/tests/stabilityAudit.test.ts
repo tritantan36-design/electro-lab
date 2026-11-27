@@ -8,7 +8,7 @@ import { defaultStandardCurves, defaultTemplates } from "@/src/features/template
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 import { buildInsightsViewModel } from "@/src/viewmodels/insightsViewModel";
 
-const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
+const template = { ...defaultTemplates.find((item) => item.id === "no3-to-nh3")!, dilutionFactor: 50 };
 const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
 const input: ExperimentInput = {
   reactionTemplateId: template.id,

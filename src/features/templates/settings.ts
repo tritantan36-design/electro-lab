@@ -8,6 +8,7 @@ export type TemplateDefaultsPatch = Pick<
   | "electrodeAreaCm2"
   | "voltageReference"
   | "replicateRsdWarningPercent"
+  | "parallelFeAllowedDeviation"
 >;
 
 export function templateDefaultFields(template: ReactionTemplate): ExperimentParameterOverrides & TemplateDefaultsPatch {
@@ -34,7 +35,7 @@ export function buildRestoredTemplateDefaults(
   defaults: ReactionTemplate,
   updatedAt: string,
 ): ReactionTemplate {
-  return buildUpdatedTemplateDefaults(current, templateDefaultFields(defaults), updatedAt);
+  return buildUpdatedTemplateDefaults(current, { ...templateDefaultFields(defaults), parallelFeAllowedDeviation: defaults.parallelFeAllowedDeviation }, updatedAt);
 }
 
 export function freezeExistingDraftDefaults(
@@ -45,7 +46,10 @@ export function freezeExistingDraftDefaults(
   return { ...input, parameterOverrides: templateDefaultFields(currentTemplate) };
 }
 
+export const SHOW_TEST_NOTE_KEY = "electro-show-test-note";
+
 export const UI_PREFERENCE_KEYS = [
+  SHOW_TEST_NOTE_KEY,
   "electro-record-filters",
   "electro-insight-catalyst",
   "electro-insight-reaction",

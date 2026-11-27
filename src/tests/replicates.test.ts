@@ -92,7 +92,7 @@ describe("replicate experiment calculations", () => {
     );
   });
 
-  it("adds a soft warning when final parallel FE range exceeds the independent threshold", () => {
+  it("does not turn detection replicate spread into an independent electrolysis warning", () => {
     const calculation = calculateExperimentReplicates({
       input: baseInput({ signalValues: [0.1, 0.6, 1.1] }),
       template: { ...template, replicateRsdWarningPercent: 5 },
@@ -100,7 +100,7 @@ describe("replicate experiment calculations", () => {
     });
 
     expect(calculation?.result.anomalyFlags).not.toContain("RSD_OVER_THRESHOLD");
-    expect(calculation?.result.anomalyFlags).toContain("PARALLEL_VARIATION");
+    expect(calculation?.result.anomalyFlags).not.toContain("PARALLEL_VARIATION");
   });
 
   it("normalizes old signalValue records into signalValues arrays", () => {

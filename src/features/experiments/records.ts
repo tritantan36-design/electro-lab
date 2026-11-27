@@ -4,10 +4,15 @@ import { buildCalculationSnapshot, buildParameterSnapshot } from "@/src/features
 import type { ExperimentInput, ExperimentRecord, ExperimentRevision, ExperimentTestMode, NitriteByproductInput } from "@/src/types/domain";
 import { buildExperimentProvenance } from "@/src/versioning/provenance";
 
+export function normalizeTestNote(value: string | undefined): string | undefined {
+  return value?.trim() ? value : undefined;
+}
+
 export type RevisionActionType = NonNullable<ExperimentRevision["actionType"]>;
 
 const FIELD_LABELS: Record<string, string> = {
   catalystName: "催化剂名称",
+  testNote: "测试备注",
   reactionTemplateId: "反应类型",
   potentialV: "测试电位",
   durationSeconds: "测试时间",
@@ -46,6 +51,7 @@ function valueChanged(before: unknown, after: unknown): boolean {
 
 export function changedExperimentFields(before: ExperimentRecord, after: ExperimentRecord): string[] {
   const fields: string[] = [];
+  if (normalizeTestNote(before.testNote) !== normalizeTestNote(after.testNote)) fields.push("testNote");
   if (valueChanged(before.catalystName, after.catalystName)) fields.push("catalystName");
   if (valueChanged(before.reactionTemplateId, after.reactionTemplateId)) fields.push("reactionTemplateId");
   if (valueChanged(before.potentialV, after.potentialV)) fields.push("potentialV");
@@ -95,6 +101,7 @@ export function buildCopiedExperimentInput(record: ExperimentRecord, standardCur
       signalValue: null,
     })),
     sourceExperimentId: source.id,
+    testNote: source.testNote,
     experimentalConditions: structuredClone(source.experimentalConditions ?? source.inputSnapshot.experimentalConditions ?? {}),
     parameterOverrides: {
       dilutionFactor: source.parameterSnapshot.dilutionFactor ?? source.parameterSnapshot.template.dilutionFactor,
@@ -152,6 +159,7 @@ export function buildDerivedExperimentInput(record: ExperimentRecord): Experimen
     signalValues: [...source.signalValues],
     signalValue: source.signalValues[0] ?? null,
     sourceExperimentId: source.id,
+    testNote: source.testNote,
     standardCurveId: curveId,
     parameterOverrides: {
       dilutionFactor: saved.dilutionFactor ?? savedTemplate.dilutionFactor,

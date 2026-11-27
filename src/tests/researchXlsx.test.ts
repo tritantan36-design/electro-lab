@@ -20,7 +20,7 @@ async function read(records: ExperimentRecord[]) {
     expect(sheet.rows[0]).toEqual(sheet.name === "仅汇总记录" ? SUMMARY_EXPORT_HEADERS : RESEARCH_EXPORT_HEADERS);
     expect(sheet.formulaCount).toBe(0);
     expect(sheet.frozenRows).toBe("1");
-    expect(sheet.filter).toBe(`A1:${sheet.name === "仅汇总记录" ? "BE" : "AV"}${sheet.rows.length}`);
+    expect(sheet.filter).toBe(`A1:${sheet.name === "仅汇总记录" ? "BF" : "AW"}${sheet.rows.length}`);
     expect(sheet.xml).not.toContain("mergeCell");
     const width = sheet.rows[0].length;
     sheet.rows = sheet.rows.map(row => [...row, ...Array(Math.max(0, width - row.length)).fill("")]);
@@ -30,6 +30,19 @@ async function read(records: ExperimentRecord[]) {
 }
 
 describe("Research XLSX actual saved-point contract", () => {
+  it("appends the test note to each worksheet and round-trips multiline text", async () => {
+    const sample = researchRecord("note");
+    const testNote = "脉冲：−1.2 V, 10 s\n补加，50 μL / 5%";
+    const old = { ...sample, id: "legacy-note", replicateResults: [], signalValues: [], inputSnapshot: { ...sample.inputSnapshot, signalValues: [], signalValue: null }, signalValue: undefined };
+    const workbook = await read([{ ...sample, testNote }, old]);
+    for (const sheet of workbook.sheets) {
+      expect(sheet.rows[0].at(-1)).toBe("测试备注");
+      for (const row of sheet.rows.slice(1)) {
+        expect(row.at(-1)).toBe(get(row, "recordId") === "note" ? testNote : "");
+      }
+    }
+    expect(workbook.sheets.some(sheet => sheet.name === "仅汇总记录")).toBe(true);
+  });
   it("round-trips three unequal measurements and their own saved FE/yield as numeric cells", async () => {
     const record = researchRecord();
     const before = structuredClone(record);
@@ -306,9 +319,9 @@ describe("Research XLSX actual saved-point contract", () => {
   it("removes all aggregate result columns and the electrolysis display counter from every plotting sheet", async () => {
     const workbook = await read([researchRecord("a"), researchRecord("b", "B")]);
     for (const sheet of workbook.sheets) {
-      expect(sheet.rows[0]).toHaveLength(48);
-      for (const name of ["电解重复编号", "Signal Mean", "Signal SD", "Saved n", "FE Mean (%)", "FE SD (%)", "Yield Mean", "Yield SD", "Saved Aggregate FE (%)", "Saved Aggregate Yield", ...SUMMARY_EXPORT_HEADERS.slice(48)]) expect(sheet.rows[0]).not.toContain(name);
-      expect(sheet.rows.slice(1).every(row => row.length === 48)).toBe(true);
+      expect(sheet.rows[0]).toHaveLength(49);
+      for (const name of ["电解重复编号", "Signal Mean", "Signal SD", "Saved n", "FE Mean (%)", "FE SD (%)", "Yield Mean", "Yield SD", "Saved Aggregate FE (%)", "Saved Aggregate Yield", ...SUMMARY_EXPORT_HEADERS.slice(48, -1)]) expect(sheet.rows[0]).not.toContain(name);
+      expect(sheet.rows.slice(1).every(row => row.length === 49)).toBe(true);
       expect(sheet.rows[0].filter(name => name === "记录ID")).toHaveLength(1);
       expect(sheet.rows[0].filter(name => name === "电解实验分组ID")).toHaveLength(1);
     }
@@ -397,10 +410,10 @@ describe("Research XLSX actual saved-point contract", () => {
     expect(buildResearchExportRows(records)).toEqual(buildResearchExportRows([...records].reverse()));
   });
 
-  it("uses the independently specified 48 Chinese headers in exact semantic order, including all historical headers", async () => {
-    const expected = ["催化剂名称", "反应类型", "检测产物", "电压（V）", "库伦量（C）", "电解时间（s）", "电解液", "检测项目", "检测平行编号", "原始检测值", "原始检测值单位", "法拉第效率（%）", "产率", "产率单位", "电极面积（cm²）", "记录ID", "实验编号", "记录创建时间", "备注", "检测通道", "核磁峰位（ppm）", "原始催化剂名称", "原始数据来源", "逐点计算结果状态", "数据完整性状态", "实际原始点数", "参与统计点数", "历史汇总点数", "原始检测值状态", "电压数据状态", "电压参比基准", "标准曲线ID", "标准曲线版本", "标准曲线斜率", "标准曲线截距", "浓度单位", "稀释倍数", "电解液体积（mL）", "反应电子数", "公式版本", "计算时软件版本", "结果计算时间", "实验记录状态", "异常标记", "计算规则版本", "记录数据结构版本", "计算快照版本", "电解实验分组ID"];
+  it("uses the independently specified 49 Chinese headers in exact semantic order, including all historical headers", async () => {
+    const expected = ["催化剂名称", "反应类型", "检测产物", "电压（V）", "库伦量（C）", "电解时间（s）", "电解液", "检测项目", "检测平行编号", "原始检测值", "原始检测值单位", "法拉第效率（%）", "产率", "产率单位", "电极面积（cm²）", "记录ID", "实验编号", "记录创建时间", "备注", "检测通道", "核磁峰位（ppm）", "原始催化剂名称", "原始数据来源", "逐点计算结果状态", "数据完整性状态", "实际原始点数", "参与统计点数", "历史汇总点数", "原始检测值状态", "电压数据状态", "电压参比基准", "标准曲线ID", "标准曲线版本", "标准曲线斜率", "标准曲线截距", "浓度单位", "稀释倍数", "电解液体积（mL）", "反应电子数", "公式版本", "计算时软件版本", "结果计算时间", "实验记录状态", "异常标记", "计算规则版本", "记录数据结构版本", "计算快照版本", "电解实验分组ID", "测试备注"];
     expect(RESEARCH_EXPORT_HEADERS).toEqual(expected);
-    expect(new Set(SUMMARY_COLUMNS.map(column => column.key)).size).toBe(57);
+    expect(new Set(SUMMARY_COLUMNS.map(column => column.key)).size).toBe(58);
     expect(SUMMARY_EXPORT_HEADERS.every(title => /[\u4e00-\u9fff]/.test(title))).toBe(true);
     const workbook = await read([researchMultiProductRecord(), researchRecord("other", "B")]);
     for (const sheet of workbook.sheets) expect(sheet.rows[0]).toEqual(expected);
@@ -486,7 +499,7 @@ describe("Research XLSX actual saved-point contract", () => {
     expect(get(rows[1], "yieldMean")).toBe(5.123456789);
     expect(get(rows[1], "savedCount")).toBe(3);
     expect(rows.every(row => values(row, "detectionOrdinal", "rawMeasurement", "pointFE", "pointYield").every(value => value === ""))).toBe(true);
-    expect(summary.rows[0].slice(48)).toEqual(["信号均值", "信号标准差", "历史保存点数", "法拉第效率均值（%）", "法拉第效率标准差（%）", "产率均值", "产率标准差", "历史保存法拉第效率（%）", "历史保存产率"]);
+    expect(summary.rows[0].slice(48)).toEqual(["信号均值", "信号标准差", "历史保存点数", "法拉第效率均值（%）", "法拉第效率标准差（%）", "产率均值", "产率标准差", "历史保存法拉第效率（%）", "历史保存产率", "测试备注"]);
   });
 
   it("keeps unrecognized raw product identifiers traceable instead of substituting the primary product", async () => {

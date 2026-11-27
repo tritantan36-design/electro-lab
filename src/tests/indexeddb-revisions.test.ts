@@ -338,11 +338,13 @@ describe("real Dexie revision transactions", () => {
       resultSnapshot: record.resultSnapshot,
       calculatedAt: record.createdAt,
     });
+    record.testNote = "脉冲：−1.2 V / 10 s\n补加，50 μL";
     const savedRevision = revision({ id: "backup-rev-1", number: 1, after: record, action: "created", fields: ["initial"] });
     const draft: ExperimentDraft = {
       id: "backup-draft",
       reactionTemplateId: template.id,
       catalystName: "待测 Bi-CeOx",
+      testNote: "预活化 1 h",
       potentialV: null,
       durationSeconds: null,
       chargeC: null,
@@ -355,7 +357,7 @@ describe("real Dexie revision transactions", () => {
       records: [record],
       curves: [curve],
       revisions: [savedRevision],
-      templates: [template],
+      templates: [{ ...template, parallelFeAllowedDeviation: 9.75 }],
       settings: {},
       drafts: [draft],
       includeDrafts: true,
@@ -365,7 +367,7 @@ describe("real Dexie revision transactions", () => {
     await expect(replaceDatabaseFromBackup({ ...payload, backupVersion: 99 })).rejects.toThrow();
     expect(await db.experimentRecords.toArray()).toEqual(beforeInvalid);
 
-    const report = await replaceDatabaseFromBackup(payload);
+    const report = await replaceDatabaseFromBackup(JSON.parse(JSON.stringify(payload)));
     const restored = await db.experimentRecords.toArray();
     expect(report.records).toBe(1);
     expect(report.curves).toBe(1);
@@ -374,13 +376,15 @@ describe("real Dexie revision transactions", () => {
     expect(report.drafts).toBe(1);
     expect(restored.map((item) => item.id)).toEqual(["backup-B"]);
     expect(restored[0].chargeC).toBe(222);
+    expect(restored[0].testNote).toBe(record.testNote);
+    expect(buildCopiedExperimentInput(restored[0]).testNote).toBe(record.testNote);
     expect(restored[0].calculationSnapshot).toEqual(record.calculationSnapshot);
     expect(restored[0].resultSnapshot).toEqual(record.resultSnapshot);
     expect(restored[0].creationProvenance).toEqual(creationProvenance);
     expect(restored[0].calculationProvenance).toEqual(calculationProvenance);
     expect((await db.experimentRevisions.toArray())[0].afterSnapshot?.calculationProvenance).toEqual(calculationProvenance);
     expect(await db.standardCurves.toArray()).toEqual([curve]);
-    expect(await db.reactionTemplates.toArray()).toEqual([template]);
+    expect(await db.reactionTemplates.toArray()).toEqual([{ ...template, parallelFeAllowedDeviation: 9.75 }]);
     expect(await db.experimentRevisions.toArray()).toEqual([savedRevision]);
     expect(await db.experimentDrafts.toArray()).toEqual([draft]);
   });
@@ -485,6 +489,7 @@ describe("real Dexie revision transactions", () => {
 
     expect(report).toMatchObject({ records: 1, curves: 1, templates: 1, revisions: 1, drafts: 1 });
     expect(restoredRecord.signalValues).toEqual([0.426]);
+    expect(restoredRecord.testNote).toBeUndefined();
     expect(restoredRecord.signalStatistics?.count).toBe(1);
     expect(restoredRecord.replicateResults).toHaveLength(1);
     expect(restoredRecord.resultSummary?.faradaicEfficiencyMean).toBe(legacyRecord.resultSnapshot?.faradaicEfficiencyPercent);

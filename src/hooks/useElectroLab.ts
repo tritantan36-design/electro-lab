@@ -12,6 +12,7 @@ import {
   createDerivedExperimentDraft,
   restoreExperimentRevision,
   saveExperiment,
+  saveExperimentTestNote,
   type ApplicationCommandResult,
 } from "@/src/application/experiments/experimentCommands";
 import {
@@ -61,6 +62,7 @@ import {
   buildRestoredTemplateDefaults,
   buildUpdatedTemplateDefaults,
   freezeExistingDraftDefaults,
+  SHOW_TEST_NOTE_KEY,
   UI_PREFERENCE_KEYS,
   type TemplateDefaultsPatch,
 } from "@/src/features/templates/settings";
@@ -135,6 +137,12 @@ export function useElectroLab() {
   const [revisions, setRevisions] = useState<ExperimentRevision[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [input, setInput] = useState<ExperimentInput>(defaultInput);
+  const [showTestNote, setShowTestNoteState] = useState(() => readPreference(SHOW_TEST_NOTE_KEY) === "1");
+  const setShowTestNote = useCallback((visible: boolean) => {
+    if (restoreRef.current.busy) return;
+    setShowTestNoteState(visible);
+    writePreference(SHOW_TEST_NOTE_KEY, visible ? "1" : "0");
+  }, []);
   useLayoutEffect(() => {
     inputRef.current = input;
     if (inputCommitRef.current?.input === input) {
@@ -235,6 +243,7 @@ export function useElectroLab() {
       sourceExperimentId: input.sourceExperimentId,
       parameterOverrides: input.parameterOverrides,
       experimentalConditions: input.experimentalConditions,
+      testNote: input.testNote,
       updatedAt: new Date().toISOString(),
     };
     draftQueue.resume();
@@ -529,6 +538,13 @@ export function useElectroLab() {
     }
   }, [performSaveRecord, autosaveBlocked, draftQueue]);
 
+  const saveTestNote = useCallback(async (recordId: string, value: string, expectedNote: string | undefined): Promise<SaveResult> => {
+    if (restoreRef.current.busy || autosaveBlocked) return { ok: false, message: "恢复期间暂不能保存备注" };
+    const result = await saveExperimentTestNote({ recordId, value, expectedNote, appVersion: APP_VERSION, buildId: BUILD_ID });
+    if (result.ok) await refreshRecords();
+    return result;
+  }, [autosaveBlocked, refreshRecords]);
+
   const restoreRevision = useCallback(
     async (experimentId: string, revisionId: string, changeReason: string): Promise<SaveResult> => {
       const restored = await restoreExperimentRevision({ experimentId, revisionId, changeReason, appVersion: APP_VERSION, buildId: BUILD_ID });
@@ -595,6 +611,8 @@ export function useElectroLab() {
       if (!targetTemplate) return { ok: false, message: "模板不存在" };
 
       const nextTemplate = buildUpdatedTemplateDefaults(targetTemplate, params.templatePatch, new Date().toISOString());
+      const deviation = nextTemplate.parallelFeAllowedDeviation;
+      if (deviation !== undefined && (!Number.isFinite(deviation) || deviation < 0 || deviation > 100)) return { ok: false, message: "平行 FE 允许偏差必须在 0–100 个百分点之间" };
       if (nextTemplate.dilutionFactor <= 0) return { ok: false, message: "稀释倍数必须大于0" };
       if (nextTemplate.electrolyteVolumeMl <= 0) return { ok: false, message: "电解液体积必须大于0" };
       if (nextTemplate.electrodeAreaCm2 <= 0) return { ok: false, message: "电极面积必须大于0" };
@@ -603,7 +621,7 @@ export function useElectroLab() {
       setInput((current) => freezeExistingDraftDefaults(current, targetTemplate));
       await persistReactionTemplate(nextTemplate);
       setTemplates(await getTemplates());
-      return { ok: true, message: "模板默认参数已更新，仅影响以后新建实验" };
+      return { ok: true, message: "模板参数已更新，平行 FE 偏差按当前阈值评估" };
     },
     [templates],
   );
@@ -624,6 +642,7 @@ export function useElectroLab() {
     if (restoreRef.current.busy) return { ok: false, message: "正在恢复，请稍候" };
     const persisted = UI_PREFERENCE_KEYS.map((key) => removePreference(key)).every(Boolean);
     setTheme("system");
+    setShowTestNoteState(false);
     setCurveR2WarningThresholdState(DEFAULT_CURVE_R2_WARNING_THRESHOLD);
     return { ok: persisted, message: persisted ? "界面偏好已重置，实验与标曲数据未更改" : "设置未能保存，当前页面修改仍保留" };
   }, []);
@@ -800,6 +819,8 @@ export function useElectroLab() {
     revisions,
     suggestions,
     theme,
+    showTestNote,
+    setShowTestNote,
     curveR2WarningThreshold,
     electrolyteTemplates,
     setCurveR2WarningThreshold,
@@ -811,6 +832,7 @@ export function useElectroLab() {
     clearInput,
     resetInput,
     saveRecord,
+    saveTestNote,
     restoreRevision,
     softDelete,
     restoreRecord,

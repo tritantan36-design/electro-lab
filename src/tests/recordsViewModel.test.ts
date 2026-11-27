@@ -208,7 +208,7 @@ describe("records view model", () => {
     );
 
     expect(html).toContain("Bi-CeOx");
-    expect(html).toContain("正常");
+    expect(html).toContain("需检查");
     expect(html).toContain("NO₃⁻ → NH₃");
     expect(html).toContain("-1.4 V · 320 C · 5400 s");
     expect(html).toContain("NH₃ 吸光度");

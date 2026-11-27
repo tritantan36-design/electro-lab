@@ -69,7 +69,7 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
     expect(await definition.textContent()).toContain(`n = ${template.electronNumber}`);
     expect(await definition.locator("[data-readonly-electron-definition]").count()).toBe(1);
     await field("稀释倍数").fill("777");
-    await field("最大 FE 极差").fill("9");
+    await field("平行 FE 允许偏差").fill("9");
     await page.getByRole("button", { name: "取消", exact: true }).click();
     expect(await snapshot()).toEqual(before);
     await openDetail(template.id);
@@ -95,7 +95,7 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
     expect(after.templates.filter(item => item.id !== target.id)).toEqual(before.templates.filter(item => item.id !== target.id));
     const saved = after.templates.find(item => item.id === target.id)!;
     const original = before.templates.find(item => item.id === target.id)!;
-    expect(saved).toEqual({ ...original, dilutionFactor: 777, version: original.version + 1, updatedAt: saved.updatedAt });
+    expect(saved).toEqual({ ...original, dilutionFactor: 777, parallelFeAllowedDeviation: 10, version: original.version + 1, updatedAt: saved.updatedAt });
     const state = await page.evaluate(() => window.reactionTemplateTest.state());
     expect(state.input).toEqual({ ...oldState.input, parameterOverrides: templateDefaultFields(original) });
     expect(state.template.dilutionFactor).toBe(original.dilutionFactor);
@@ -105,10 +105,10 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
     expect((await snapshot()).records).toEqual(before.records);
   });
 
-  it("invalid template save keeps inputs and does not write FE preference; valid retry uses the existing LabApi", async () => {
+  it("invalid template save keeps inputs; valid retry persists the reaction deviation without editing preferences", async () => {
     const before = await snapshot();
     await openList(); await openDetail(target.id);
-    await field("稀释倍数").fill("0"); await field("最大 FE 极差").fill("9");
+    await field("稀释倍数").fill("0"); await field("平行 FE 允许偏差").fill("9.5");
     await page.getByRole("button", { name: "保存模板参数", exact: true }).click();
     await page.getByText("稀释倍数必须大于0", { exact: true }).waitFor();
     expect(await field("稀释倍数").inputValue()).toBe("0");
@@ -116,18 +116,22 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
     await field("稀释倍数").fill("777"); await save();
     const after = await snapshot();
     expect(after.templates.find(item => item.id === target.id)!.dilutionFactor).toBe(777);
-    expect(after.preferences[FE_RANGE_PREFERENCE_KEY]).toBe("9");
+    expect(after.templates.find(item => item.id === target.id)!.parallelFeAllowedDeviation).toBe(9.5);
+    expect(after.preferences).toEqual(before.preferences);
     untouchedCollections(after, before);
   });
 
-  it("template DB success plus actual FE storage failure remains partial success, closes detail and does not roll back the template", async () => {
+  it("rejects out-of-range deviation and ignores the legacy local-storage write path", async () => {
     const before = await snapshot();
     await openList(); await openDetail(target.id);
-    await field("稀释倍数").fill("777"); await field("最大 FE 极差").fill("9");
+    await field("稀释倍数").fill("777"); await field("平行 FE 允许偏差").fill("101");
+    await page.getByRole("button", { name: "保存模板参数", exact: true }).click();
+    await page.getByText("请补全模板参数", { exact: true }).waitFor();
+    expect(await snapshot()).toEqual(before);
+    await field("平行 FE 允许偏差").fill("0");
     await page.evaluate(() => window.reactionTemplateTest.failNextFeWrite());
     await save();
-    await page.getByText("模板默认参数已更新，仅影响以后新建实验", { exact: true }).waitFor();
-    await page.getByText("模板已保存，但 FE 极差偏好未能保存", { exact: true }).waitFor();
+    await page.getByText("模板参数已更新，平行 FE 偏差按当前阈值评估", { exact: true }).waitFor();
     const after = await snapshot();
     expect(after.templates.find(item => item.id === target.id)!.dilutionFactor).toBe(777);
     expect(after.templates.find(item => item.id === target.id)!.version).toBe(before.templates.find(item => item.id === target.id)!.version + 1);
@@ -135,7 +139,8 @@ describe("A10-3 production reaction template management", { timeout: 30000 }, ()
     untouchedCollections(after, before);
     await openDetail(target.id);
     expect(await field("稀释倍数").inputValue()).toBe("777");
-    expect(await field("最大 FE 极差").inputValue()).toBe("2.5");
+    expect(await field("平行 FE 允许偏差").inputValue()).toBe("0");
+    expect(after.preferences[FE_RANGE_PREFERENCE_KEY]).toBe("2.5");
   });
 
   it("restore confirmation cancel writes nothing; restore resets only the selected reaction defaults, not FE/electrolytes/curves/history/draft", async () => {

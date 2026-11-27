@@ -110,6 +110,79 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
     await page.screenshot({ path: shotPath("single-material-375.png"), fullPage: true });
   });
 
+  it("saves a range anomaly and traces four core metrics back to the same eligible electrolysis records", async () => {
+    await page.goto(url, { timeout: 60000 });
+    await page.waitForSelector(".calculate-page", { timeout: 60000 });
+    const previous = await page.evaluate(async () => (await window.phase7eRecords()).map(record => record.id));
+    await page.locator(".product-detection-card").first().locator("input").first().fill("0.30");
+    expect(await page.locator(".result-card").textContent()).toContain("标曲越界");
+    await page.getByRole("button", { name: "保存实验记录" }).click();
+    await page.getByRole("dialog", { name: "实验已保存" }).waitFor();
+    const abnormal = (await page.evaluate(() => window.phase7eRecords())).find(record => !previous.includes(record.id))!;
+    expect(abnormal.calculationSnapshot?.parameters.standardCurveSnapshot?.standardCurveValidMax).toBe(2);
+    await page.getByRole("button", { name: "查看记录" }).click();
+    await page.getByRole("button", { name: "异常", exact: true }).click();
+    const recordCard = page.locator(".record-card").first();
+    expect(await recordCard.textContent()).toContain("需检查");
+    await recordCard.click();
+    expect(await page.locator(".detail-hero").textContent()).toContain("标曲越界");
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "洞察", exact: true }).click();
+    const core = page.locator(".insight-analysis-card");
+    const group = core.locator(".insight-potential-disclosure").first();
+    await group.locator("summary").first().click();
+    const controls = core.getByRole("group", { name: "核心分析指标" });
+    const chart = core.locator(".fe-potential-chart");
+    for (const width of [320, 375, 430]) for (const theme of ["light", "dark"]) {
+      await page.setViewportSize({ width, height: 812 });
+      await page.evaluate(value => {
+        document.documentElement.dataset.theme = value;
+        document.documentElement.style.fontSize = "125%";
+      }, theme);
+      const heading = await core.locator(".insight-metric-heading").evaluate(element => {
+        const title = element.firstElementChild!.getBoundingClientRect();
+        const tabs = element.lastElementChild!.getBoundingClientRect();
+        return { centerDelta: Math.abs((title.top + title.bottom - tabs.top - tabs.bottom) / 2), gap: tabs.left - title.right,
+          inside: tabs.right <= element.getBoundingClientRect().right + 0.5 };
+      });
+      expect(heading.centerDelta).toBeLessThanOrEqual(3);
+      expect(heading.gap).toBeGreaterThanOrEqual(0);
+      expect(heading.inside).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "light";
+      document.documentElement.style.removeProperty("font-size");
+    });
+    await settle();
+    const geometry = await chart.boundingBox();
+    for (const [metric, file] of [["FE", "fe"], ["产率", "yield"], ["j", "j"], ["jₚ", "jp"]]) {
+      await controls.getByRole("button", { name: metric, exact: true }).click();
+      await settle();
+      expect(await controls.getByRole("button", { name: metric, exact: true }).getAttribute("aria-pressed")).toBe("true");
+      expect(await chart.boundingBox()).toMatchObject({ width: geometry?.width, height: geometry?.height });
+      if (metric !== "FE") {
+        const unitIsAbovePlot = await chart.evaluate(element => {
+          const unit = element.querySelector(".fe-potential-unit")!.getBoundingClientRect();
+          const plot = element.querySelector(".recharts-cartesian-grid")!.getBoundingClientRect();
+          return unit.bottom <= plot.top;
+        });
+        expect(unitIsAbovePlot).toBe(true);
+      }
+      if (metric === "FE" || metric === "jₚ") expect(await chart.locator(".recharts-errorBar line, .recharts-errorBars line").count()).toBeGreaterThan(0);
+      expect(await group.locator(".insight-linked-experiments").first().locator("button").evaluateAll(rows => rows.map(row => row.dataset.recordId).sort())).toEqual(["c", "d"]);
+      expect(await group.textContent()).toContain("最佳 FE 条件 n=2");
+      await core.screenshot({ path: shotPath(`scientific-core-${file}.png`) });
+    }
+    await group.locator('[data-record-id="c"]').first().click();
+    await page.getByRole("heading", { name: "实验详情", exact: true }).waitFor();
+    expect(await page.getByText("测试电位", { exact: true }).count()).toBe(1);
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    expect(await controls.getByRole("button", { name: "jₚ", exact: true }).getAttribute("aria-pressed")).toBe("true");
+    expect(await group.getAttribute("open")).not.toBeNull();
+  });
+
   it("switches one name-only history tab at a time and resets potential details when material selection changes", async () => {
     const card = await openAllMaterials("hierarchyUi=1");
     expect(await card.getByRole("tab").allTextContents()).toEqual(["A", "B"]);
@@ -287,7 +360,7 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
       }
       await chart.locator("circle").last().hover();
       await chart.locator(".recharts-tooltip-wrapper").waitFor({ state: "visible" });
-      expect(await chart.locator(".recharts-tooltip-wrapper").textContent()).toContain("115.55");
+      expect(await chart.locator(".recharts-tooltip-wrapper").textContent()).toContain("98.55");
     }
     writeBrowserEvidence(evidence, "chart-geometry.json", JSON.stringify(measurements, null, 2) + "\n");
   });

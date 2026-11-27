@@ -46,10 +46,10 @@ describe("core analysis presentation", () => {
 
   it("retains single-point chart and error bars while using one best complete-condition representative per potential", () => {
     const page = readFileSync("src/ui/pages/InsightsPage.tsx", "utf8");
-    expect(page).toContain("viewModel.chartSeries.feByPotential.length ? (");
-    expect(page).not.toContain("viewModel.chartSeries.feByPotential.length > 1");
+    expect(page).toContain("corePoints.some(point => point.mean !== null)");
     expect(page).toContain("<FePotentialChart");
-    expect(page).toContain("points: viewModel.potentialExperiments.map(point => point.best)");
+    expect(page).toContain("viewModel.potentialExperiments.map(group => group.metrics[coreMetric])");
+    expect(page).toContain("points: corePoints");
     const chart = readFileSync("src/ui/shared/FePotentialChart.tsx", "utf8");
     expect(chart).toContain('<ErrorBar dataKey="sd"');
     expect(chart).toContain('<XAxis type="number"');

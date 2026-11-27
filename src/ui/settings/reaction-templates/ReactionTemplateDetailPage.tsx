@@ -6,34 +6,31 @@ import type { ReactionTemplate } from "@/src/types/domain";
 import { SettingsSubpageHeader } from "@/src/ui/settings/shared/SettingsPrimitives";
 import { NumericRow } from "@/src/ui/shared/InteractionPrimitives";
 import { substrateLabel, productLabel } from "./ReactionTemplatePresentation";
+import { DEFAULT_PARALLEL_FE_DEVIATION } from "@/src/features/experiments/scientificValidity";
 
 export function TemplateDetailPage({
   lab,
   template,
   onClose,
   onToast,
-  readFeRangeThreshold,
-  saveFeRangeThreshold,
 }: {
   lab: Pick<ReturnType<typeof useElectroLab>, "updateTemplateSettings">;
   template: ReactionTemplate;
   onClose: () => void;
   onToast: (message: string) => void;
-  readFeRangeThreshold: () => number;
-  saveFeRangeThreshold: (value: number) => boolean;
 }) {
   const [dilutionFactor, setDilutionFactor] = useState<number | null>(template.dilutionFactor);
   const [volumeMl, setVolumeMl] = useState<number | null>(template.electrolyteVolumeMl);
   const [areaCm2, setAreaCm2] = useState<number | null>(template.electrodeAreaCm2);
   const [voltageReference, setVoltageReference] = useState(template.voltageReference);
-  const [feRangeThreshold, setFeRangeThreshold] = useState<number | null>(readFeRangeThreshold);
+  const [feRangeThreshold, setFeRangeThreshold] = useState<number | null>(template.parallelFeAllowedDeviation ?? DEFAULT_PARALLEL_FE_DEVIATION);
   const [nitriteDilutionFactor, setNitriteDilutionFactor] = useState<number | null>(template.nitriteByproductDilutionFactor ?? 1);
 
   async function save() {
     if (
       dilutionFactor === null ||
       volumeMl === null ||
-      areaCm2 === null || feRangeThreshold === null || !Number.isFinite(feRangeThreshold) || feRangeThreshold < 0
+      areaCm2 === null || feRangeThreshold === null || !Number.isFinite(feRangeThreshold) || feRangeThreshold < 0 || feRangeThreshold > 100
     ) {
       onToast("请补全模板参数");
       return;
@@ -46,12 +43,13 @@ export function TemplateDetailPage({
           electrodeAreaCm2: areaCm2,
           voltageReference: voltageReference.trim() || template.voltageReference,
           replicateRsdWarningPercent: template.replicateRsdWarningPercent,
+          parallelFeAllowedDeviation: feRangeThreshold,
           nitriteByproductDilutionFactor:
             template.id === "no3-to-nh3" ? nitriteDilutionFactor ?? template.nitriteByproductDilutionFactor ?? 1 : undefined,
         },
     });
     onToast(response.message);
-    if (response.ok) { if (!saveFeRangeThreshold(feRangeThreshold)) onToast("模板已保存，但 FE 极差偏好未能保存"); onClose(); }
+    if (response.ok) onClose();
   }
 
   return (
@@ -72,7 +70,7 @@ export function TemplateDetailPage({
       </section>
       <section className="card settings-detail-section">
         <h2 className="card-title">默认高级参数</h2>
-        <p className="muted-copy">保存后只影响以后新建实验；当前草稿和历史记录保持原值。</p>
+        <p className="muted-copy">默认计算参数用于以后新建实验。平行 FE 允许偏差按当前设置评估全部同条件记录。</p>
         <div className="form-list editor-form">
           <NumericRow label="稀释倍数" value={dilutionFactor} placeholder="500" onChange={setDilutionFactor} />
           {template.id === "no3-to-nh3" ? (
@@ -80,8 +78,8 @@ export function TemplateDetailPage({
           ) : null}
           <NumericRow label="体积" value={volumeMl} unit="mL" placeholder="30" onChange={setVolumeMl} />
           <NumericRow label="面积" value={areaCm2} unit="cm²" placeholder="1" onChange={setAreaCm2} />
-          <NumericRow label="最大 FE 极差" value={feRangeThreshold} unit="个百分点" placeholder="2.00" onChange={setFeRangeThreshold} />
-          <details className="template-parameter-help"><summary>FE 极差说明</summary><p className="muted-copy">适用于所有检测平行。初始值 2.00 个百分点是产品默认值，可按实验要求调整，并非通用科学标准；旧 RSD 偏好保留但不参与新判定。</p></details>
+          <NumericRow label="平行 FE 允许偏差" value={feRangeThreshold} unit="个百分点" placeholder="10" onChange={setFeRangeThreshold} />
+          <details className="template-parameter-help"><summary>平行 FE 偏差说明</summary><p className="muted-copy">按同条件独立电解记录的主产物 FE 最大值减最小值判定。默认 10 个百分点，允许 0–100。</p></details>
           <label className="form-row">
             <span className="form-label">电压参比</span>
             <span className="form-control">

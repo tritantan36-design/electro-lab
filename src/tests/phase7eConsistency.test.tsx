@@ -12,7 +12,6 @@ import { buildInsightsViewModel } from "@/src/viewmodels/insightsViewModel";
 import { calculateExperimentReplicates, signalStatistics } from "@/src/calculations/replicates";
 import { calculateNitriteByproduct } from "@/src/calculations/nitriteByproduct";
 import { calculateAmmoniaAdditionalAnalyte } from "@/src/calculations/additionalAnalytes";
-import { evaluateFeReliability } from "@/src/features/experiments/reliability";
 import { defaultTemplates, defaultStandardCurves } from "@/src/features/templates/templates";
 import type { ExperimentRecord, ReactionTemplate, NitriteByproductReplicateResult } from "@/src/types/domain";
 import { experimentInput, insightFixture, insightFixtures, oximeTemplate } from "./fixtures/phase7eData";
@@ -63,14 +62,13 @@ describe("Phase 7E supplement shared detection actions", () => {
     expect(html).toContain('class="detection-action danger"');
     expect(html).not.toContain("replicate-count");
   });
-  it.each(["primary", "ammonia", "nitrite"] as const)("%s summary omits range explanation without losing needs-review state", (key) => {
-    const reliability = evaluateFeReliability([6, 9], 2);
+  it.each(["primary", "ammonia", "nitrite"] as const)("%s summary shows the current reason without the former detection-spread label", (key) => {
     const html = renderToStaticMarkup(<ResultCard viewModel={{ hasResult: true, emptyMessage: "", needsReview: true, reliabilityLabel: "需检查",
-      sections: [{ key, label: key, replicateCount: 2, feLabel: "FE", feValue: "7.50%", yieldLabel: "Yield", yieldValue: "2.00", yieldUnit: "mg", reliability }],
-      anomalies: [{ flag: "PARALLEL_VARIATION", title: "FE 极差", description: "FE 极差", checks: "FE 极差" }] }} />);
+      sections: [{ key, label: key, replicateCount: 2, feLabel: "FE", feValue: "7.50%", yieldLabel: "Yield", yieldValue: "2.00", yieldUnit: "mg" }],
+      anomalies: [{ detail: "标曲越界" }], technicalMessages: [] }} />);
     expect(html).toContain("需检查"); expect(html).toContain("7.50%"); expect(html).toContain("n = 2");
     expect(html).not.toContain("FE 极差"); expect(html).not.toContain("允许最大");
-    expect(reliability.needsReview).toBe(true);
+    expect(html).toContain("标曲越界");
   });
 });
 
@@ -89,8 +87,8 @@ describe("Phase 7E supplement stored individual results and common aggregate hie
     expect((html.match(/role="separator"/g) ?? []).length).toBe(1);
     expect(html).toContain("原始检测值"); expect(html).toContain("单次 FE"); expect(html).toContain("单次 Yield");
     expect(html.indexOf("单次 FE")).toBeLessThan(html.indexOf('role="separator"'));
-    expect(html.indexOf('role="separator"')).toBeLessThan(html.indexOf("可靠性（当前规则）"));
-    expect(html).toContain("FE 极差"); expect(html).toContain("允许最大极差（当前设置）");
+    expect(html.indexOf('role="separator"')).toBeLessThan(html.indexOf(section.resultRows[0].label + "</span>"));
+    expect(html).not.toContain("FE 极差");
     expect(section.measurementRows[0].yieldValue).not.toContain("undefined");
   });
   it("legacy NO2 missing single yield is explicit and never inferred or rewritten", () => {
@@ -121,9 +119,12 @@ describe("Phase 7E supplement shared lists and frozen internal spacing", () => {
     expect(expanded).not.toContain('data-record-id="b"');
   });
   it("potential keeps only best representative at top level and other conditions with exact IDs", () => {
-    const point = model.potentialExperiments[0];
-    expect(point.best.mean).toBe(65); expect(point.otherConditions).toHaveLength(2); // all materials here: KOH A and NaOH B
-    expect(point.otherConditions.flatMap((item) => item.recordIds).sort()).toEqual(["a", "b", "e"]);
+    const single = buildInsightsViewModel({ records: insightFixtures(), templates: defaultTemplates, filters: {
+      catalystName: "A", reactionTemplateId: oximeTemplate.id, timeRange: "all", customStart: "", customEnd: "",
+    } });
+    const point = single.potentialExperiments[0];
+    expect(point.best.mean).toBe(65); expect(point.otherConditions).toHaveLength(1);
+    expect(point.otherConditions.flatMap((item) => item.recordIds).sort()).toEqual(["a", "b"]);
   });
   it("shared disclosure and row lists have one owner for dividers and expanded-only highlight", () => {
     const html = renderToStaticMarkup(<ExpandableListRow open={false} onToggle={() => {}} summary="row"><span>details</span></ExpandableListRow>);

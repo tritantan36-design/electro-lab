@@ -70,7 +70,7 @@ if (new URLSearchParams(location.search).has("comparisonNumeric")) {
 if (new URLSearchParams(location.search).has("chartEdges")) {
   // Synthetic saved points only: exercise long signed X labels, Y=0 and a high boundary.
   await db.experimentRecords.bulkPut(["A", "B"].flatMap(material =>
-    [[-12.34567, 0], [-0.0001, 99.999], [2.56789, 115.55]].map(([potentialV, fe], index) => {
+    [[-12.34567, 0], [-0.0001, 99.999], [2.56789, 98.55], [3, 115.55]].map(([potentialV, fe], index) => {
       const record = insightFixture(`chart-edge-${material}-${index}`, fe, "KOH", material);
       return { ...record, potentialV, inputSnapshot: { ...record.inputSnapshot, potentialV } };
     })));

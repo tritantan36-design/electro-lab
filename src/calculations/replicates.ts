@@ -17,7 +17,6 @@ import type {
   StandardCurve,
 } from "@/src/types/domain";
 
-import { evaluateFeReliability } from "@/src/features/experiments/reliability";
 
 export function validSignalValues(values: Array<number | null | undefined> | undefined): number[] {
   return (values ?? []).filter(isFiniteNumber);
@@ -125,8 +124,6 @@ export function calculateExperimentReplicates(params: {
   if (!resultSummary) return null;
 
   const stats = signalStatistics(signalValues);
-  const reliability = evaluateFeReliability(replicateResults.map((item) => item.result.faradaicEfficiencyPercent));
-  const extraFlags: AnomalyFlag[] = reliability.exceeded ? ["PARALLEL_VARIATION"] : [];
 
   const first = replicateResults[0].result;
   const result: CalculationResult = {
@@ -139,10 +136,7 @@ export function calculateExperimentReplicates(params: {
     faradaicEfficiencyPercent: resultSummary.faradaicEfficiencyMean,
     yieldRate: resultSummary.yieldRateMean,
     yieldUnit: resultSummary.yieldUnit,
-    anomalyFlags: uniqueFlags([
-      ...replicateResults.flatMap((item) => item.result.anomalyFlags),
-      ...extraFlags,
-    ]),
+    anomalyFlags: uniqueFlags(replicateResults.flatMap((item) => item.result.anomalyFlags)),
   };
 
   return {

@@ -141,8 +141,8 @@ describe("calculate view model", () => {
       yieldValue: "4.25 ± 0.25",
       yieldUnit: "mg-N·h⁻¹·cm⁻²",
     });
-    expect(model.result.needsReview).toBe(true);
-    expect(model.result.anomalies[0].flag).toBe("NO2_SIGNAL_OUT_OF_RANGE");
+    expect(model.result.needsReview).toBe(false);
+    expect(model.result.anomalies).toEqual([]);
     expect(model.advancedModules[2]).toMatchObject({
       key: "nitrite",
       label: "NO₂⁻",

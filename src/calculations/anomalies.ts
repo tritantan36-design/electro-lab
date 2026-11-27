@@ -20,7 +20,6 @@ export function collectCommonAnomalies(params: {
   if (concentration < 0) flags.push("NEGATIVE_CONCENTRATION");
   if (faradaicEfficiencyPercent > 100) flags.push("FE_OVER_100");
   if (faradaicEfficiencyPercent < 0) flags.push("FE_NEGATIVE");
-  if (yieldRate > 1000) flags.push("YIELD_HIGH");
   if (
     !Number.isFinite(concentration) ||
     !Number.isFinite(faradaicEfficiencyPercent) ||

@@ -4,6 +4,7 @@ import {
   HardDrive,
   Info,
   LineChart as LineChartIcon,
+  MessageSquare,
   RotateCcw,
   Smartphone,
   Sun,
@@ -43,7 +44,6 @@ import type {
 } from "@/src/types/domain";
 import { saveOrShareFile } from "@/src/platform/fileExport";
 
-import { readFeRangeThreshold, saveFeRangeThreshold } from "@/src/features/experiments/reliability";
 
 type LabApi = ReturnType<typeof useElectroLab>;
 
@@ -183,7 +183,7 @@ export function SettingsPageContent({
   }
 
   if (editingTemplate) {
-    return <TemplateDetailPage lab={lab} template={editingTemplate} onClose={closeTemplateEditor} onToast={onToast} readFeRangeThreshold={readFeRangeThreshold} saveFeRangeThreshold={saveFeRangeThreshold} />;
+    return <TemplateDetailPage lab={lab} template={editingTemplate} onClose={closeTemplateEditor} onToast={onToast} />;
   }
 
   return (
@@ -219,6 +219,7 @@ export function SettingsPageContent({
 
       {section === "advanced" ? <><SettingsSubpageHeader title="高级设置" onBack={backHome} /><section className="settings-list-group"><h2>显示</h2><div className="settings-list-surface">
         <SettingsRow icon={<Sun size={20} />} title="主题模式" detail={lab.theme === "system" ? "跟随系统" : lab.theme === "dark" ? "深色" : "浅色"} action={<button className="status-chip" onClick={() => lab.setTheme(nextTheme(lab.theme))}>切换</button>} />
+        <SettingsRow icon={<MessageSquare size={20} />} title="显示测试备注" action={<label className="test-note-toggle"><input type="checkbox" role="switch" aria-label="显示测试备注" checked={lab.showTestNote} onChange={(event) => lab.setShowTestNote(event.target.checked)} /></label>} />
         {!isNativeRuntime() && installAvailable && !installed ? <SettingsRow icon={<Smartphone size={20} />} title="安装到手机" detail="可安装为离线 PWA" action={<button className="status-chip" onClick={onInstall}>安装</button>} /> : null}
       </div></section><ReactionTemplateDefaultsList templates={lab.templates} onRestoreDefaults={(template) => setConfirmAction({ kind: "restore-template", template })} /><section className="settings-list-group"><h2>界面与恢复</h2><div className="settings-list-surface">
         <button onClick={() => setConfirmAction({ kind: "reset-ui" })}><SettingsRow icon={<RotateCcw size={20} />} title="重置界面偏好" detail="仅重置筛选、排序、主题等 UI 状态" /></button>

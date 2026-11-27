@@ -4,6 +4,7 @@ import { getInputSignalValues, signalStatistics, validSignalValues } from "@/src
 import {
   persistNewExperimentRecord,
   runExperimentRestoreTransaction,
+  reviseExperimentRecord,
 } from "@/src/database/repositories/experimentRepository";
 import { normalizeElectrolyte } from "@/src/features/experiments/electrolytes";
 import { normalizeHistoricalRecordContainer, validateRecord } from "@/src/validation/recordValidation";
@@ -13,6 +14,7 @@ import {
   buildRevision,
   changedExperimentFields,
   cloneExperimentSnapshot,
+  normalizeTestNote,
   revisionBelongsToExperiment,
   validateCompleteInput,
 } from "@/src/features/experiments/records";
@@ -169,6 +171,7 @@ export async function saveExperiment(command: SaveExperimentCommand): Promise<Ap
     reactionTemplateId: command.template.id,
     reactionTemplateName: command.template.name,
     experimentalConditions: inputSnapshot.experimentalConditions,
+    testNote: normalizeTestNote(command.input.testNote),
     catalystName,
     potentialV: command.input.potentialV,
     durationSeconds: command.input.durationSeconds,
@@ -205,6 +208,33 @@ export async function saveExperiment(command: SaveExperimentCommand): Promise<Ap
     buildId: command.buildId,
   });
   return { ok: true, message: "实验记录已保存", record };
+}
+
+export async function saveExperimentTestNote(params: {
+  recordId: string;
+  value: string;
+  expectedNote: string | undefined;
+  appVersion: string;
+  buildId: string;
+}): Promise<ApplicationCommandResult> {
+  return reviseExperimentRecord<ApplicationCommandResult>(params.recordId, (current, revisions) => {
+    if (!current || current.deletedAt) return { result: { ok: false, message: "实验记录不存在或已删除" } };
+    const previousNote = normalizeTestNote(current.testNote);
+    if (previousNote !== normalizeTestNote(params.expectedNote)) {
+      return { result: { ok: false, message: "备注已在其他位置更新，请关闭后重新打开" } };
+    }
+    const testNote = normalizeTestNote(params.value);
+    if (testNote === previousNote) return { result: { ok: true, message: "测试备注未更改", record: current } };
+    const now = new Date().toISOString();
+    const updated = { ...current, testNote, updatedAt: now, revisionCount: (current.revisionCount ?? 0) + 1 };
+    const revision = buildRevision({
+      id: createId("rev"), experimentId: current.id,
+      revisionNumber: Math.max(revisions.length, ...revisions.map(item => item.revisionNumber ?? 0)) + 1,
+      actionType: "edited", changedAt: now, changedFields: ["testNote"],
+      beforeSnapshot: current, afterSnapshot: updated, appVersion: params.appVersion, buildId: params.buildId,
+    });
+    return { result: { ok: true, message: "测试备注已保存", record: updated }, change: { record: updated, revision } };
+  });
 }
 
 export async function restoreExperimentRevision(params: {

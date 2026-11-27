@@ -89,6 +89,7 @@ export function applyRecordFilters(
   state: RecordFilterState,
   now = new Date(),
   normalize = createRecordNormalizer(),
+  needsReview: (record: ExperimentRecord) => boolean = (record) => record.status === "needsReview",
 ): ExperimentRecord[] {
   const query = state.query.trim().toLowerCase();
   const dateRange = buildRecordDateRange(state.timeFilter, now, {
@@ -103,7 +104,7 @@ export function applyRecordFilters(
       state.quickFilter === "all"
         ? true
         : state.quickFilter === "needsReview"
-          ? record.status === "needsReview"
+          ? needsReview(record)
           : record.revisionCount > 0,
     )
     .filter((record) => record.catalystName.toLowerCase().includes(query))

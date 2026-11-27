@@ -1,27 +1,23 @@
-import { anomalyDetail } from "@/src/calculations/anomalies";
 import { getAdditionalAnalyteInput, getAdditionalAnalyteSignalValues } from "@/src/calculations/additionalAnalytes";
 import { getInputSignalValues, signalStatistics } from "@/src/calculations/replicates";
 import { curveEquationLabel } from "@/src/calculations/standardCurve";
 import { resolveCalculationCurve, oximeNmrPeakForCurve } from "@/src/features/standardCurves/curves";
 import type {
-  AnomalyFlag,
   AdditionalAnalyteResult,
   CalculationResult,
   ExperimentInput,
   NitriteByproductResult,
+  ReplicateResult,
   ReactionTemplate,
   ResultSummary,
   StandardCurve,
 } from "@/src/types/domain";
 import { formatCompact, formatNumber } from "@/src/utils/format";
 
-import { evaluateFeReliability } from "@/src/features/experiments/reliability";
+import { assessScientificResults } from "@/src/features/experiments/scientificValidity";
 
 export interface CalculateAnomalyViewModel {
-  flag: AnomalyFlag;
-  title: string;
-  description: string;
-  checks: string;
+  detail: string;
 }
 
 export interface CalculateDetectionSectionViewModel {
@@ -35,7 +31,6 @@ export interface CalculateDetectionSectionViewModel {
   summary: string;
   removable: boolean;
   errorMessage: string | null;
-  anomalies: CalculateAnomalyViewModel[];
 }
 
 export interface CalculateResultSectionViewModel {
@@ -47,7 +42,6 @@ export interface CalculateResultSectionViewModel {
   yieldLabel: string;
   yieldValue: string;
   yieldUnit: string;
-  reliability?: ReturnType<typeof evaluateFeReliability>;
 }
 
 export interface CalculateAdvancedModuleViewModel {
@@ -72,12 +66,13 @@ export interface CalculateViewModel {
     reliabilityLabel: string;
     sections: CalculateResultSectionViewModel[];
     anomalies: CalculateAnomalyViewModel[];
+    technicalMessages: string[];
   };
   advancedModules: CalculateAdvancedModuleViewModel[];
 }
 
 interface BuildCalculateViewModelParams {
-  primaryFeValues?: number[];
+  primaryReplicates?: ReplicateResult[];
   template: ReactionTemplate;
   input: ExperimentInput;
   result: CalculationResult | null;
@@ -118,18 +113,6 @@ function curveDescription(curve: StandardCurve) {
   return `${curveEquation(curve)} · R² ${rSquared}`;
 }
 
-function anomalyRows(flags: AnomalyFlag[]): CalculateAnomalyViewModel[] {
-  return flags.map((flag) => {
-    const detail = anomalyDetail(flag);
-    return {
-      flag,
-      title: detail.title,
-      description: detail.description,
-      checks: detail.checks.join("；"),
-    };
-  });
-}
-
 function nitriteValues(input: ExperimentInput): number[] {
   const nitrite = input.nitriteByproduct;
   if (!nitrite?.enabled) return [];
@@ -151,7 +134,15 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
   const no2Values = nitriteValues(params.input);
   const no2Stats = signalStatistics(no2Values);
   const nitriteSummary = params.nitrite?.resultSummary;
-  const resultFlags = [...(params.result?.anomalyFlags ?? []), ...(params.nitrite?.anomalies ?? []), ...(params.ammoniaAdditional?.anomalies ?? [])];
+  const { issues, unknownRanges, invalidResults } = assessScientificResults({
+    chargeC: params.input.chargeC ?? Number.NaN,
+    durationSeconds: params.input.durationSeconds ?? Number.NaN,
+    signalValues: primaryValues,
+    replicateResults: params.primaryReplicates,
+  }, {
+    resultSnapshot: params.result, resultSummary: params.resultSummary ?? undefined, replicateResults: params.primaryReplicates,
+    nitriteByproduct: params.nitrite ?? undefined, additionalAnalytes: params.ammoniaAdditional ? [params.ammoniaAdditional] : undefined,
+  }, { template: params.template, standardCurve: params.curve });
   const resultSections: CalculateResultSectionViewModel[] = [];
 
   if (params.result) {
@@ -211,7 +202,6 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
       summary: meanSd(primaryStats.mean, primaryStats.sd, 3),
       removable: false,
       errorMessage: params.curve ? null : params.calculationError || "请先设置或启用当前标曲",
-      anomalies: [],
     },
   ];
 
@@ -227,7 +217,6 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
       summary: meanSd(no2Stats.mean, no2Stats.sd, 3),
       removable: true,
       errorMessage: nitriteSummary ? null : params.nitrite?.errorMessage ?? null,
-      anomalies: anomalyRows(params.nitrite?.anomalies ?? []),
     });
   }
 
@@ -244,7 +233,6 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
       summary: meanSd(ammoniaStats.mean, ammoniaStats.sd, 3),
       removable: true,
       errorMessage: params.ammoniaAdditional?.resultSummary ? null : params.ammoniaAdditional?.errorMessage ?? null,
-      anomalies: anomalyRows(params.ammoniaAdditional?.anomalies ?? []),
     });
   }
 
@@ -301,14 +289,11 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
     });
   }
 
-  for (const section of resultSections) {
-    const values = section.key === "primary" ? params.primaryFeValues ?? (params.result ? [params.result.faradaicEfficiencyPercent] : []) :
-      section.key === "nitrite" ? (params.nitrite?.replicateResults ?? []).map((item) => item.faradaicEfficiencyPercent) :
-      (params.ammoniaAdditional?.replicateResults ?? []).map((item) => item.result.faradaicEfficiencyPercent);
-    section.reliability = evaluateFeReliability(values);
-  }
-  const detectionError = params.ammoniaAdditional?.errorMessage || params.nitrite?.errorMessage;
-  if (detectionError && resultSections.length) resultFlags.push("INVALID_RESULT");
+  const technicalMessages = [
+    params.calculationError, params.ammoniaAdditional?.errorMessage, params.nitrite?.errorMessage,
+    ...unknownRanges.map(label => `${label} 标曲范围无法判定`),
+    ...invalidResults.map(label => `${label} 部分计算结果或单位无效`),
+  ].filter((message): message is string => Boolean(message));
   const hasResult = resultSections.length > 0;
   const emptyMessage = nitriteEnabled
     ? params.nitrite?.errorMessage ?? params.calculationError ?? "输入 NH₃或NO₂⁻检测信号后自动计算"
@@ -324,10 +309,11 @@ export function buildCalculateViewModel(params: BuildCalculateViewModelParams): 
     result: {
       hasResult,
       emptyMessage,
-      needsReview: resultFlags.length > 0,
-      reliabilityLabel: resultFlags.length ? "需检查" : resultSections.some((section) => (section.reliability?.count ?? 0) > 1) ? "正常" : "未评估",
+      needsReview: issues.length > 0,
+      reliabilityLabel: technicalMessages.length ? "未完成检查" : "正常",
       sections: resultSections,
-      anomalies: anomalyRows(resultFlags),
+      anomalies: issues,
+      technicalMessages,
     },
     advancedModules,
   };

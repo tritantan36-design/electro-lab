@@ -92,9 +92,10 @@ describe("settings page UI state", () => {
     for (const template of defaultTemplates) {
       const html = renderToStaticMarkup(createElement(TemplateDetailPage, {
         lab: { updateTemplateSettings: async () => ({ ok: true, message: "" }) }, template,
-        onClose: () => {}, onToast: () => {}, readFeRangeThreshold: () => 2, saveFeRangeThreshold: () => true,
+        onClose: () => {}, onToast: () => {},
       }));
       expect(html).toContain("data-readonly-electron-definition");
+      expect(html).toContain("平行 FE 允许偏差");
       expect(html).toContain(`n = ${template.electronNumber}</strong>`);
       expect(html).not.toMatch(/<input[^>]*aria-label="电子/);
     }

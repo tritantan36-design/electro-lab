@@ -1,4 +1,3 @@
-import { evaluateFeReliability } from "@/src/features/experiments/reliability";
 import { convertSignalToConcentration } from "@/src/calculations/standardCurve";
 import { FARADAY_CONSTANT, NITROGEN_MOLAR_MASS, assertFiniteNumber, assertPositive, secondsToHours } from "@/src/calculations/units";
 import { buildStandardCurveSnapshot } from "@/src/features/standardCurves/curves";
@@ -160,8 +159,6 @@ function collectNitriteAnomalies(params: {
     flags.push("NO2_SIGNAL_OUT_OF_RANGE");
   }
   if (concentrations.some((value) => value < 0)) flags.push("NO2_NEGATIVE_CONCENTRATION");
-  const reliability = evaluateFeReliability(replicateResults.map((item) => item.faradaicEfficiencyPercent));
-  if (reliability.exceeded) flags.push("PARALLEL_VARIATION");
   if (replicateResults.some((item) => item.faradaicEfficiencyPercent > 100)) flags.push("NO2_FE_ABOVE_100");
   if (resultSummary.detectedProductsTotalFE !== null && resultSummary.detectedProductsTotalFE > 100) flags.push("TOTAL_FE_ABOVE_100");
   if (

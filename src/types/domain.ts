@@ -102,6 +102,7 @@ export interface ReactionTemplate {
   concentrationUnit: string;
   decimalPlaces: number;
   replicateRsdWarningPercent?: number;
+  parallelFeAllowedDeviation?: number;
   isElectronNumberLocked: boolean;
   version: number;
   accentColor: string;
@@ -110,6 +111,7 @@ export interface ReactionTemplate {
 }
 
 export interface ExperimentInput {
+  testNote?: string;
   reactionTemplateId: string;
   /** Optional for legacy compatibility; all newly saved records receive an explicit mode. */
   testMode?: ExperimentTestMode;
@@ -407,6 +409,7 @@ export interface ExperimentProvenance {
 }
 
 export interface ExperimentRecord {
+  testNote?: string;
   id: string;
   /** Stable, human-readable identifier assigned once when a new record is persisted. */
   experimentId?: string;
@@ -456,6 +459,7 @@ export interface ExperimentRecord {
 }
 
 export interface ExperimentDraft {
+  testNote?: string;
   id: string;
   reactionTemplateId: string;
   testMode?: ExperimentTestMode;

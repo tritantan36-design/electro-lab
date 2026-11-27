@@ -3,7 +3,8 @@
 import { ArchiveRestore, ChevronLeft, ChevronRight, Copy, Edit3, FileDown, Trash2 } from "lucide-react";
 import { Fragment, useState } from "react";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
-import { displayChangedFields } from "@/src/features/experiments/records";
+import { displayChangedFields, normalizeTestNote } from "@/src/features/experiments/records";
+import { TestNoteEditor } from "@/src/ui/shared/TestNoteEditor";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import type { ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
 import { formatDateTime } from "@/src/utils/format";
@@ -18,9 +19,8 @@ export function DetectionResultSection({ section }: { section: RecordAnalyteSect
         <strong className="detection-sample-label">{row.label}</strong>
         <div className="detail-list"><span>原始检测值</span><strong>{row.value}</strong><span>单次 FE</span><strong>{row.detail}</strong><span>单次 Yield</span><strong>{row.yieldValue}</strong></div>
       </div>)}</div> : null}
-    {section.measurementRows.length && (section.resultRows.length || section.reliability) ? <div className="detection-result-divider" role="separator" /> : null}
+    {section.measurementRows.length && section.resultRows.length ? <div className="detection-result-divider" role="separator" /> : null}
     {section.resultRows.length ? <div className="detail-list">{section.resultRows.map((row) => <Fragment key={row.label}><span>{row.label}</span><strong>{row.value}</strong></Fragment>)}</div> : null}
-    {section.reliability ? <div className="detail-list"><span>可靠性（当前规则）</span><strong>{section.reliability.state === "unassessed" ? "未评估" : section.reliability.needsReview ? "需检查" : "正常"}</strong>{section.reliability.range !== null ? <><span>FE 极差</span><strong>{section.reliability.range.toFixed(2)} 个百分点</strong><span>允许最大极差（当前设置）</span><strong>{section.reliability.threshold.toFixed(2)} 个百分点</strong></> : null}</div> : null}
   </section>;
 }
 
@@ -31,11 +31,13 @@ export function RecordDetailPage({ record, lab, onBack, onOpenSource, onEdit, on
   onRestoreRevision: (revisionId: string, reason: string) => Promise<{ ok: boolean; message: string }>; onExport: () => void; onToast: (message: string) => void;
 }) {
   useBackLayer("internal", onBack);
-  const viewModel = buildRecordDetailViewModel(record, lab.records);
+  const viewModel = buildRecordDetailViewModel(record, lab.records, lab.templates);
   const recordRevisions = lab.revisions.filter((revision) => revision.experimentId === viewModel.normalizedRecord.id).sort((a, b) => (a.revisionNumber ?? 0) - (b.revisionNumber ?? 0));
   const [selectedRevision, setSelectedRevision] = useState<ExperimentRevision | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<ExperimentRevision | null>(null);
   const [restoreReason, setRestoreReason] = useState("");
+  const [noteEdit, setNoteEdit] = useState<{ id: string; value: string | undefined } | null>(null);
+  const testNote = normalizeTestNote(record.testNote);
   async function copyIdentityValue(value: string, label: string) {
     const copied = await copyTextToClipboard(value);
     onToast(copied ? `已复制${label}` : `${label}复制失败`);
@@ -45,6 +47,9 @@ export function RecordDetailPage({ record, lab, onBack, onOpenSource, onEdit, on
     <section className="card detail-hero">
       <div className="record-top"><div><strong>{viewModel.hero.catalystName}</strong><span className="status-chip" style={{ color: viewModel.hero.accentColor }}>{viewModel.hero.reactionShortName}</span></div><span className="record-status-stack"><span className={`status-chip ${viewModel.hero.needsReview ? "warn" : ""}`}>{viewModel.hero.statusLabel}</span>{viewModel.hero.revisionLabel ? <span className="status-chip subtle">{viewModel.hero.revisionLabel}</span> : null}</span></div>
       <div className="detail-times"><span>{viewModel.hero.createdLabel}</span><span>{viewModel.hero.updatedLabel}</span></div>
+      {viewModel.scientificIssues.map(({ detail }) => <p className="warning" key={detail}>{detail}</p>)}
+      {viewModel.unknownRanges.length ? <p className="muted-copy">{viewModel.unknownRanges.join("、")} 标曲范围无法判定</p> : null}
+      {viewModel.invalidResults.length ? <p className="muted-copy">{viewModel.invalidResults.join("、")} 部分计算结果或单位无效</p> : null}
       {viewModel.sourceInfo.state !== "none" ? <button className="source-record-link" disabled={viewModel.sourceInfo.state !== "available"} onClick={() => viewModel.sourceInfo.state === "available" && onOpenSource(viewModel.sourceInfo.recordId)}><span>来源实验</span><strong>{viewModel.sourceInfo.label}</strong>{viewModel.sourceInfo.state === "available" ? <ChevronRight size={17} /> : null}</button> : null}
     </section>
     <section className="card"><h2 className="card-title">实验条件</h2>
@@ -52,7 +57,12 @@ export function RecordDetailPage({ record, lab, onBack, onOpenSource, onEdit, on
         <div className="record-identity-helper-row"><span><em>实验编号</em><strong>{viewModel.identity.experimentId}</strong></span><button className="text-button identity-copy-button" disabled={!viewModel.identity.canCopy} onClick={() => copyIdentityValue(viewModel.identity.experimentId, "实验编号")} aria-label="复制实验编号"><Copy size={15} />复制</button></div>
         <div className="record-identity-helper-row"><span><em>推荐文件名</em><strong>{viewModel.identity.recommendedFilename}</strong></span><button className="text-button identity-copy-button" disabled={!viewModel.identity.canCopy} onClick={() => copyIdentityValue(viewModel.identity.recommendedFilename, "推荐文件名")} aria-label="复制推荐文件名"><Copy size={15} />复制</button></div>
       </div>
-      <div className="detail-list">{viewModel.metaRows.map((row) => <Fragment key={row.label}><span>{row.label}</span><strong>{row.value}</strong></Fragment>)}</div>
+      <div className="detail-list">
+        {viewModel.metaRows.map((row) => <Fragment key={row.label}><span>{row.label}</span><strong>{row.value}</strong></Fragment>)}
+        {testNote ? <><span>测试备注</span><strong className="test-note-detail-value">{testNote}</strong></> : null}
+      </div>
+      {!viewModel.deleted ? <button type="button" className="text-button" aria-haspopup="dialog"
+        onClick={() => setNoteEdit({ id: record.id, value: testNote })}>编辑备注</button> : null}
     </section>
     <section className="card record-analyte-results"><h2 className="card-title">检测与结果</h2>
       {viewModel.analyteSections.map((section) => <DetectionResultSection section={section} key={section.key} />)}
@@ -71,6 +81,12 @@ export function RecordDetailPage({ record, lab, onBack, onOpenSource, onEdit, on
     </details>
     <details className="card detail-disclosure"><summary><strong>修订历史</strong><span className="status-chip subtle">{recordRevisions.length} 个版本 <ChevronRight size={16} /></span></summary>{recordRevisions.length ? <div className="revision-list divider-list">{recordRevisions.map((revision) => <button className="revision-row" key={revision.id} onClick={() => setSelectedRevision(revision)}><span><strong>版本 {revision.revisionNumber ?? "旧"}</strong><em>{formatDateTime(revision.changedAt)} · {revision.actionType === "created" ? "创建" : revision.actionType === "restored" ? "恢复" : "编辑"}</em></span><span>{displayChangedFields(revision.changedFields).slice(0, 2).join("、") || "初始版本"} <ChevronRight size={15} /></span></button>)}</div> : <p className="empty-state">旧版本未记录修订历史。</p>}</details>
     <div className="detail-actions"><button onClick={onEdit}><Edit3 size={18} />修改</button><button onClick={onExport}><FileDown size={18} />导出</button>{viewModel.deleted ? <button onClick={onRestore}><ArchiveRestore size={18} />恢复</button> : <button className="danger" onClick={onDelete}><Trash2 size={18} />删除</button>}</div>
+    {noteEdit?.id === record.id ? <TestNoteEditor value={noteEdit.value ?? ""} onClose={() => setNoteEdit(null)}
+      onSave={async value => {
+        const response = await lab.saveTestNote(noteEdit.id, value, noteEdit.value);
+        onToast(response.message);
+        return response.ok;
+      }} /> : null}
     {selectedRevision ? <RevisionDetailSheet revision={selectedRevision} onClose={() => setSelectedRevision(null)} onRestore={() => { setRestoreTarget(selectedRevision); setRestoreReason(""); setSelectedRevision(null); }} /> : null}
     {restoreTarget ? <BottomSheet title="恢复历史版本" onClose={() => setRestoreTarget(null)}><p className="muted-copy">这会将版本 {restoreTarget.revisionNumber ?? "历史"} 复制为新的当前版本，不会删除后续修订。</p><label className="form-row"><span className="form-label">恢复原因</span><span className="form-control"><textarea value={restoreReason} onChange={(event) => setRestoreReason(event.target.value)} placeholder="例如：恢复原始实验参数" rows={3} /></span></label><div className="confirm-actions"><button className="secondary-button" onClick={() => setRestoreTarget(null)}>取消</button><button className="primary-button" onClick={async () => { const response = await onRestoreRevision(restoreTarget.id, restoreReason); onToast(response.message); if (response.ok) setRestoreTarget(null); }}>恢复为当前版本</button></div></BottomSheet> : null}
   </main>;
@@ -92,6 +108,7 @@ function RevisionDetailSheet({
     if (!snapshot) return "—";
     const values: Record<string, unknown> = {
       catalystName: snapshot.catalystName,
+      testNote: snapshot.testNote,
       reactionTemplateId: snapshot.reactionTemplateName,
       potentialV: snapshot.potentialV,
       durationSeconds: snapshot.durationSeconds,

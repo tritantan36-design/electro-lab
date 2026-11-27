@@ -5,8 +5,8 @@ import { defaultStandardCurves, defaultTemplates } from "@/src/features/template
 import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 import { buildInsightsViewModel, type InsightsFilters } from "@/src/viewmodels/insightsViewModel";
 
-const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
-const curve = defaultStandardCurves.find((item) => item.id === template.standardCurveId)!;
+const template = { ...defaultTemplates.find((item) => item.id === "no3-to-nh3")!, dilutionFactor: 50 };
+const curve = { ...defaultStandardCurves.find((item) => item.id === template.standardCurveId)!, validMax: 6 };
 
 function makeRecord(id: string, patch: Partial<ExperimentInput> & { createdAt: string }): ExperimentRecord {
   const input: ExperimentInput = {
@@ -109,8 +109,8 @@ describe("insights view model", () => {
 
   it("uses contextual all-material coverage metrics with 3 materials, 10 records and 6 complete conditions", () => {
     const vm = buildInsightsViewModel({ records: overviewFixtures(), templates: defaultTemplates, filters: filters({ catalystName: "" }) });
-    expect(metricValues(vm)).toEqual({ "maximum-fe": "40.0%", materials: "3", valid: "8", total: "10", conditions: "6", anomaly: "2" });
-    expect(vm.summaryMetrics.some((metric) => metric.key === "average-fe" || metric.key === "average-yield")).toBe(false);
+    expect(metricValues(vm)).toEqual({ "maximum-fe": "40.0%", materials: "3", valid: "10", total: "10", conditions: "6", anomaly: "0" });
+    expect(vm.summaryMetrics.some((metric) => metric.key === "best-average-fe" || metric.key === "maximum-yield")).toBe(false);
   });
 
   it("counts repeated full conditions once across dates, but separates saved CYC, reactant and potential changes", () => {
@@ -125,9 +125,9 @@ describe("insights view model", () => {
 
   it("shows single-material performance, true yield units and repeated complete-condition group counts", () => {
     const vm = buildInsightsViewModel({ records: overviewFixtures(), templates: defaultTemplates, filters: filters({ catalystName: "A" }) });
-    expect(vm.summaryMetrics.map((metric) => metric.label)).toEqual(["最高 FE", "平均 FE", "平均产率", "实验总数", "有效实验", "平行实验组"]);
-    expect(metricValues(vm)).toEqual({ "maximum-fe": "28.0%", "average-fe": "24.0%", "average-yield": "6.66", total: "5", valid: "5", "parallel-groups": "2" });
-    expect(vm.summaryMetrics.find((metric) => metric.key === "average-yield")?.unit).toBe(template.yieldUnit);
+    expect(vm.summaryMetrics.map((metric) => metric.label)).toEqual(["最高 FE", "最佳平均 FE", "最高产率", "实验总数", "有效实验", "平行实验组"]);
+    expect(metricValues(vm)).toEqual({ "maximum-fe": "28.0%", "best-average-fe": "27.0%", "maximum-yield": "6.66", total: "5", valid: "5", "parallel-groups": "2" });
+    expect(vm.summaryMetrics.find((metric) => metric.key === "maximum-yield")?.unit).toBe(template.yieldUnit);
     expect(vm.summaryMetrics.some((metric) => metric.key === "anomaly")).toBe(false);
   });
 
@@ -139,24 +139,24 @@ describe("insights view model", () => {
     records[3].deletedAt = "2026-07-20T08:00:00.000Z";
     const vm = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "A", electrolyte: "0.5 M NaOH + 30 mM CYC" }) });
     expect(vm.filteredRecords.map((record) => record.id)).toEqual(["overview-4"]);
-    expect(metricValues(vm)).toMatchObject({ "maximum-fe": "28.0%", "average-fe": "28.0%", total: "1", valid: "1", "parallel-groups": "0" });
+    expect(metricValues(vm)).toMatchObject({ "maximum-fe": "28.0%", "best-average-fe": "28.0%", total: "1", valid: "1", "parallel-groups": "0" });
     const all = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "", electrolyte: "0.5 M NaOH + 30 mM CYC" }) });
-    expect(metricValues(all)).toMatchObject({ materials: "3", total: "6", valid: "4", conditions: "5", anomaly: "2" });
+    expect(metricValues(all)).toMatchObject({ materials: "3", total: "6", valid: "6", conditions: "5", anomaly: "0" });
   });
 
   it("appends percent only when the saved yield unit is percent", () => {
     const record = overviewFixtures()[0];
     record.resultSummary = { ...record.resultSummary!, yieldUnit: "%" };
     const vm = buildInsightsViewModel({ records: [record], templates: defaultTemplates, filters: filters({ catalystName: "A" }) });
-    expect(vm.summaryMetrics.find((metric) => metric.key === "average-yield")).toMatchObject({ value: "6.66%", unit: undefined });
+    expect(vm.summaryMetrics.find((metric) => metric.key === "maximum-yield")).toMatchObject({ value: "6.66%", unit: undefined });
   });
 
   it("retains unavailable performance for incomparable saved units rather than inventing an average", () => {
     const records = overviewFixtures().slice(0, 2);
     records[1].resultSummary = { ...records[1].resultSummary!, yieldUnit: "%" };
     const vm = buildInsightsViewModel({ records, templates: defaultTemplates, filters: filters({ catalystName: "A" }) });
-    expect(metricValues(vm)).toMatchObject({ "maximum-fe": "—", "average-fe": "—", "average-yield": "—", "parallel-groups": "1" });
-    expect(vm.summaryMetrics.find((metric) => metric.key === "average-yield")?.unit).toBeUndefined();
+    expect(metricValues(vm)).toMatchObject({ "maximum-fe": "22.0%", "best-average-fe": "21.0%", "maximum-yield": "—", "parallel-groups": "1" });
+    expect(vm.summaryMetrics.find((metric) => metric.key === "maximum-yield")?.unit).toBeUndefined();
   });
 
   it("filters saved NH3 electrolyte conditions and retains options for all reactions", () => {
@@ -232,7 +232,7 @@ describe("insights view model", () => {
       makeRecord("a-good-1", { catalystName: "A", potentialV: -1, signalValue: 0.8, createdAt: "2026-07-10T08:00:00.000Z" }),
       makeRecord("a-good-2", { catalystName: "A", potentialV: -1, signalValue: 0.8, createdAt: "2026-07-11T08:00:00.000Z" }),
       makeRecord("a-outlier", { catalystName: "A", potentialV: -1.1, signalValue: 1.5, createdAt: "2026-07-12T08:00:00.000Z" }),
-      makeRecord("a-low", { catalystName: "A", potentialV: -1.1, signalValue: 0.0, createdAt: "2026-07-13T08:00:00.000Z" }),
+      makeRecord("a-low", { catalystName: "A", potentialV: -1.1, signalValue: curve.intercept, createdAt: "2026-07-13T08:00:00.000Z" }),
       makeRecord("b", { catalystName: "B", potentialV: -0.9, signalValue: 0.6, createdAt: "2026-07-14T08:00:00.000Z" }),
       makeRecord("c", { catalystName: "C", potentialV: -0.8, signalValue: 0.4, createdAt: "2026-07-15T08:00:00.000Z" }),
     ];

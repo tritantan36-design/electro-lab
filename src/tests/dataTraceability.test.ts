@@ -23,6 +23,7 @@ function makeRecord(params: {
   sourceSnapshot?: SourceSnapshot;
   derivedFromRecordId?: string;
   withCalculationSnapshot?: boolean;
+  chargeC?: number;
 }): ExperimentRecord {
   const template = params.template ?? baseTemplate;
   const input: ExperimentInput = {
@@ -30,7 +31,7 @@ function makeRecord(params: {
     catalystName: `Catalyst-${params.id}`,
     potentialV: -1,
     durationSeconds: 3600,
-    chargeC: 100,
+    chargeC: params.chargeC ?? 100,
     signalValues: [0.4],
     signalValue: 0.4,
     sourceExperimentId: params.derivedFromRecordId,
@@ -139,7 +140,7 @@ describe("Phase 4A data integrity and traceability", () => {
 
   it("builds Insights from saved historical results instead of current template settings", () => {
     const historicalTemplate = { ...baseTemplate, electronNumber: 4 };
-    const record = makeRecord({ id: "historical", template: historicalTemplate });
+    const record = makeRecord({ id: "historical", template: historicalTemplate, chargeC: 1000 });
     const savedFe = record.resultSnapshot!.faradaicEfficiencyPercent;
     const currentTemplate = { ...historicalTemplate, electronNumber: 99 };
     const viewModel = buildInsightsViewModel({

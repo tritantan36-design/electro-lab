@@ -21,8 +21,9 @@ import type { ExperimentInput, ExperimentRecord } from "@/src/types/domain";
 const template = defaultTemplates.find((item) => item.id === "no3-to-nh3")!;
 
 function makeRecord(id: string, patch: Partial<ExperimentInput> & { createdAt: string; templateId?: string }): ExperimentRecord {
-  const targetTemplate = defaultTemplates.find((item) => item.id === (patch.templateId ?? template.id))!;
-  const targetCurve = defaultStandardCurves.find((item) => item.id === targetTemplate.standardCurveId)!;
+  const original = defaultTemplates.find((item) => item.id === (patch.templateId ?? template.id))!;
+  const targetTemplate = { ...original, dilutionFactor: original.dilutionFactor / (original.product === "ammonia" ? 10 : 1) };
+  const targetCurve = { ...defaultStandardCurves.find((item) => item.id === targetTemplate.standardCurveId)!, validMax: 12 };
   const input: ExperimentInput = {
     reactionTemplateId: targetTemplate.id,
     catalystName: "Bi-CeOx",
@@ -304,7 +305,7 @@ describe("material-first insights", () => {
     expect(assessment.ammoniaFeRecords.map((record) => record.id)).toEqual(["complete"]);
     expect(assessment.yieldRecords.map((record) => record.id)).toEqual(["complete"]);
     expect(assessment.excludedRecords.find((item) => item.record.id === "missing")?.reasons).toEqual(
-      expect.arrayContaining(["缺少有效 NH₃ FE", "缺少有效产率"]),
+      expect.arrayContaining(["缺少有效主产物 FE", "缺少有效产率"]),
     );
   });
 

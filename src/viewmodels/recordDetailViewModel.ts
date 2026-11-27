@@ -2,13 +2,13 @@ import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 import { resolveSourceRecord } from "@/src/features/experiments/records";
 import { recommendedExperimentFilename } from "@/src/features/experiments/experimentIdentity";
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
-import type { ExperimentRecord } from "@/src/types/domain";
+import type { ExperimentRecord, ReactionTemplate } from "@/src/types/domain";
+import { buildScientificStatus } from "@/src/features/insights/bestCondition";
+import { createScientificAssessor } from "@/src/features/experiments/scientificValidity";
 import { formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
 
-import { evaluateFeReliability } from "@/src/features/experiments/reliability";
-
 export type DetailRow = { label: string; value: string };
-export type RecordAnalyteSection = { key: "nh3" | "no2" | "oxime"; title: string; measurementRows: Array<{ index: number; label: string; value: string; detail: string; yieldValue: string }>; resultRows: DetailRow[]; reliability?: ReturnType<typeof evaluateFeReliability> };
+export type RecordAnalyteSection = { key: "nh3" | "no2" | "oxime"; title: string; measurementRows: Array<{ index: number; label: string; value: string; detail: string; yieldValue: string }>; resultRows: DetailRow[] };
 export type ParameterSnapshotSection = { title: string; rows: DetailRow[] };
 
 function meanSd(mean: number | null, sd: number | null, digits = 3, suffix = "") { if (mean === null) return "—"; const base = `${formatNumber(mean, digits)}${suffix}`; return sd === null || sd === 0 ? base : `${base} ± ${formatNumber(sd, digits)}${suffix}`; }
@@ -41,7 +41,11 @@ export function buildParameterSnapshotSections(record: ExperimentRecord): Parame
   return sections;
 }
 
-export function buildRecordDetailViewModel(record: ExperimentRecord, records: ExperimentRecord[] = []) {
+export function buildRecordDetailViewModel(record: ExperimentRecord, records: ExperimentRecord[] = [], templates: ReactionTemplate[] = []) {
+  const assess = createScientificAssessor();
+  const scientific = assess(record);
+  const scientificIssues = buildScientificStatus(records, templates, assess).get(record.id) ?? scientific.issues;
+  const needsReview = scientificIssues.length > 0;
   const normalized = normalizeLegacyRecord(record), template = normalized.parameterSnapshot.template, product = template.product === "ammonia" ? "NH₃" : "环己酮肟";
   const calculationSnapshot = record.calculationSnapshot;
   const oximeNmrPeak = template.product === "oxime"
@@ -74,17 +78,9 @@ export function buildRecordDetailViewModel(record: ExperimentRecord, records: Ex
     { label: ammonia.result.amountLabel, value: `${meanSd(ammonia.resultSummary.amountMean, ammonia.resultSummary.amountSD, 4)} ${ammonia.result.amountUnit}` },
     { label: "NH₃理论电荷", value: `${meanSd(ammonia.resultSummary.theoreticalChargeMean, ammonia.resultSummary.theoreticalChargeSD, 4)} C` },
   ] });
-  for (const section of analyteSections) {
-    const primary = section.key === (template.product === "ammonia" ? "nh3" : "oxime");
-    const values = primary ? (record.replicateResults ?? []).map((item) => item.result.faradaicEfficiencyPercent) :
-      section.key === "no2" ? (nitrite?.replicateResults ?? []).map((item) => item.faradaicEfficiencyPercent) :
-      (ammonia?.replicateResults ?? []).map((item) => item.result.faradaicEfficiencyPercent);
-    const flags = primary ? normalized.anomalyFlags : section.key === "no2" ? nitrite?.anomalies ?? [] : ammonia?.anomalies ?? [];
-    section.reliability = evaluateFeReliability(values, undefined, flags);
-  }
   const source = resolveSourceRecord(normalized, records);
   const recommendedFilename = recommendedExperimentFilename(normalized);
-  return { normalizedRecord: normalized, hero: { catalystName: normalized.catalystName, reactionShortName: template.shortName, reactionName: template.name, accentColor: template.accentColor, statusLabel: normalized.status === "needsReview" ? "需检查" : "正常", needsReview: normalized.status === "needsReview", revisionLabel: normalized.revisionCount ? `已修改 ${normalized.revisionCount}` : null, createdLabel: `创建时间：${formatDateTime(normalized.createdAt)}`, updatedLabel: `修改时间：${formatDateTime(normalized.updatedAt)}` },
+  return { normalizedRecord: normalized, scientificIssues, unknownRanges: scientific.unknownRanges, invalidResults: scientific.invalidResults, hero: { catalystName: normalized.catalystName, reactionShortName: template.shortName, reactionName: template.name, accentColor: template.accentColor, statusLabel: needsReview ? "需检查" : "正常", needsReview, revisionLabel: normalized.revisionCount ? `已修改 ${normalized.revisionCount}` : null, createdLabel: `创建时间：${formatDateTime(normalized.createdAt)}`, updatedLabel: `修改时间：${formatDateTime(normalized.updatedAt)}` },
     identity: { experimentId: normalized.experimentId ?? "—", recommendedFilename: recommendedFilename ?? "—", canCopy: Boolean(normalized.experimentId && recommendedFilename) },
     sourceInfo: source.state === "available" ? { state: "available" as const, recordId: source.record.id, label: `当前来源：${source.record.catalystName} · ${formatDateTime(source.record.createdAt)}` } : source.state === "missing" ? { state: "missing" as const, label: historicalSource ? "当前来源实验不可用 · 历史快照已保留" : "来源记录不可用" } : { state: "none" as const },
     metaRows: [

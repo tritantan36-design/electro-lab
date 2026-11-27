@@ -1,7 +1,7 @@
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
 import { createRecordNormalizer, type RecordNormalizer } from "@/src/utils/recordDerivation";
 import { formatCompact, formatDateTime, formatNumber } from "@/src/utils/format";
-import { aggregateFeByCompleteCondition } from "./bestCondition";
+import { aggregateFeByCompleteCondition, savedReferenceLabel } from "./bestCondition";
 import type { ExperimentRecord, ProductType, ReactionTemplate } from "@/src/types/domain";
 import {
   aggregateAmmoniaFeByPotential,
@@ -66,9 +66,8 @@ function referenceScope(records: ExperimentRecord[]): Pick<MaterialComparisonMat
   const known = new Map<string, string>();
   let unknown = false;
   records.forEach(record => {
-    const saved = record.parameterSnapshot.voltageReference ?? record.parameterSnapshot.template.voltageReference;
-    const label = typeof saved === "string" ? saved.trim().replace(/^(?:V\s*)?vs\s*/i, "").replace(/\s+/g, " ").trim() : "";
-    if (!label || /^(?:未知|未记录|unknown|n\/?a|—|-)$/i.test(label)) unknown = true;
+    const label = savedReferenceLabel(record);
+    if (!label) unknown = true;
     else known.set(label.toLowerCase(), label);
   });
   return { references: Array.from(known, ([key, label]) => ({ key, label })),

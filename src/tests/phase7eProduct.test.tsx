@@ -58,11 +58,11 @@ describe("Phase 7E product selectors and scientific boundaries", () => {
   });
   it("detail uses historical curve, conditions and stored results; no mutation/recalculation", () => {
     const record = insightFixture("detail", 65); const before = JSON.stringify(record);
-    record.replicateResults = [60, 70].map((fe, index) => ({ index: index + 1, signalValue: 0.2, result: { ...record.resultSnapshot!, faradaicEfficiencyPercent: fe } }));
+    record.replicateResults = [60, 70].map((fe, index) => ({ index: index + 1, signalValue: record.signalValues![0], result: { ...record.resultSnapshot!, faradaicEfficiencyPercent: fe } }));
     const saved = JSON.stringify(record); const model = buildRecordDetailViewModel(record, [record]);
     expect(model.metaRows.some((row) => row.label === "相对积分")).toBe(false);
     expect(model.traceability.rows.find((row) => row.label === "实际使用标曲")?.value).toBe(oximeCurve.name);
-    expect(model.analyteSections[0].reliability?.range).toBe(10);
+    expect(model.scientificIssues).toEqual([]);
     expect(model.analyteSections[0].resultRows[0].value).toContain("65");
     expect(JSON.stringify(record)).toBe(saved); expect(before).not.toBe(saved);
     expect(model.parallel.grouped).toBe(false);

@@ -45,7 +45,10 @@ export function validateCurveSemantics(value: ObjectValue, path: string): string
 }
 
 export function validateTemplateSemantics(value: ObjectValue, path: string): string[] {
+  const deviation = value.parallelFeAllowedDeviation;
   return [
+    ...(deviation !== undefined && (typeof deviation !== "number" || !Number.isFinite(deviation) || deviation < 0 || deviation > 100)
+      ? [`${path}.parallelFeAllowedDeviation 必须在 0–100 之间`] : []),
     ...enums(value, path, { substrate: ["NO3-", "NO2-"], product: ["ammonia", "oxime"], signalType: signalTypes }),
     ...fields(value, path, { electronNumber: "positive", electrolyteVolumeMl: "positive", electrodeAreaCm2: "positive", dilutionFactor: "positive", nitriteByproductDilutionFactor: "positive", molecularWeight: "positive", replicateRsdWarningPercent: "positive", decimalPlaces: "integer", version: "positive" }),
     ...fields(value, path, { electronNumber: "integer", version: "integer" }),
@@ -62,6 +65,7 @@ export function validateInput(value: unknown, path: string, draft = false): stri
   }, ["reactionTemplateId", "potentialV", "durationSeconds", "chargeC", ...(draft ? ["id", "updatedAt"] : [])]);
   // Empty catalyst names are valid for unfinished drafts, but the field must exist.
   if (typeof value.catalystName !== "string") errors.push(`${path}.catalystName 必须是字符串`);
+  if (value.testNote !== undefined && typeof value.testNote !== "string") errors.push(`${path}.testNote 必须是字符串`);
   errors.push(...enums(value, path, { testMode: testModes }));
   for (const key of ["durationSeconds", "chargeC"]) {
     if (typeof value[key] === "number" && value[key] <= 0) errors.push(`${path}.${key} 必须大于 0`);
@@ -149,6 +153,7 @@ export function validateRecordNested(value: ObjectValue, path: string, validateT
   const errors = enums(value, path, { status: ["normal", "needsReview"], signalType: signalTypes, testMode: testModes });
   errors.push(...validateStoredOutputs(value, path));
   errors.push(...fields(value, path, { experimentId: "string", sourceExperimentId: "string", derivedFromRecordId: "string" }));
+  if (value.testNote !== undefined && typeof value.testNote !== "string") errors.push(`${path}.testNote 必须是字符串`);
   if (value.deletedAt !== undefined && value.deletedAt !== null) errors.push(...fields(value, path, { deletedAt: "date" }));
   if (value.anomalyFlags !== undefined && (!Array.isArray(value.anomalyFlags) || value.anomalyFlags.some((item) => typeof item !== "string"))) errors.push(`${path}.anomalyFlags 无效`);
   errors.push(...fields(value, path, { durationSeconds: "positive", chargeC: "positive", signalValue: "number", parallelIndex: "nullableNumber" }));

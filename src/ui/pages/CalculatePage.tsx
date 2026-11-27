@@ -38,6 +38,7 @@ import {
 import { isSelectableCurve } from "@/src/features/standardCurves/lifecycle";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
 import { CurveSummary } from "@/src/ui/shared/CurveSummary";
+import { TestNoteEditor } from "@/src/ui/shared/TestNoteEditor";
 import { ConfirmSheet, NumericRow, SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import {
@@ -377,14 +378,7 @@ function AnomalyList({ anomalies }: { anomalies: CalculateAnomalyViewModel[] }) 
   return (
     <div className="warning-list">
       {anomalies.map((anomaly) => (
-        <details className="warning anomaly-detail" key={anomaly.flag}>
-          <summary>
-            <AlertTriangle size={15} />
-            <span>{anomaly.title}</span>
-          </summary>
-          <p>{anomaly.description}</p>
-          <em>{anomaly.checks}</em>
-        </details>
+        <p className="warning" key={anomaly.detail}><AlertTriangle size={15} />{anomaly.detail}</p>
       ))}
     </div>
   );
@@ -413,7 +407,7 @@ export function ResultCard({ viewModel }: { viewModel: CalculateViewModel["resul
           </span>
         ) : (
           <span className="status-chip">
-            <Check size={14} />
+            {viewModel.reliabilityLabel === "正常" ? <Check size={14} /> : null}
             {viewModel.reliabilityLabel}
           </span>
         )}
@@ -429,7 +423,8 @@ export function ResultCard({ viewModel }: { viewModel: CalculateViewModel["resul
           </section>
         ))}
       </div>
-      <AnomalyList anomalies={viewModel.anomalies.filter((anomaly) => anomaly.flag !== "PARALLEL_VARIATION")} />
+      <AnomalyList anomalies={viewModel.anomalies} />
+      {[...new Set(viewModel.technicalMessages)].map(message => <p className="muted-copy" key={message}>{message}</p>)}
     </section>
   );
 }
@@ -800,7 +795,6 @@ export function DetectionInputPanel({
         {section.removable ? <button className="detection-action danger" onClick={() => lab.updateInput(isNitrite ? { nitriteByproduct: undefined } : { additionalAnalytes: removeAdditionalAnalyteInput(lab.input.additionalAnalytes, "ammonia") })}>移除</button> : null}
       </div>
       {section.errorMessage ? <p className="empty-state">{section.errorMessage}</p> : null}
-      <AnomalyList anomalies={section.anomalies} />
       {showReplicates ? (
         <ReplicateSheet
           template={lab.template}
@@ -885,6 +879,7 @@ export function CalculatePage({
   onManage?: (context: CalculateManagementContext) => void;
 }) {
   const [showTemplates, setShowTemplates] = useState(false);
+  const [editingTestNote, setEditingTestNote] = useState(false);
   const [advancedDraftEpoch, setAdvancedDraftEpoch] = useState(0);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [pendingTemplateMessage, setPendingTemplateMessage] = useState("");
@@ -898,7 +893,7 @@ export function CalculatePage({
     result: lab.result,
     calculationError: lab.calculationError,
     resultSummary: lab.replicateCalculation?.resultSummary ?? null,
-    primaryFeValues: lab.replicateCalculation?.replicateResults.map((item) => item.result.faradaicEfficiencyPercent),
+    primaryReplicates: lab.replicateCalculation?.replicateResults,
     nitrite: lab.nitriteByproductCalculation,
     ammoniaAdditional: lab.ammoniaAdditionalCalculation,
     curve: lab.curve,
@@ -1011,7 +1006,18 @@ export function CalculatePage({
               </button>
             </label>
           ) : null}
+          {lab.showTestNote ? <div className="form-row">
+            <span className="form-label" id="calculate-test-note-label">测试备注</span>
+            <span className="form-control">
+              <button type="button" className="test-note-trigger" aria-labelledby="calculate-test-note-label"
+                aria-haspopup="dialog" data-placeholder={!lab.input.testNote?.trim()}
+                onClick={() => setEditingTestNote(true)}>{lab.input.testNote?.trim() ? lab.input.testNote : "选填"}</button>
+            </span>
+          </div> : null}
         </div>
+        {lab.showTestNote && editingTestNote ? <TestNoteEditor value={lab.input.testNote ?? ""}
+          onClose={() => setEditingTestNote(false)}
+          onSave={value => { lab.updateInput({ testNote: value }); return true; }} /> : null}
         <div className="input-section-divider" role="separator" />
         <section className="detection-section">
         <div className="form-list">

@@ -66,6 +66,17 @@ function buildFixture() {
 }
 
 describe("JSON backup validation", () => {
+  it("preserves the optional reaction-scoped FE deviation through JSON and rejects invalid values", () => {
+    const payload = buildFixture();
+    expect(validateBackup(payload).ok).toBe(true);
+    payload.data.reactionTemplates[0].parallelFeAllowedDeviation = 9.75;
+    expect(validateBackup(JSON.parse(JSON.stringify(payload)))).toMatchObject({
+      ok: true, payload: { data: { reactionTemplates: [expect.objectContaining({ parallelFeAllowedDeviation: 9.75 })] } },
+    });
+    payload.data.reactionTemplates[0].parallelFeAllowedDeviation = 101;
+    expect(validateBackup(payload).errors.join(" ")).toContain("parallelFeAllowedDeviation");
+  });
+
   it("creates a complete versioned payload and summary", () => {
     const payload = buildFixture();
     expect(payload.format).toBe(BACKUP_FORMAT);
@@ -176,7 +187,7 @@ describe("JSON backup validation", () => {
       appVersion: "1.0.9",
       versionCode: 10,
       buildId: "test-build-revisions",
-      records: [record],
+      records: [{ ...record, testNote: "预活化，1 h\n−1.2 V / 10 s" }],
       curves: [structuredClone(curve)],
       revisions: [revision],
       templates: [structuredClone(template)],
@@ -195,6 +206,8 @@ describe("JSON backup validation", () => {
     });
     expect(restored.payload?.data.experimentRevisions[0].beforeSnapshot?.chargeC).toBe(320);
     expect(restored.payload?.data.experimentRevisions[0].afterSnapshot?.chargeC).toBe(360);
+    expect(restored.payload?.data.experiments[0].testNote).toBe("预活化，1 h\n−1.2 V / 10 s");
+    expect(restored.payload?.data.experimentRevisions[0].afterSnapshot?.testNote).toBeUndefined();
     expect(restored.payload?.data.experiments[0].sourceExperimentId).toBe("exp-original");
     expect(restored.payload?.data.experiments[0].derivedFromRecordId).toBe("exp-original");
     expect(restored.payload?.data.experiments[0].experimentId).toBe("20260801-01");
