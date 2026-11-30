@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ADVISORY, approvedException, readSecurityPolicy, readJson, patchIdentity, evaluateSecurityException, validateSecurityManifest, auditSummary, dependencyGraph, projectIdentity, objectDigest } from '../../scripts/security-exception-policy.mjs';
+import { useApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
+import { createProjectScratch, removeProjectScratch } from '../../scripts/project-workspace.mjs';
 
 const root = process.cwd(), policy = readSecurityPolicy(root), e = approvedException(policy);
 const mapping = readJson(join(root, 'vendor/security/braces/audit-mapping-baseline.json'));
 const counts = { info: 0, low: 0, moderate: 0, high: 8, critical: 0, total: 8 };
 const zero = { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 };
 const jsonClone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
+const emptyAudit = () => ({ exitCode: 0, audit: { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { ...zero } } } });
+const approvedFixture = useApprovedExceptionFixture(root);
+
 function context() {
-  const patch = patchIdentity(root, policy);
-  const emptyAudit = () => ({ exitCode: 0, audit: { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { ...zero } } } });
+  const patch = patchIdentity(approvedFixture(), policy);
   return {
     policy: jsonClone(policy), versions: { appVersion: '1.0.59', versionCode: 60 }, project: projectIdentity(root),
     audits: {
@@ -31,7 +35,7 @@ describe('Standing revocable security-identity governance (unit fixtures, not re
     expect(r.securityException).toMatchObject({ governanceMode: 'standing-security-identity', versionBinding: 'security-identity-only', projectScope: { majorVersion: 1 } });
     expect(r.securityException).not.toHaveProperty('releaseLine');
     const manifest = { ...c.versions, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: r.securityException };
-    expect(validateSecurityManifest(manifest, root, true)).toEqual([]);
+    expect(validateSecurityManifest(manifest, approvedFixture(), true)).toEqual([]);
   });
   it.each(['2.0.0', '0.9.0', '1.0.60-beta.1', '01.0.60', 'bad'])('requires review for unsupported family/context %s', (appVersion) => {
     const c = context(); c.versions.appVersion = appVersion;
@@ -60,9 +64,22 @@ describe('Standing revocable security-identity governance (unit fixtures, not re
     expect(JSON.stringify(c.audits)).toBe(before);
   });
   it('audit exit 0 and all zero findings need no exception', () => {
-    const c = context(); c.audits.rootFull = { exitCode: 0, audit: { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { ...zero } } } };
+    const c = context(); c.audits.rootFull = emptyAudit();
     const r = evaluateSecurityException(c);
     expect(r.ok).toBe(true); expect(r.governanceResult).toBe('NORMAL PASS'); expect(r.securityException.applied).toBe(false);
+    expect(validateSecurityManifest({ securityAudit: r.securityAudit, securityException: r.securityException }, root, true)).toEqual([]);
+  });
+  it('requires reapproval for a live dependency graph that differs from the approved snapshot', () => {
+    const graphMatches = objectDigest(dependencyGraph(root)) === e.dependencyGraphSha256;
+    const c = context(), r = evaluateSecurityException(c);
+    const manifest = { ...c.versions, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: r.securityException };
+    if (graphMatches) {
+      expect(patchIdentity(root, policy)).toEqual(c.patch);
+      expect(validateSecurityManifest(manifest, root, true)).toEqual([]);
+    } else {
+      expect(() => patchIdentity(root, policy)).toThrow('Patch identity/dependency graph changed');
+      expect(validateSecurityManifest(manifest, root, true)).toEqual(['Patch identity/dependency graph changed']);
+    }
   });
   it.each(['extra-high', 'different-advisory', 'unrelated-chain', 'critical', 'low', 'moderate', 'wrong-version', 'cross-major', 'patch-hash', 'spec-hash', 'suite-hash', 'policy-hash', 'integrity', 'postimage-set', 'advisory-hash', 'advisory-changed', 'range-changed', 'severity-changed', 'official-release', 'first-patched-version', 'graph-changed', 'tests-failed', 'fresh-failed', 'old-receipt', 'old-source-receipt', 'fresh-install-failed', 'production-nonzero', 'tooling-nonzero', 'tooling-production-nonzero', 'revoked'])('rejects / expires: %s', kind => {
     const c = context();
@@ -111,15 +128,10 @@ describe('Standing revocable security-identity governance (unit fixtures, not re
     expect(evaluateSecurityException(c).ok).toBe(false);
   });
   it.each(['preimage', 'postimage', 'missing', 'partial', 'script', 'spec', 'suite', 'graph', 'integrity', 'package-version'])('actual filesystem identity rejects %s', kind => {
-    const scratch = mkdtempSync(resolve(root, '.release-work/exception-identity-'));
+    const scratch = createProjectScratch('exception-identity', root);
     try {
-      for (const file of ['package.json', 'package-lock.json', 'scripts/security-exceptions.json', 'scripts/patch-braces-security.mjs', 'src/tests/bracesSecurityPatch.test.ts', 'vendor/security/braces/patch.json']) {
-        mkdirSync(dirname(join(scratch, file)), { recursive: true }); cpSync(join(root, file), join(scratch, file));
-      }
-      for (const path of Object.keys(dependencyGraph(root).entries)) {
-        mkdirSync(join(scratch, path), { recursive: true }); cpSync(join(root, path, 'package.json'), join(scratch, path, 'package.json'));
-      }
-      cpSync(join(root, 'node_modules/braces/lib'), join(scratch, 'node_modules/braces/lib'), { recursive: true });
+      cpSync(approvedFixture(), scratch, { recursive: true });
+      expect(patchIdentity(scratch)).toEqual(patchIdentity(approvedFixture()));
       const target = join(scratch, 'node_modules/braces/lib/parse.js');
       if (kind === 'preimage' || kind === 'partial') {
         const spec = readJson(join(root, 'vendor/security/braces/patch.json'));
@@ -139,18 +151,18 @@ describe('Standing revocable security-identity governance (unit fixtures, not re
         const pkg = readJson(join(scratch, 'node_modules/braces/package.json')); pkg.version = '3.0.4'; writeFileSync(join(scratch, 'node_modules/braces/package.json'), JSON.stringify(pkg));
       }
       expect(() => patchIdentity(scratch)).toThrow();
-    } finally { rmSync(scratch, { recursive: true, force: true }); }
+    } finally { removeProjectScratch(scratch); }
   });
   it('future manifest preserves exit 1 / applied true and binds current source/patch identity', () => {
     const c = context(), r = evaluateSecurityException(c);
     const manifest = { appVersion: '1.0.59', versionCode: 60, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: r.securityException };
-    expect(validateSecurityManifest(manifest, root, true)).toEqual([]);
+    expect(validateSecurityManifest(manifest, approvedFixture(), true)).toEqual([]);
     const forged = jsonClone(manifest); forged.securityAudit.rootFull.exitCode = 0;
-    expect(validateSecurityManifest(forged, root, true)).not.toEqual([]);
+    expect(validateSecurityManifest(forged, approvedFixture(), true)).not.toEqual([]);
     const tampered = jsonClone(manifest); tampered.securityException.patchScriptSha256 = 'f'.repeat(64);
-    expect(validateSecurityManifest(tampered, root, true)).not.toEqual([]);
+    expect(validateSecurityManifest(tampered, approvedFixture(), true)).not.toEqual([]);
     const hidden = jsonClone(manifest); hidden.securityException.applied = false;
-    expect(validateSecurityManifest(hidden, root, true)).not.toEqual([]);
+    expect(validateSecurityManifest(hidden, approvedFixture(), true)).not.toEqual([]);
     expect(validateSecurityManifest({}, root, true)).not.toEqual([]);
     expect(validateSecurityManifest({}, root, false)).toEqual([]); // old manifests not rewritten
   });
@@ -159,16 +171,16 @@ describe('Standing revocable security-identity governance (unit fixtures, not re
     const legacy = { ...r.securityException, releaseLine: { appVersion: '1.0.59', versionCode: 60 }, policySha256: 'fe8274b795434382d1ffc220de41fb130ce92352c7961ae21c82e5c9f18baabc' };
     delete legacy.governanceMode; delete legacy.versionBinding; delete legacy.projectScope;
     const m = { ...c.versions, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: legacy };
-    expect(validateSecurityManifest(m, root, false)).toEqual([]);
-    expect(validateSecurityManifest(m, root, true)).not.toEqual([]);
-    expect(validateSecurityManifest({ ...m, appVersion: '1.0.60', versionCode: 61 }, root, false)).not.toEqual([]);
+    expect(validateSecurityManifest(m, approvedFixture(), false)).toEqual([]);
+    expect(validateSecurityManifest(m, approvedFixture(), true)).not.toEqual([]);
+    expect(validateSecurityManifest({ ...m, appVersion: '1.0.60', versionCode: 61 }, approvedFixture(), false)).not.toEqual([]);
   });
   it.each(['governanceMode', 'versionBinding', 'projectScope', 'policySha256', 'sourceSha256'])('current manifest fails standing identity drift: %s', (field) => {
     const c = context(), r = evaluateSecurityException(c);
     const m = { ...c.versions, gitCommit: c.git.gitCommit, sourceSha256: c.sourceSha256, securityAudit: r.securityAudit, securityException: jsonClone(r.securityException) };
     if (field === 'sourceSha256') m.sourceSha256 = 'f'.repeat(64);
     else delete m.securityException[field as keyof typeof m.securityException];
-    expect(validateSecurityManifest(m, root, true)).not.toEqual([]);
+    expect(validateSecurityManifest(m, approvedFixture(), true)).not.toEqual([]);
   });
   it('preflight and generator execute live validator, not a receipt-file bypass', () => {
     const preflight = readFileSync('scripts/release-preflight.mjs', 'utf8'), generator = readFileSync('scripts/release-manifest.mjs', 'utf8');

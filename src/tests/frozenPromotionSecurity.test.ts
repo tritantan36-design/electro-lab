@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { readSecurityPolicy, patchIdentity, projectIdentity, AUDIT_NAMES } from '../../scripts/security-exception-policy.mjs';
 import { validatePromotionCoverageFacts } from '../../scripts/frozen-promotion-security.mjs';
 import { readVersions } from '../../scripts/release-metadata.mjs';
+import { useApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
+
+const approvedFixture = useApprovedExceptionFixture(process.cwd());
+
 function facts() {
-  const policy = readSecurityPolicy(), patch = patchIdentity(process.cwd(), policy);
+  const policy = readSecurityPolicy(), patch = patchIdentity(approvedFixture(), policy);
   const lock = { lockfileVersion: 3, packages: { '': { dependencies: { runtime: '1' }, devDependencies: { builder: '1' } },
     'node_modules/runtime': { version: '1', integrity: 'fixed-prod' }, 'node_modules/builder': { version: '1', dev: true } } };
   const originalLocks = { root: structuredClone(lock), tooling: structuredClone(lock) }, currentLocks = structuredClone(originalLocks);

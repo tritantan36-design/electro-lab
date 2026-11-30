@@ -4,11 +4,14 @@ import { join } from 'node:path';
 import { historicalSecurityContext } from '../../scripts/historical-security.mjs';
 import { readSecurityPolicy, patchIdentity, objectDigest, ADVISORY, validateSecuritySnapshot, validateSecurityManifest } from '../../scripts/security-exception-policy.mjs';
 
+import { useApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
+
 const root = process.cwd();
+const approvedFixture = useApprovedExceptionFixture(root);
 function fixture() {
   const policy = structuredClone(readSecurityPolicy(root)); policy.exceptions[0].approvedAt = '2026-10-05';
   const approved = policy.exceptions[0];
-  const patch = { ...patchIdentity(root), policySha256: objectDigest(policy) };
+  const patch = { ...patchIdentity(approvedFixture()), policySha256: objectDigest(policy) };
   const baseline = JSON.parse(readFileSync('vendor/security/braces/audit-mapping-baseline.json', 'utf8'));
   const zero = { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 };
   const empty = { exitCode: 0, counts: zero, advisories: [], highAffectedEntries: 0, affectedPackages: [] };
@@ -17,7 +20,7 @@ function fixture() {
     securityException: { ...patch, applied: true, id: ADVISORY, type: approved.type, ownerApproved: true, temporary: true, governanceMode: approved.governanceMode, versionBinding: approved.versionBinding, projectScope: approved.projectScope, verifiedAt: '2026-10-06T00:00:00Z',
       freshInstall: { ok: true, testsPassed: 32, installExitCode: 0, verifiedAt: '2026-10-06T00:00:00Z', gitCommit: 'a'.repeat(40), sourceSha256: 'b'.repeat(64), installedPostimageSetSha256: patch.installedPostimageSetSha256 } } };
   const blobs = new Map<string, Buffer>();
-  for (const path of ['scripts/security-exceptions.json', 'vendor/security/braces/patch.json', 'scripts/patch-braces-security.mjs', 'src/tests/bracesSecurityPatch.test.ts', 'vendor/security/braces/audit-mapping-baseline.json', 'package.json', 'package-lock.json', 'capacitor.config.json']) blobs.set(path, readFileSync(join(root, path)));
+  for (const path of ['scripts/security-exceptions.json', 'vendor/security/braces/patch.json', 'scripts/patch-braces-security.mjs', 'src/tests/bracesSecurityPatch.test.ts', 'vendor/security/braces/audit-mapping-baseline.json', 'package.json', 'package-lock.json', 'capacitor.config.json']) blobs.set(path, readFileSync(join(approvedFixture(), path)));
   blobs.set('scripts/security-exceptions.json', Buffer.from(JSON.stringify(policy)));
   const load = () => historicalSecurityContext(root, manifest, path => { const bytes = blobs.get(path); if (!bytes) throw Error('Missing original blob'); return Buffer.from(bytes); });
   return { policy, manifest, blobs, load };
@@ -26,7 +29,7 @@ describe('Historical security facts are not current release certification', () =
   it('keeps two approved but distinct policy snapshots independent', () => {
     const f = fixture(); expect(validateSecuritySnapshot(f.manifest, f.load)).toEqual([]);
     expect(f.load().sources.every(item => item.origin === 'original-build-git-blob')).toBe(true);
-    expect(validateSecurityManifest(f.manifest, root, true)).toContain('Manifest patch identity policySha256 mismatch');
+    expect(validateSecurityManifest(f.manifest, approvedFixture(), true)).toContain('Manifest patch identity policySha256 mismatch');
   });
   it.each(['policy-hash', 'revoked', 'patch', 'suite', 'graph', 'mapping', 'missing', 'receipt'])('rejects forged/missing historical %s', mode => {
     const f = fixture();
@@ -41,6 +44,6 @@ describe('Historical security facts are not current release certification', () =
   it('does not let a current Release borrow old fresh-install PASS after source changes', () => {
     const f = fixture(); f.manifest.sourceSha256 = 'c'.repeat(64);
     expect(validateSecuritySnapshot(f.manifest, f.load)).toContain('Manifest fresh identity mismatch');
-    expect(validateSecurityManifest(f.manifest, root, true)).not.toEqual([]);
+    expect(validateSecurityManifest(f.manifest, approvedFixture(), true)).not.toEqual([]);
   });
 });
