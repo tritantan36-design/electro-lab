@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readSecurityPolicy, patchIdentity, projectIdentity, AUDIT_NAMES } from '../../scripts/security-exception-policy.mjs';
 import { validatePromotionCoverageFacts } from '../../scripts/frozen-promotion-security.mjs';
 import { readVersions } from '../../scripts/release-metadata.mjs';
-import { useApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
+import { registerApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
 
-const approvedFixture = useApprovedExceptionFixture(process.cwd());
+const approvedFixture = registerApprovedExceptionFixture(process.cwd());
 
 function facts() {
   const policy = readSecurityPolicy(), patch = patchIdentity(approvedFixture(), policy);

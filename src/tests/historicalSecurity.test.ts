@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { historicalSecurityContext } from '../../scripts/historical-security.mjs';
 import { readSecurityPolicy, patchIdentity, objectDigest, ADVISORY, validateSecuritySnapshot, validateSecurityManifest } from '../../scripts/security-exception-policy.mjs';
 
-import { useApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
+import { registerApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
 
 const root = process.cwd();
-const approvedFixture = useApprovedExceptionFixture(root);
+const approvedFixture = registerApprovedExceptionFixture(root);
 function fixture() {
   const policy = structuredClone(readSecurityPolicy(root)); policy.exceptions[0].approvedAt = '2026-10-05';
   const approved = policy.exceptions[0];

@@ -6,7 +6,7 @@ import { createProjectScratch, removeProjectScratch } from '../../../scripts/pro
 
 // Unit tests for an approved past dependency graph use its original digest.
 // Live release checks always verify the actual installed dependency graph.
-export function useApprovedExceptionFixture(root: string) {
+export function registerApprovedExceptionFixture(root: string) {
   const policy = readSecurityPolicy(root), e = approvedException(policy);
   let approvedFixture: string;
 

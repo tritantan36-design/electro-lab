@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ADVISORY, approvedException, readSecurityPolicy, readJson, patchIdentity, evaluateSecurityException, validateSecurityManifest, auditSummary, dependencyGraph, projectIdentity, objectDigest } from '../../scripts/security-exception-policy.mjs';
-import { useApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
+import { registerApprovedExceptionFixture } from './helpers/approvedExceptionFixture';
 import { createProjectScratch, removeProjectScratch } from '../../scripts/project-workspace.mjs';
 
 const root = process.cwd(), policy = readSecurityPolicy(root), e = approvedException(policy);
@@ -11,7 +11,7 @@ const counts = { info: 0, low: 0, moderate: 0, high: 8, critical: 0, total: 8 };
 const zero = { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 };
 const jsonClone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const emptyAudit = () => ({ exitCode: 0, audit: { auditReportVersion: 2, vulnerabilities: {}, metadata: { vulnerabilities: { ...zero } } } });
-const approvedFixture = useApprovedExceptionFixture(root);
+const approvedFixture = registerApprovedExceptionFixture(root);
 
 function context() {
   const patch = patchIdentity(approvedFixture(), policy);
