@@ -1,5 +1,10 @@
 # Current Engineering Baseline
 
+## 2026-12-01 当前工程入口
+
+当前治理源码、最新验证、冻结RC、Local Stable和独立待验事项统一见 [受控修复入口](CONTROLLED_REMEDIATION_2026_12_01.md)。1.0.64/vc65冻结RC待exact真机，1.0.63/vc64仍为Local Stable。治理提交不替换原APK来源。下方逐轮状态保留其历史上下文，当前事实以上述入口和唯一Stable机器权威为准。
+
+
 2026-10-20 · Development Friction收尾、npm日志修复及XLSX只读科研导出。此页仅说明当前工程；唯一 Stable 机器权威仍为 [LOCAL_STABLE_AUTHORITY.json](LOCAL_STABLE_AUTHORITY.json)。
 [F01–F13 最终审计](DEVELOPMENT_FRICTION_FINAL_AUDIT.md)：6 RESOLVED / 7 PARTIAL，不宣称全部解决。
 旧状态保留于[历史快照](HISTORICAL_CURRENT_ENGINEERING_BASELINE_THROUGH_PHASE_5.md)，不自动恢复旧任务。

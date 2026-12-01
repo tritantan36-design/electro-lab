@@ -1,5 +1,10 @@
 # Current documentation index
 
+## 2026-12-01 当前工程入口
+
+当前治理源码、最新验证、冻结RC、Local Stable和独立待验事项统一见 [受控修复入口](CONTROLLED_REMEDIATION_2026_12_01.md)。1.0.64/vc65冻结RC待exact真机，1.0.63/vc64仍为Local Stable。治理提交不替换原APK来源。下方逐轮状态保留其历史上下文，当前事实以上述入口和唯一Stable机器权威为准。
+
+
 2026-10-20 · 仅导航，不叠加阶段状态日志，不另立工程/Stable authority。
 当前说明见[工程基线](CURRENT_ENGINEERING_BASELINE.md)；旧入口完整原文见[截至阶段5的历史索引](HISTORICAL_CURRENT_DOCUMENTATION_INDEX_THROUGH_PHASE_5.md)。
 历史文件中的Current、OPEN、FAIL/PASS、SHA与版本均为当时事实，不覆盖本页入口，也不授权再次执行旧命令。
