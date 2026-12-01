@@ -6,14 +6,17 @@ import { RELEASE_AUDIT_COMMANDS } from './check-drizzle-toolchain.mjs';
 import { readGit, readVersions, sourceDigest } from './release-metadata.mjs';
 import { ADVISORY, AUDIT_NAMES, approvedException, objectDigest, readJson, readSecurityPolicy, patchIdentity, evaluateSecurityException, digest, projectIdentity } from './security-exception-policy.mjs';
 import { securityScratchRoot, createFreshSecurityWorkspace, validateFreshSecurityWorkspace, removeFreshSecurityWorkspace } from './security-workspace.mjs';
+import { retainedNpmCommand } from './retained-npm-command.mjs';
 
 export function runSecurityAudits(root, evidence, environment = process.env) {
   const results = {};
   RELEASE_AUDIT_COMMANDS.forEach((command, index) => {
-    const result = spawnSync(command + ' --json', { cwd: root, shell: true, encoding: 'utf8', timeout: 60000, maxBuffer: 4 * 1024 * 1024, env: environment });
+    const result = retainedNpmCommand(root, [...command.split(' ').slice(1), '--json'], { environment });
     if (evidence) {
       writeFileSync(join(evidence, AUDIT_NAMES[index] + '.audit.json'), result.stdout ?? '');
       writeFileSync(join(evidence, AUDIT_NAMES[index] + '.stderr.log'), result.stderr ?? '');
+      writeFileSync(join(evidence, AUDIT_NAMES[index] + '.npm-archive.json'), JSON.stringify(result.archive, null, 2));
+      writeFileSync(join(evidence, AUDIT_NAMES[index] + '.npm-archive.json'), JSON.stringify(result.archive, null, 2));
     }
     let audit;
     try { audit = JSON.parse(result.stdout); } catch { audit = null; }
@@ -41,6 +44,7 @@ export function runFreshSecurityValidation(root, policy, evidence) {
   const workspace = createFreshSecurityWorkspace(root);
   const { base, checkout } = workspace;
   let added = false;
+  let logsPreserved = false;
   try {
     const temp = join(base, 'tmp'), cache = join(base, 'npm-cache');
     mkdirSync(temp); mkdirSync(cache);
@@ -49,9 +53,11 @@ export function runFreshSecurityValidation(root, policy, evidence) {
     execFileSync('git', ['worktree', 'add', '--detach', checkout, git.gitCommit], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
     added = true;
     validateFreshSecurityWorkspace(workspace);
-    const install = spawnSync('npm ci --include=dev --fetch-timeout=30000 --fetch-retries=1 --no-fund', {
-      cwd: checkout, shell: true, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024, env: environment,
+    const install = retainedNpmCommand(checkout, ['ci', '--include=dev', '--fetch-timeout=30000', '--fetch-retries=1', '--no-fund'], {
+      environment, timeoutMs: 180000, archiveRoot: root,
     });
+    writeFileSync(join(evidence, 'fresh-install.npm-archive.json'), JSON.stringify(install.archive, null, 2));
+    logsPreserved = true;
     writeFileSync(join(evidence, 'fresh-install.log'), (install.stdout ?? '') + '\n' + (install.stderr ?? ''));
     if (install.status !== 0 || install.error) throw new Error('Fresh npm ci failed; exception invalid');
     if (realpathSync(join(checkout, 'node_modules')) !== join(checkout, 'node_modules')) throw new Error('Fresh dependency installation is not independent');
@@ -67,6 +73,7 @@ export function runFreshSecurityValidation(root, policy, evidence) {
     return receipt;
   } finally {
     validateFreshSecurityWorkspace(workspace);
+    if (added && !logsPreserved) throw Error('Npm retention incomplete; fresh workspace preserved: ' + checkout);
     if (added) {
       const cleanupGit = readGit(checkout);
       if (realpathSync(checkout) !== checkout || dirname(checkout) !== base || cleanupGit.gitCommit !== git.gitCommit || cleanupGit.gitDirty) throw new Error('Unexpected temporary checkout change; preserve it for review');

@@ -9,9 +9,11 @@ import { firstStableDecision, inspectReleaseSignature, validateReleaseLineage, v
 import { runSecurityAudits, checkSecurityExceptions } from './check-security-exceptions.mjs';
 import { AUDIT_NAMES, validateSecurityManifest, canonical } from './security-exception-policy.mjs';
 import { containedFile } from './verify-frozen-artifact.mjs';
+import { preflightOutcome } from './preflight-outcome.mjs';
 
 export function runPreflight(args = [], root = process.cwd()) {
   const stable = args.includes('--stable'), full = args.includes('--full');
+  const candidate = args.includes('--candidate'), certification = stable || candidate;
   const errors = [], gates = [];
   let securityGovernance;
   const readJson = (p) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
@@ -22,6 +24,7 @@ export function runPreflight(args = [], root = process.cwd()) {
   errors.push(...checkDrizzleToolchain(root).errors);
   const manifestPath = option('--manifest'), previousPath = option('--previous');
   const firstStable = args.includes('--first-stable');
+  if (candidate && !full) errors.push('Candidate requires --full quality and security gates');
   if (stable) {
     if (firstStable && previousPath) errors.push('First Stable cannot also specify previous Stable');
     let baseline = previousPath ? readJson(previousPath) : undefined;
@@ -87,7 +90,7 @@ export function runPreflight(args = [], root = process.cwd()) {
     for (const [index, command] of RELEASE_AUDIT_COMMANDS.entries()) gates.push({ gate: command, exitCode: audits[AUDIT_NAMES[index]].exitCode });
     securityGovernance = checkSecurityExceptions(root, audits);
     console.log(JSON.stringify({ auditEvidence, rootFullExitCode: audits.rootFull.exitCode, securityGovernance }, null, 2));
-    if (stable && !securityGovernance.ok) errors.push(...securityGovernance.errors.map(error => `Stable security governance: ${error}`));
+    if (certification && !securityGovernance.ok) errors.push(...securityGovernance.errors.map(error => `Release security governance: ${error}`));
     if (stable && manifestPath && securityGovernance.ok) {
       const m = readJson(manifestPath);
       if (canonical(m.securityAudit) !== canonical(securityGovernance.securityAudit)) errors.push('Manifest/current actual audit mapping mismatch');
@@ -106,7 +109,10 @@ export function runPreflight(args = [], root = process.cwd()) {
       if (m.sourceSha256 !== sourceDigest(root) || inspectApk(m.apkFile, findAapt(root)).sha256 !== m.apkSha256) errors.push('Source/APK changed during gates');
     }
   }
-  return { mode: stable ? 'stable' : 'debug-governance', versions, git, gates, securityGovernance, manifest: manifestPath ?? 'not supplied; no artifact certification', errors, ok: errors.length === 0 };
+  const engineeringOk = errors.filter(error => !error.startsWith('Release security governance:')).length === 0;
+  return { mode: stable ? 'stable' : candidate ? 'candidate' : 'debug-governance', versions, git, gates, securityGovernance,
+    manifest: manifestPath ?? 'not supplied; no artifact certification', errors,
+    ...preflightOutcome({ certification, full, engineeringOk, securityGovernance, hasManifest: stable && Boolean(manifestPath) }) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
