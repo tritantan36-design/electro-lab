@@ -16,7 +16,6 @@ export function runSecurityAudits(root, evidence, environment = process.env) {
       writeFileSync(join(evidence, AUDIT_NAMES[index] + '.audit.json'), result.stdout ?? '');
       writeFileSync(join(evidence, AUDIT_NAMES[index] + '.stderr.log'), result.stderr ?? '');
       writeFileSync(join(evidence, AUDIT_NAMES[index] + '.npm-archive.json'), JSON.stringify(result.archive, null, 2));
-      writeFileSync(join(evidence, AUDIT_NAMES[index] + '.npm-archive.json'), JSON.stringify(result.archive, null, 2));
     }
     let audit;
     try { audit = JSON.parse(result.stdout); } catch { audit = null; }
