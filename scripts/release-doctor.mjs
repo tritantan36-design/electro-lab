@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { readVersions, readGit, sourceDigest, findAapt } from './release-metadata.mjs';
 import { validateReleaseTarget } from './check-release-target.mjs';
 import { signingPolicy, validateSigningPolicy } from './release-signing-policy.mjs';
-import { readSecurityPolicy, approvedException, patchIdentity } from './security-exception-policy.mjs';
+import { diagnoseSecurityIdentity } from './diagnose-security-identity.mjs';
 import { loadVerifiedStableArchives } from './stable-artifact.mjs';
 import { inspectReleaseSignature } from './release-rotation.mjs';
 import { parseFrozenOptions, verifyFrozenArtifact } from './verify-frozen-artifact.mjs';
@@ -47,7 +47,7 @@ export function releaseDoctor(root, options) {
     return { version: installed.version, root: join(root, '.release-work/browsers'), launchVerified: false };
   });
   check('signing-reference', candidate || frozen, () => { const policy = signingPolicy(root); const invalid = validateSigningPolicy(policy); if (invalid.length) throw Error(invalid.join('; ')); return { mode: policy.activeSigningMode, certificateSha256: policy.approvedLegacyCertificateSha256, privateKeyReadiness: 'NOT CHECKED / SEPARATE SIGNING GATE' }; });
-  check('current-security-identity', candidate, () => { const policy = readSecurityPolicy(root); approvedException(policy); return { patch: patchIdentity(root, policy), liveAudit: 'NOT RUN', freshInstall: 'NOT RUN' }; });
+  check('current-security-identity', candidate, () => diagnoseSecurityIdentity(root));
   check('trusted-Stable-archives', candidate, () => {
     const result = loadVerifiedStableArchives(root, aapt, inspectReleaseSignature);
     return [...result.archives.values()].map(item => ({ sha256: item.apk.sha256, directory: item.directory }));
