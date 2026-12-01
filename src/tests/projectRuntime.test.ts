@@ -53,6 +53,7 @@ describe('project-owned test/runtime bootstrap', () => {
     expect(plan.args.slice(1)).toEqual(['run', 'src/tests/example.test.ts', '--maxWorkers=2']);
     expect(plan.cwd).toBe(root);
     expect(projectCommand(root, 'build', []).args[0]).toBe(join(root, 'node_modules/vinext/dist/cli.js'));
+    expect(projectCommand(root, 'start', ['--port', '4173']).args).toEqual([join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--port', '4173']);
     expect(projectCommand(root, 'android:assemble-debug', []).cwd).toBe(join(root, 'android'));
     expect(() => projectCommand(root, 'unknown', [])).toThrow('Unknown');
   });

@@ -6,7 +6,7 @@ import { projectEnvironment } from './project-workspace.mjs';
 export function projectCommand(root, command, args, env = projectEnvironment(root)) {
   const commands = { test: ['vitest/vitest.mjs', 'run'], benchmark: ['vitest/vitest.mjs', 'run', '--config', 'vitest.benchmark.config.ts'],
     'browser:install': ['playwright/cli.js', 'install', 'chromium'], 'browser:check': [null],
-    dev: ['vinext/dist/cli.js', 'dev'], start: ['vinext/dist/cli.js', 'start'], build: ['vinext/dist/cli.js', 'build'],
+    dev: ['vinext/dist/cli.js', 'dev'], start: ['vite/bin/vite.js', 'preview'], build: ['vinext/dist/cli.js', 'build'],
     'build:mobile': ['vite/bin/vite.js', 'build', '--config', 'vite.mobile.config.ts'],
     'android:sync': ['@capacitor/cli/bin/capacitor', 'sync', 'android'] };
   if (command === 'android:assemble-debug') return { command: process.platform === 'win32' ? 'cmd.exe' : 'sh',

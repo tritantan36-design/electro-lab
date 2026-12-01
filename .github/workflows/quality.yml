@@ -27,7 +27,8 @@ jobs:
             tools/drizzle/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        id: install
+        run: node scripts/npm-run.mjs -- ci
 
       - name: Set up Java for compiled native boundary tests
         uses: actions/setup-java@v6
@@ -42,25 +43,43 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-project-chromium-v1-${{ hashFiles('package-lock.json') }}
 
       - name: Install locked project Chromium
-        run: npm run browser:install -- --with-deps
+        run: node scripts/npm-run.mjs -- run browser:install -- --with-deps
 
       - name: Verify project browser runtime
-        run: npm run browser:check
+        run: node scripts/npm-run.mjs -- run browser:check
 
       - name: Run tests
-        run: npm test
+        run: node scripts/npm-run.mjs -- test
 
       - name: Lint
-        run: npm run lint
+        run: node scripts/npm-run.mjs -- run lint
 
       - name: Typecheck
-        run: npm run typecheck
+        run: node scripts/npm-run.mjs -- run typecheck
 
       - name: Build web app
-        run: npm run build
+        run: node scripts/npm-run.mjs -- run build
 
       - name: Build mobile assets
-        run: npm run build:mobile
+        run: node scripts/npm-run.mjs -- run build:mobile
 
       - name: Release metadata policy (not publication)
-        run: npm run release:check
+        run: node scripts/npm-run.mjs -- run release:check
+
+      - name: Independent live security audits
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          mkdir -p outputs/ci-evidence
+          node scripts/check-security-exceptions.mjs > outputs/ci-evidence/security.json
+
+      - name: Retain controlled diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: engineering-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            outputs/npm-logs/
+            outputs/ci-evidence/
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: false
