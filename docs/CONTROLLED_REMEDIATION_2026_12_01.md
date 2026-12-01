@@ -2,6 +2,12 @@
 
 本轮依据 [代码与发布审计](PROJECT_CODE_TEST_RELEASE_AUDIT_2026_12_01.md)，实施A01–A06和A08，A07业务组件拆分延期。工程工具修改不改变冻结交付物来源。
 
+## 最终状态更新
+
+LOCAL_REMEDIATION_PARTIAL。工程验证源码0a364c0完成111文件1352项测试、Lint、类型检查、Web/Mobile和Android Debug。最终实时根完整审计出现cross-spawn 7.0.6的一项critical公告GHSA-ghv9-86vm-4v8m，其余三审计零发现，候选安全门禁如实失败关闭。锁文件保持原字节；同一安装图的审计结果随公告数据库更新发生变化。此前各轮零发现保留为当时事实。
+
+阶段1–4的本地实现和定向验证已完成，最终安全验收受阻。后续cross-spawn定向依赖修复需要另行授权；本轮停止新增依赖变更和最终认证。冻结RC仍保留原身份及原认证证据，后续晋升还需通过适用的当前安全覆盖与exact验收。最新阻塞和证据见本轮目录的FINAL_VERIFICATION.md及CONTROLLED_REMEDIATION_HANDOFF.md。
+
 | 项目 | 当前事实 |
 | --- | --- |
 | 当前源码 | main上的治理修复序列，起点507c848；最终HEAD由提交后独立证据记录，不在本文件预写自身SHA |
