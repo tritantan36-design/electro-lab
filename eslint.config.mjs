@@ -10,10 +10,12 @@ const eslintConfig = defineConfig([
     // Ignored verification scratch may contain complete historical checkouts.
     // Lint the live repository, not archived/generated copies of its sources.
     ".release-work/**",
+    "outputs/**",
+    "!build/",
+    "!build/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
-    "build/**",
     "next-env.d.ts",
   ]),
 ]);
