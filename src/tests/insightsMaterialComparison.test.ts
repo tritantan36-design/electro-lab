@@ -38,6 +38,8 @@ describe("Insights all-material performance comparison", { timeout: 60000 }, () 
   beforeEach(async () => {
     errors = [];
     page = await browser.newPage({ viewport: { width: 375, height: 812 }, reducedMotion: "reduce" });
+    // Fixed September records must remain in the three-month window regardless of execution date.
+    await page.clock.setFixedTime(new Date("2026-11-15T12:00:00.000Z"));
     page.on("pageerror", (error: Error) => errors.push(error.message));
   }, 60000);
   afterEach(async (context) => {

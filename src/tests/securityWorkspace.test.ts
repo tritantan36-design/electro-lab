@@ -112,7 +112,7 @@ describe('Fresh security workspace containment (no security-policy bypass)', () 
   });
   it('retains mandatory install, source, patch, suite and cleanup checks without new CLI bypasses', () => {
     const source = readFileSync('scripts/check-security-exceptions.mjs', 'utf8');
-    for (const check of ['npm ci --include=dev', 'patchIdentity(checkout, policy)', 'runSecuritySuite(checkout, evidence, environment)', 'security.testsPassed !== 32', 'freshSource !== expectedSource', 'cleanupGit.gitDirty', "['worktree', 'remove', '--force'", 'No bypass/receipt/override CLI options accepted', 'env: environment']) expect(source).toContain(check);
+    for (const check of ["retainedNpmCommand(checkout, ['ci', '--include=dev'", 'archiveRoot: root', 'if (added && !logsPreserved)', 'patchIdentity(checkout, policy)', 'runSecuritySuite(checkout, evidence, environment)', 'security.testsPassed !== 32', 'freshSource !== expectedSource', 'cleanupGit.gitDirty', "['worktree', 'remove', '--force'", 'No bypass/receipt/override CLI options accepted', 'environment, timeoutMs: 180000']) expect(source).toContain(check);
     expect(source).not.toContain('realpathSync(dirname(root))');
   });
 });

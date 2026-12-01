@@ -32,7 +32,8 @@ describe('Isolated D1 development tooling; runtime ORM remains unchanged', () =>
     ]);
     const preflight = readFileSync('scripts/release-preflight.mjs', 'utf8');
     expect(preflight).toContain('runSecurityAudits(root, auditEvidence)');
-    expect(preflight).toContain('stable && !securityGovernance.ok');
+    expect(preflight).toContain('certification = stable || candidate');
+    expect(preflight).toContain('certification && !securityGovernance.ok');
     expect(preflight).toContain('exitCode: audits[AUDIT_NAMES[index]].exitCode');
     expect(preflight).toContain('checkDrizzleToolchain(root).errors');
   });
