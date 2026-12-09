@@ -1,5 +1,10 @@
 # Current Engineering Baseline
 
+## 2026-12-09 最新 Local Stable：1.0.64 / vc65
+
+[晋升与 exact 验收](STABLE_PROMOTION_1_0_64_VC65_REPORT.md)已完成；SHA256 `8ee439f156c7b86634e96a420ee04c334a3db24669d8b8c6848b65eadf347629`，原构建 `9e0fcd58ab7e58b5815cf94f3a0e1b4f6bdadaa5`，无 rebuild/resign。previous 1.0.63/vc64；现有治理在途修改保留，未并入原 APK 来源。Offline Recovery 仍 PENDING / NOT VERIFIED，远程 Linux CI 仍 PENDING；下方旧状态按历史语义保留。
+
+
 ## 2026-12-01 当前工程入口
 
 当前治理源码、最新验证、冻结RC、Local Stable和独立待验事项统一见 [受控修复入口](CONTROLLED_REMEDIATION_2026_12_01.md)。1.0.64/vc65冻结RC待exact真机，1.0.63/vc64仍为Local Stable。治理提交不替换原APK来源。下方逐轮状态保留其历史上下文，当前事实以上述入口和唯一Stable机器权威为准。

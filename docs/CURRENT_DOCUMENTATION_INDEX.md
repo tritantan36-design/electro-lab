@@ -1,5 +1,10 @@
 # Current documentation index
 
+## 2026-12-09 最新 Local Stable：1.0.64 / vc65
+
+[exact 验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_64_VC65.md)与[晋升报告](STABLE_PROMOTION_1_0_64_VC65_REPORT.md)：8ee439f156c7…，原包原签名晋升；previous 1.0.63/vc64。下方条目保留历史语义，当前身份以 LOCAL_STABLE_AUTHORITY.json 为准。Offline Recovery / Linux CI 仍待验。
+
+
 ## 2026-12-01 当前工程入口
 
 当前治理源码、最新验证、冻结RC、Local Stable和独立待验事项统一见 [受控修复入口](CONTROLLED_REMEDIATION_2026_12_01.md)。1.0.64/vc65冻结RC待exact真机，1.0.63/vc64仍为Local Stable。治理提交不替换原APK来源。下方逐轮状态保留其历史上下文，当前事实以上述入口和唯一Stable机器权威为准。
