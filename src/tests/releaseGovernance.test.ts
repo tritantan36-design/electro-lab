@@ -93,7 +93,7 @@ describe('Phase 7F release governance', () => {
   });
   it('manifest includes actual schema identities, APK hash and source identity', () => {
     const m = makeManifest(identity, apk, readSchemas(root));
-    expect(m).toMatchObject({ databaseVersion: 6, backupSchemaVersion: 1, backupVersion: 1, recordSchemaVersion: 1, calculationVersion: { ammonia: 'ammonia-v1', oxime: 'oxime-v1' }, apkSha256: apk.sha256, buildId: identity.buildId });
+    expect(m).toMatchObject({ databaseVersion: 6, backupSchemaVersion: 2, backupVersion: 1, recordSchemaVersion: 1, calculationVersion: { ammonia: 'ammonia-v1', oxime: 'oxime-v1' }, apkSha256: apk.sha256, buildId: identity.buildId });
     expect(validateManifest(m)).toEqual([]);
   });
   it.each(['appVersion', 'versionCode', 'buildId', 'apkSha256', 'sourceSha256', 'databaseVersion', 'backupSchemaVersion', 'calculationVersion'])('missing manifest %s fails closed', (key) => {

@@ -110,7 +110,15 @@ export interface ReactionTemplate {
   updatedAt: string;
 }
 
+export interface PulseConfig {
+  reductionPotentialV: number;
+  reductionDurationS: number;
+  recoveryPotentialV: number;
+  recoveryDurationS: number;
+}
+
 export interface ExperimentInput {
+  pulseConfig?: PulseConfig;
   testNote?: string;
   reactionTemplateId: string;
   /** Optional for legacy compatibility; all newly saved records receive an explicit mode. */
@@ -409,6 +417,7 @@ export interface ExperimentProvenance {
 }
 
 export interface ExperimentRecord {
+  pulseConfig?: PulseConfig;
   testNote?: string;
   id: string;
   /** Stable, human-readable identifier assigned once when a new record is persisted. */
@@ -459,6 +468,7 @@ export interface ExperimentRecord {
 }
 
 export interface ExperimentDraft {
+  pulseConfig?: PulseConfig;
   testNote?: string;
   id: string;
   reactionTemplateId: string;
@@ -479,6 +489,8 @@ export interface ExperimentDraft {
 }
 
 export interface ExperimentRevision {
+  /** Local transactional note-use order; absent on historical revisions. */
+  noteUseSequence?: number;
   id: string;
   experimentId: string;
   revisionNumber?: number;

@@ -50,6 +50,7 @@ export function inputFromDraft(draft: ExperimentDraft): ExperimentInput {
     parameterOverrides: draft.parameterOverrides,
     experimentalConditions: draft.experimentalConditions,
     testNote: draft.testNote,
+    pulseConfig: draft.pulseConfig ? { ...draft.pulseConfig } : draft.pulseConfig,
   };
 }
 

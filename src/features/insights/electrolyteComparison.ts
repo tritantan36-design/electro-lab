@@ -16,11 +16,14 @@ export interface ElectrolyteComparisonRow {
 }
 
 export interface ElectrolyteComparisonGroup {
+  key?: string;
+  reference?: string;
   potential: number;
   rows: ElectrolyteComparisonRow[];
 }
 
 export interface ElectrolyteComparisonInsight {
+  defaultGroupKey?: string;
   groups: ElectrolyteComparisonGroup[];
   defaultPotential: number;
 }

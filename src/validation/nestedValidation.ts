@@ -1,4 +1,5 @@
 /** Structural validation only: never evaluates formulas or invents historical provenance. */
+import { isPulseConfig, pulseConfigError, samePulse } from "@/src/features/experiments/pulse";
 type ObjectValue = Record<string, unknown>;
 type Rule = "string" | "number" | "positive" | "integer" | "boolean" | "date" | "nullableNumber";
 const object = (value: unknown): value is ObjectValue => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -66,6 +67,11 @@ export function validateInput(value: unknown, path: string, draft = false): stri
   // Empty catalyst names are valid for unfinished drafts, but the field must exist.
   if (typeof value.catalystName !== "string") errors.push(`${path}.catalystName 必须是字符串`);
   if (value.testNote !== undefined && typeof value.testNote !== "string") errors.push(`${path}.testNote 必须是字符串`);
+  if (value.pulseConfig !== undefined) {
+    const issue = pulseConfigError(value.pulseConfig);
+    if (issue) errors.push(`${path}.pulseConfig: ${issue}`);
+    else if (!(draft && value.potentialV === null) && isPulseConfig(value.pulseConfig) && value.potentialV !== value.pulseConfig.reductionPotentialV) errors.push(`${path}.pulseConfig 与主测试电位不一致`);
+  }
   errors.push(...enums(value, path, { testMode: testModes }));
   for (const key of ["durationSeconds", "chargeC"]) {
     if (typeof value[key] === "number" && value[key] <= 0) errors.push(`${path}.${key} 必须大于 0`);
@@ -151,6 +157,12 @@ function validateStoredOutputs(value: ObjectValue, path: string): string[] {
 
 export function validateRecordNested(value: ObjectValue, path: string, validateTemplate: (value: unknown, index: number) => string[], validateCurve: (value: unknown, index: number) => string[]): string[] {
   const errors = enums(value, path, { status: ["normal", "needsReview"], signalType: signalTypes, testMode: testModes });
+  if (value.pulseConfig !== undefined) {
+    const issue = pulseConfigError(value.pulseConfig);
+    if (issue) errors.push(`${path}.pulseConfig: ${issue}`);
+    else if (isPulseConfig(value.pulseConfig) && value.potentialV !== value.pulseConfig.reductionPotentialV) errors.push(`${path}.pulseConfig 与主测试电位不一致`);
+  }
+  if (object(value.inputSnapshot) && !samePulse(value.pulseConfig, value.inputSnapshot.pulseConfig)) errors.push(`${path}.pulseConfig 与输入快照不一致`);
   errors.push(...validateStoredOutputs(value, path));
   errors.push(...fields(value, path, { experimentId: "string", sourceExperimentId: "string", derivedFromRecordId: "string" }));
   if (value.testNote !== undefined && typeof value.testNote !== "string") errors.push(`${path}.testNote 必须是字符串`);
@@ -191,6 +203,7 @@ export function validateRecordNested(value: ObjectValue, path: string, validateT
     else errors.push(...fields(provenance, `${path}.${key}`, { appVersion: "string", recordSchemaVersion: "positive", snapshotVersion: "positive", calculationVersion: "string", formulaVersion: "string" }, ["appVersion", "recordSchemaVersion", "snapshotVersion", "calculationVersion", "formulaVersion"]));
   }
   const snapshot = value.calculationSnapshot;
+  if (object(snapshot) && object(snapshot.inputs) && !samePulse(value.pulseConfig, snapshot.inputs.pulseConfig)) errors.push(`${path}.pulseConfig 与计算输入快照不一致`);
   if (snapshot !== undefined) {
     if (!object(snapshot)) errors.push(`${path}.calculationSnapshot 必须是对象`);
     else {

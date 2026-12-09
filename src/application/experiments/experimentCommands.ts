@@ -7,6 +7,8 @@ import {
   reviseExperimentRecord,
 } from "@/src/database/repositories/experimentRepository";
 import { normalizeElectrolyte } from "@/src/features/experiments/electrolytes";
+import { isPulseConfig, samePulse, recordPulseError } from "@/src/features/experiments/pulse";
+import type { PulseConfig } from "@/src/types/domain";
 import { normalizeHistoricalRecordContainer, validateRecord } from "@/src/validation/recordValidation";
 import {
   buildContinuationExperimentInput,
@@ -172,6 +174,7 @@ export async function saveExperiment(command: SaveExperimentCommand): Promise<Ap
     reactionTemplateName: command.template.name,
     experimentalConditions: inputSnapshot.experimentalConditions,
     testNote: normalizeTestNote(command.input.testNote),
+    pulseConfig: command.input.pulseConfig ? { ...command.input.pulseConfig } : undefined,
     catalystName,
     potentialV: command.input.potentialV,
     durationSeconds: command.input.durationSeconds,
@@ -214,6 +217,8 @@ export async function saveExperimentTestNote(params: {
   recordId: string;
   value: string;
   expectedNote: string | undefined;
+  pulseConfig?: PulseConfig;
+  expectedPulseConfig?: PulseConfig;
   appVersion: string;
   buildId: string;
 }): Promise<ApplicationCommandResult> {
@@ -223,14 +228,29 @@ export async function saveExperimentTestNote(params: {
     if (previousNote !== normalizeTestNote(params.expectedNote)) {
       return { result: { ok: false, message: "备注已在其他位置更新，请关闭后重新打开" } };
     }
+    const editingPulse = "pulseConfig" in params;
+    if (editingPulse && !samePulse(current.pulseConfig, params.expectedPulseConfig)) {
+      // An invalid original can be explicitly repaired, but not silently discarded.
+      if (JSON.stringify(current.pulseConfig) !== JSON.stringify(params.expectedPulseConfig)) return { result: { ok: false, message: "脉冲参数已更新，请重新打开" } };
+    }
+    if (editingPulse && params.pulseConfig !== undefined && !isPulseConfig(params.pulseConfig)) return { result: { ok: false, message: "脉冲参数无效" } };
+    if (recordPulseError(current) && (!editingPulse || !isPulseConfig(params.pulseConfig))) return { result: { ok: false, message: "原脉冲配置损坏，修复后才能保存" } };
+    const pulseChanged = editingPulse && (!samePulse(current.pulseConfig, params.pulseConfig) || Boolean(recordPulseError(current)));
     const testNote = normalizeTestNote(params.value);
-    if (testNote === previousNote) return { result: { ok: true, message: "测试备注未更改", record: current } };
+    if (testNote === previousNote && !pulseChanged) return { result: { ok: true, message: "测试备注未更改", record: current } };
     const now = new Date().toISOString();
-    const updated = { ...current, testNote, updatedAt: now, revisionCount: (current.revisionCount ?? 0) + 1 };
+    const pulseConfig = editingPulse ? params.pulseConfig : current.pulseConfig;
+    const updated: ExperimentRecord = { ...current, testNote, updatedAt: now, revisionCount: (current.revisionCount ?? 0) + 1 };
+    if (pulseChanged) {
+      updated.pulseConfig = pulseConfig ? { ...pulseConfig } : undefined;
+      updated.potentialV = pulseConfig?.reductionPotentialV ?? current.potentialV;
+      updated.inputSnapshot = { ...current.inputSnapshot, pulseConfig: updated.pulseConfig, potentialV: updated.potentialV, testNote };
+      if (current.calculationSnapshot) updated.calculationSnapshot = { ...current.calculationSnapshot, inputs: { ...current.calculationSnapshot.inputs, pulseConfig: updated.pulseConfig, potentialV: updated.potentialV, testNote } };
+    }
     const revision = buildRevision({
       id: createId("rev"), experimentId: current.id,
       revisionNumber: Math.max(revisions.length, ...revisions.map(item => item.revisionNumber ?? 0)) + 1,
-      actionType: "edited", changedAt: now, changedFields: ["testNote"],
+      actionType: "edited", changedAt: now, changedFields: [...(testNote !== previousNote ? ["testNote"] : []), ...(pulseChanged ? ["pulseConfig"] : []), ...(current.potentialV !== updated.potentialV ? ["potentialV"] : [])],
       beforeSnapshot: current, afterSnapshot: updated, appVersion: params.appVersion, buildId: params.buildId,
     });
     return { result: { ok: true, message: "测试备注已保存", record: updated }, change: { record: updated, revision } };

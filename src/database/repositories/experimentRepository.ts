@@ -2,7 +2,19 @@ import { db } from "@/src/database/db";
 import { normalizeExperimentRecord, type CanonicalExperimentRecord } from "@/src/compatibility/experimentRecord";
 import { localExperimentDateKey, nextExperimentId } from "@/src/features/experiments/experimentIdentity";
 import { buildRevision } from "@/src/features/experiments/records";
+import { isPulseConfig } from "@/src/features/experiments/pulse";
 import type { ExperimentDraft, ExperimentRecord, ExperimentRevision } from "@/src/types/domain";
+
+/** Called only inside the record+revision write transaction. Millisecond ties cannot reorder successful uses. */
+async function withNoteUseOrder(revision: ExperimentRevision): Promise<ExperimentRevision> {
+  const record = revision.afterSnapshot ?? revision.newData;
+  const used = revision.actionType === "created" || revision.changedFields?.some(key => key === "testNote" || key === "pulseConfig");
+  if (!used || !record || !record.testNote?.trim() && !isPulseConfig(record.pulseConfig)) return revision;
+  let maximum = 0;
+  await db.experimentRevisions.toCollection().each(item => { if (Number.isSafeInteger(item.noteUseSequence)) maximum = Math.max(maximum, item.noteUseSequence!); });
+  if (!Number.isSafeInteger(maximum + 1)) throw new Error("备注使用顺序超出存储范围");
+  return { ...revision, noteUseSequence: maximum + 1 };
+}
 
 export async function persistNewExperimentRecord(params: { record: ExperimentRecord; revisionId: string; appVersion: string; buildId: string }): Promise<ExperimentRecord> {
   const localDate = new Date(params.record.createdAt);
@@ -13,7 +25,7 @@ export async function persistNewExperimentRecord(params: { record: ExperimentRec
     const sameDayRecords = await db.experimentRecords.where("experimentId").startsWith(datePrefix).toArray();
     savedRecord = { ...params.record, experimentId: nextExperimentId(sameDayRecords, localDate) };
     await db.experimentRecords.add(savedRecord);
-    await db.experimentRevisions.add(buildRevision({ id: params.revisionId, experimentId: savedRecord.id, revisionNumber: 1, actionType: "created", changedAt: params.record.createdAt, changedFields: ["initial"], afterSnapshot: savedRecord, appVersion: params.appVersion, buildId: params.buildId }));
+    await db.experimentRevisions.add(await withNoteUseOrder(buildRevision({ id: params.revisionId, experimentId: savedRecord.id, revisionNumber: 1, actionType: "created", changedAt: params.record.createdAt, changedFields: ["initial"], afterSnapshot: savedRecord, appVersion: params.appVersion, buildId: params.buildId })));
   });
   if (!savedRecord) throw new Error("实验记录保存失败");
   return savedRecord;
@@ -77,7 +89,7 @@ export async function reviseExperimentRecord<T>(id: string, decide: (
     const { result, change } = decide(current, await listExperimentRevisions(id));
     if (change) {
       await db.experimentRecords.put(change.record);
-      await db.experimentRevisions.add(change.revision);
+      await db.experimentRevisions.add(await withNoteUseOrder(change.revision));
     }
     return result;
   });
@@ -94,7 +106,7 @@ export async function runExperimentRestoreTransaction<T>(operation: (repository:
     listRevisions: listExperimentRevisions,
     persist: async (record, revision) => {
       await db.experimentRecords.put(record);
-      await db.experimentRevisions.add(revision);
+      await db.experimentRevisions.add(await withNoteUseOrder(revision));
     },
   }));
 }

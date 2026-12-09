@@ -1,5 +1,6 @@
 import type { ExperimentRecord, ReactionTemplate } from "@/src/types/domain";
 import { formatCompact } from "@/src/utils/format";
+import { isPulseConfig, recordPulseError } from "./pulse";
 
 export function localExperimentDateKey(date: Date): string {
   const year = String(date.getFullYear()).padStart(4, "0");
@@ -37,8 +38,10 @@ export function reactionFilenameLabel(template: ReactionTemplate): string {
 
 export function recommendedExperimentFilename(record: ExperimentRecord): string | null {
   if (!record.experimentId) return null;
+  if (recordPulseError(record)) return null;
   const parts = [
     sanitizeFilenamePart(record.catalystName),
+    ...(isPulseConfig(record.pulseConfig) && !/(?:^|[^\p{L}\p{N}])Pulse(?=$|[^\p{L}\p{N}])/iu.test(record.catalystName) ? ["Pulse"] : []),
     `${formatCompact(record.potentialV, 4)}V`,
     reactionFilenameLabel(record.parameterSnapshot.template),
     sanitizeFilenamePart(record.experimentId),

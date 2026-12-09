@@ -39,6 +39,8 @@ import { isSelectableCurve } from "@/src/features/standardCurves/lifecycle";
 import { BottomSheet } from "@/src/components/shared/BottomSheet";
 import { CurveSummary } from "@/src/ui/shared/CurveSummary";
 import { TestNoteEditor } from "@/src/ui/shared/TestNoteEditor";
+import { calculateFreeNote } from "@/src/ui/shared/pulseNoteDisplay";
+import { isPulseConfig, pulseNumber } from "@/src/features/experiments/pulse";
 import { ConfirmSheet, NumericRow, SingleSelectSheet } from "@/src/ui/shared/InteractionPrimitives";
 import { useElectroLab } from "@/src/hooks/useElectroLab";
 import {
@@ -880,6 +882,7 @@ export function CalculatePage({
 }) {
   const [showTemplates, setShowTemplates] = useState(false);
   const [editingTestNote, setEditingTestNote] = useState(false);
+  const displayedFreeNote = calculateFreeNote(lab.input.testNote, lab.input.pulseConfig);
   const [advancedDraftEpoch, setAdvancedDraftEpoch] = useState(0);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [pendingTemplateMessage, setPendingTemplateMessage] = useState("");
@@ -1006,18 +1009,19 @@ export function CalculatePage({
               </button>
             </label>
           ) : null}
-          {lab.showTestNote ? <div className="form-row">
+          {lab.showTestNote || lab.input.pulseConfig !== undefined ? <div className={`form-row ${lab.input.pulseConfig !== undefined ? "pulse-note-row" : ""}`}>
             <span className="form-label" id="calculate-test-note-label">测试备注</span>
             <span className="form-control">
               <button type="button" className="test-note-trigger" aria-labelledby="calculate-test-note-label"
                 aria-haspopup="dialog" data-placeholder={!lab.input.testNote?.trim()}
-                onClick={() => setEditingTestNote(true)}>{lab.input.testNote?.trim() ? lab.input.testNote : "选填"}</button>
+                onClick={() => setEditingTestNote(true)}>{isPulseConfig(lab.input.pulseConfig) ? <><span className="pulse-note-badge">脉冲电解</span><span>{lab.input.potentialV === null ? "还原电位待填" : `${pulseNumber(lab.input.pulseConfig.reductionPotentialV)} V · ${pulseNumber(lab.input.pulseConfig.reductionDurationS)} s`}</span><span>{pulseNumber(lab.input.pulseConfig.recoveryPotentialV)} V · {pulseNumber(lab.input.pulseConfig.recoveryDurationS)} s</span>{displayedFreeNote?.trim() ? <span className="pulse-free-note">{displayedFreeNote}</span> : null}</> : lab.input.pulseConfig !== undefined ? "脉冲配置需修复" : lab.input.testNote?.trim() ? lab.input.testNote : "选填"}</button>
             </span>
           </div> : null}
         </div>
-        {lab.showTestNote && editingTestNote ? <TestNoteEditor value={lab.input.testNote ?? ""}
+        {(lab.showTestNote || lab.input.pulseConfig !== undefined) && editingTestNote ? <TestNoteEditor value={lab.input.testNote ?? ""}
+          pulseConfig={lab.input.pulseConfig} potentialV={lab.input.potentialV} recent={lab.recentNotes}
           onClose={() => setEditingTestNote(false)}
-          onSave={value => { lab.updateInput({ testNote: value }); return true; }} /> : null}
+          onSave={(value, pulseConfig) => { lab.updateInput({ testNote: value, pulseConfig }); return true; }} /> : null}
         <div className="input-section-divider" role="separator" />
         <section className="detection-section">
         <div className="form-list">

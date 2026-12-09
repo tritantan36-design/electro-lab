@@ -2,6 +2,7 @@ import writeXlsxFile, { type Sheet, type SheetData, type Feature } from "write-e
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 import type { ExperimentRecord } from "@/src/types/domain";
 import { recordElectrolyte } from "@/src/features/experiments/electrolytes";
+import { testNotePreview } from "@/src/features/experiments/pulse";
 import { quoteCsvCell } from "@/src/features/export/spreadsheetSafety";
 import { toLocalDateKey } from "@/src/utils/localDate";
 import { sanitizeSpreadsheetText } from "@/src/features/export/spreadsheetSafety";
@@ -81,7 +82,7 @@ export function buildRecordExportRows(records: ExperimentRecord[]): RecordExport
       valueOrBlank(record.parameterSnapshot.electrodeAreaCm2 ?? record.parameterSnapshot.template.electrodeAreaCm2),
       exportTime(record.createdAt),
       record.anomalyNote ?? "",
-      record.testNote?.trim() ? record.testNote : "",
+      record.pulseConfig !== undefined ? testNotePreview(record) : record.testNote?.trim() ? record.testNote : "",
     ];
   });
 }

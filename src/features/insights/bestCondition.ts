@@ -7,6 +7,8 @@ import type { ExperimentRecord } from "@/src/types/domain";
 import { formatCompact } from "@/src/utils/format";
 import { createScientificAssessor, DEFAULT_PARALLEL_FE_DEVIATION, exceedsComputedBoundary, type ScientificIssue } from "@/src/features/experiments/scientificValidity";
 import type { ReactionTemplate } from "@/src/types/domain";
+import { isMcMaterial, mcPulseIdentity, pulseConditionIssue, trustedPulse } from "./pulseConditions";
+import { pulseSummary } from "@/src/features/experiments/pulse";
 
 export function savedReferenceLabel(record: ExperimentRecord) {
   const saved = record.parameterSnapshot.voltageReference ?? record.parameterSnapshot.template.voltageReference;
@@ -19,7 +21,7 @@ export interface ConditionAggregatePoint extends PotentialAggregatePoint {
   conditionRows: Array<{ label: string; value: string }>;
 }
 
-function conditionFor(record: ExperimentRecord) {
+function conditionFor(record: ExperimentRecord, comparedDimension?: "electrolyte" | "pulse") {
   const snapshot = record.parameterSnapshot;
   const mode = record.testMode ?? record.inputSnapshot.testMode;
   const electrolyte = recordElectrolyte(record);
@@ -28,13 +30,15 @@ function conditionFor(record: ExperimentRecord) {
   const area = snapshot.electrodeAreaCm2 ?? snapshot.template.electrodeAreaCm2;
   // CYC and reactant concentrations currently exist only inside the saved free text.
   // Do not infer a concentration or use current mother templates to rewrite history.
-  const key = JSON.stringify([
+  const values = [
     record.reactionTemplateId, record.catalystName.trim(), snapshot.template.product,
     record.potentialV, voltageReference, volume, area,
-    electrolyte ? normalizeElectrolyteKey(electrolyte) : null,
+    comparedDimension === "electrolyte" ? null : electrolyte ? normalizeElectrolyteKey(electrolyte) : null,
     mode ?? "legacy", mode === "constant_charge" ? null : record.durationSeconds,
     mode === "constant_charge" ? record.chargeC : null,
-  ]);
+  ];
+  const mc = isMcMaterial(record.catalystName);
+  const key = JSON.stringify(mc && comparedDimension !== "pulse" ? [...values, mcPulseIdentity(record)] : values);
   const rows = [
     { label: "电位", value: `${formatCompact(record.potentialV, 3)} V vs ${voltageReference.replace(/^(?:V\s*)?vs\s*/i, "")}` },
     { label: "电解液 / 反应物条件", value: electrolyte ?? "未记录" },
@@ -45,6 +49,10 @@ function conditionFor(record: ExperimentRecord) {
     ...(!mode ? [{ label: "测试模式", value: "未记录（按保存的时间分组）" }] : []),
   ];
   const scopedQuantity = mode === "constant_charge" ? record.chargeC : record.durationSeconds;
+  if (mc) {
+    const config = trustedPulse(record);
+    rows.push({ label: "脉冲参数", value: config ? pulseSummary(config) : `${pulseConditionIssue(record)}；按独立记录分析` });
+  }
   const complete = Boolean(record.reactionTemplateId && record.catalystName.trim() && snapshot.template.product && electrolyte && savedReferenceLabel(record)) &&
     Number.isFinite(record.potentialV) && [volume, area, scopedQuantity].every(value => Number.isFinite(value) && value > 0);
   return { key, rows, complete };
@@ -53,6 +61,11 @@ function conditionFor(record: ExperimentRecord) {
 /** Shared identity for coverage counts and best-condition comparisons; no new grouping definition. */
 export function getCompleteConditionKey(record: ExperimentRecord): string {
   return conditionFor(record).key;
+}
+
+/** The exact same controlled fields as complete-condition grouping; omit only the compared dimension. */
+export function getComparisonControl(record: ExperimentRecord, dimension: "electrolyte" | "pulse") {
+  return conditionFor(record, dimension);
 }
 
 /** Complete-condition FE groups shared by reaction-scoped comparisons. */

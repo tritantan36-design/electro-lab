@@ -928,16 +928,55 @@ input::placeholder {
 .form-control input { font-size: 19px; }
 
 .test-note-trigger {
-  padding: 0;
+  min-height: 44px;
+  padding: 6px 0;
   color: inherit;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .test-note-trigger[data-placeholder="true"] { color: var(--muted); }
 .form-control .test-note-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .test-note-detail-value { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail-list strong.test-note-detail-value { line-height: 1.5; }
+.test-note-editor { display: grid; gap: 12px; min-width: 0; }
+.test-note-editor textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.test-note-editor .electrolyte-editor-field > textarea { font-size: 14px; font-weight: 850; line-height: 1.55; padding: 12px 14px; }
+.test-note-editor .electrolyte-editor-field > textarea::placeholder { font-size: 12px; font-weight: 400; color: var(--muted); opacity: 1; }
+.test-note-editor > .note-editor-section { border-top: 1px solid var(--line); padding-top: 12px; }
+.test-note-editor > section > strong,
+.test-note-editor .pulse-section-heading > strong { font-size: 14px; font-weight: 760; }
+.test-note-editor > .note-editor-explanation { margin: 0; font-size: 12px; font-weight: 400; line-height: 1.6; }
+.test-note-editor .warning { font-size: 13px; line-height: 1.55; }
+.test-note-editor .test-note-preview { margin-top: 6px; font-size: 13px; font-weight: 500; line-height: 1.55; }
+.test-note-editor .test-note-preview[data-placeholder="true"] { color: var(--muted); font-weight: 400; }
+.pulse-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.note-recent-list button { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 8px 0; background: transparent; color: var(--text); border: 0; font: inherit; font-size: 14px; line-height: 1.45; font-weight: 760; }
+.note-recent-list button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.note-recent-list button > span:last-child { color: var(--muted); flex: 0 0 auto; font-size: 12px; }
+.pulse-input-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.pulse-input-grid label { min-width: 0; display: grid; gap: 8px; }
+.pulse-input-grid label > span { font-size: 13px; color: var(--muted); }
+.pulse-input-grid input { min-width: 0; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 19px; padding: 6px 0; }
+.pulse-proportion { display: flex; height: 5px; overflow: hidden; border-radius: 999px; }
+.pulse-proportion > span { min-width: 0; background: var(--text); flex-basis: 0; }
+.pulse-proportion > span + span { background: var(--warn); }
+.test-note-preview { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
+.pulse-note-row .test-note-trigger { display: grid; gap: 4px; padding: 6px 0; }
+.pulse-note-badge { color: var(--warn); }
+.pulse-free-note { font-size: 12px; color: var(--muted); }
+.pulse-parameters { border-radius: 16px; padding: 14px; margin-top: 14px; background: var(--panel-soft, color-mix(in srgb, var(--text) 4%, transparent)); }
+.pulse-stage-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pulse-stage-values > div { min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.pulse-stage-values > div + div { text-align: right; }
+.pulse-stage-values span { font-size: 12px; color: var(--muted); }
+.pulse-stage-values strong { font-size: 14px; }
+.pulse-parameters svg { display: block; width: 100%; height: auto; margin-top: 12px; overflow: visible; }
+.pulse-parameters svg text { fill: var(--muted); font-size: 10px; }
+.pulse-axis { stroke: var(--line); }
+.pulse-wave { fill: none; stroke: var(--warn); stroke-width: 2; }
+.pulse-metrics { margin-top: 8px; }
+.pulse-metrics strong { min-width: 0; overflow-wrap: anywhere; }
 .test-note-toggle { min-width: 44px; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
 .test-note-toggle input {
   appearance: none;
@@ -2450,10 +2489,6 @@ input::placeholder {
   font-weight: 760;
 }
 
-.insights-summary-cell:nth-child(n + 4) span {
-  font-weight: 600;
-}
-
 .insights-summary-cell small {
   display: block;
   margin-top: 3px;
@@ -2911,6 +2946,12 @@ input::placeholder {
   font-size: 12px;
   font-weight: 760;
 }
+
+/* MC best-performance cards reuse the historical electrolyte layout. */
+.mc-best-comparison .electrolyte-comparison-row { display: grid; }
+.mc-best-comparison .electrolyte-comparison-row > span { display: block; }
+.mc-best-comparison .electrolyte-potential-selector button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.mc-comparison-copy { font-size: 12px; line-height: 1.6; margin: 10px 0; }
 
 .electrolyte-potential-selector {
   display: flex;

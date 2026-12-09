@@ -30,6 +30,17 @@ async function read(records: ExperimentRecord[]) {
 }
 
 describe("Research XLSX actual saved-point contract", () => {
+  it("round-trips a pulse summary in the existing note column while leaving raw scientific numbers intact", async () => {
+    const original = researchRecord("pulse-xlsx");
+    const pulseConfig = { reductionPotentialV: original.potentialV, reductionDurationS: 300, recoveryPotentialV: 0, recoveryDurationS: 40 };
+    const configured = { ...original, pulseConfig, inputSnapshot: { ...original.inputSnapshot, pulseConfig }, testNote: "独立自由备注" };
+    const ordinary = await read([original]), pulsed = await read([configured]);
+    for (const [i, sheet] of pulsed.sheets.entries()) for (const [j, row] of sheet.rows.slice(1).entries()) {
+      expect(row.slice(0, -1)).toEqual(ordinary.sheets[i].rows[j + 1].slice(0, -1));
+      expect(String(row.at(-1))).toContain(" V 300 s / 0 V 40 s；独立自由备注");
+    }
+    expect(configured.testNote).toBe("独立自由备注");
+  });
   it("appends the test note to each worksheet and round-trips multiline text", async () => {
     const sample = researchRecord("note");
     const testNote = "脉冲：−1.2 V, 10 s\n补加，50 μL / 5%";

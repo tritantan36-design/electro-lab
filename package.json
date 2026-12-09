@@ -49,8 +49,8 @@
     "@capacitor/android": "8.4.3",
     "@capacitor/cli": "8.4.3",
     "@capacitor/core": "8.4.3",
-    "@cloudflare/vite-plugin": "1.70.2",
-    "@cloudflare/workers-types": "5.20261123.1",
+    "@cloudflare/vite-plugin": "1.72.1",
+    "@cloudflare/workers-types": "5.20261201.1",
     "@tailwindcss/postcss": "4.2.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.0",
@@ -69,7 +69,7 @@
     "vinext": "1.0.0",
     "vite": "8.1.7",
     "vitest": "4.1.12",
-    "wrangler": "4.168.0"
+    "wrangler": "4.171.0"
   },
   "overrides": {
     "@babel/core": "7.29.6",
@@ -83,10 +83,10 @@
     "fast-uri": "3.1.9",
     "js-yaml": "4.3.2",
     "undici": "7.30.2",
-    "ws": "8.22.0",
     "brace-expansion@1": "1.1.21",
     "brace-expansion@2": "2.1.7",
-    "brace-expansion@5": "5.0.12"
+    "brace-expansion@5": "5.0.12",
+    "@capacitor/cli@8.4.3": { "tar": "8.0.2" }
   },
   "electrocatalysisRelease": {
     "versionSource": "src/config/appMeta.ts",

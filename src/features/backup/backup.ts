@@ -13,7 +13,7 @@ import { inferCurveType, oximeNmrPeakForCurve } from "@/src/features/standardCur
 import { defaultStandardCurves } from "@/src/features/templates/templates";
 
 export const BACKUP_FORMAT = "electrocatalysis-app-backup";
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 export const BACKUP_APP = "electro-lab";
 export const BACKUP_VERSION = 1;
 export const DATABASE_NAME = "electrocatalysis_lab_db";
@@ -160,6 +160,7 @@ function validateRevision(value: unknown, index: number): string[] {
   if (value.revisionNumber !== undefined) {
     if (typeof value.revisionNumber !== "number" || !Number.isInteger(value.revisionNumber) || value.revisionNumber < 1) errors.push(`${path}.revisionNumber 必须是正整数`);
   }
+  if (value.noteUseSequence !== undefined && (!Number.isSafeInteger(value.noteUseSequence) || Number(value.noteUseSequence) < 1)) errors.push(`${path}.noteUseSequence 必须是安全正整数`);
   if (value.changedFields !== undefined && (!Array.isArray(value.changedFields) || value.changedFields.some((item) => typeof item !== "string"))) errors.push(`${path}.changedFields 必须是字符串数组`);
   if (value.actionType !== undefined && !["created", "edited", "restored", "imported"].includes(String(value.actionType))) errors.push(`${path}.actionType 无效`);
   for (const key of ["beforeSnapshot", "afterSnapshot", "previousData", "newData"] as const) {
@@ -238,6 +239,7 @@ export function validateBackup(value: unknown): BackupValidation {
   if (payload.databaseName !== DATABASE_NAME) warnings.push(`数据库名称为 ${payload.databaseName ?? "未知"}，当前数据库为 ${DATABASE_NAME}`);
   if (!isRecord(payload.data)) errors.push("data 必须是对象");
   if (isRecord(payload.data)) {
+    if (payload.schemaVersion < 2 && containsPulseData(payload.data.experiments, payload.data.experimentRevisions, payload.data.drafts)) errors.push("包含脉冲配置的备份需要 schemaVersion 2，禁止降级丢失结构化字段");
     errors.push(...validateSettings(payload.data.settings));
     const labels = ["experiments", "standardCurves", "experimentRevisions", "reactionTemplates"] as const;
     const arraysValid = labels.every((label) => Array.isArray(payload.data[label])) && (!payload.includeDrafts || Array.isArray(payload.data.drafts));
@@ -323,7 +325,7 @@ export function createBackupPayload(params: {
     app: BACKUP_APP,
     backupVersion: BACKUP_VERSION,
     format: BACKUP_FORMAT,
-    schemaVersion: BACKUP_SCHEMA_VERSION,
+    schemaVersion: containsPulseData(params.records, params.revisions, includeDrafts ? params.drafts : undefined) ? BACKUP_SCHEMA_VERSION : 1,
     appVersion: params.appVersion,
     versionCode: params.versionCode,
     buildId: params.buildId,
@@ -340,6 +342,14 @@ export function createBackupPayload(params: {
       ...(includeDrafts ? { drafts: params.drafts ?? [] } : {}),
     },
   };
+}
+
+/** Schema 2 makes schema-1 readers fail closed, including when pulse data survives only in revisions. */
+function containsPulseData(records: unknown, revisions: unknown, drafts: unknown): boolean {
+  const hasPulse = (record: unknown): boolean => isRecord(record) && (record.pulseConfig !== undefined || isRecord(record.inputSnapshot) && record.inputSnapshot.pulseConfig !== undefined || isRecord(record.calculationSnapshot) && isRecord(record.calculationSnapshot.inputs) && record.calculationSnapshot.inputs.pulseConfig !== undefined);
+  return Array.isArray(records) && records.some(hasPulse)
+    || Array.isArray(revisions) && revisions.some(revision => isRecord(revision) && ["beforeSnapshot", "afterSnapshot", "previousData", "newData"].some(key => hasPulse(revision[key])))
+    || Array.isArray(drafts) && drafts.some(hasPulse);
 }
 
 export function sameJson(a: unknown, b: unknown): boolean {

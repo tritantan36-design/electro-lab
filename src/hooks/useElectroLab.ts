@@ -88,6 +88,8 @@ import { readDatabaseSnapshot } from "@/src/features/backup/databaseSnapshot";
 import { normalizeExperimentRecord } from "@/src/compatibility/experimentRecord";
 import { DraftPersistence } from "@/src/application/draftPersistence";
 import { inputFromDraft, inputAfterRestore } from "@/src/application/draftInput";
+import { patchExperimentInput, recentTestNotes } from "@/src/features/experiments/pulse";
+import type { PulseConfig } from "@/src/types/domain";
 import { RestoreCoordinator } from "@/src/features/backup/orchestration";
 import { lockPreferenceWrites, readPreference, readJsonPreference, writePreference, writeJsonPreference, removePreference, reportPersistenceFailure } from "@/src/platform/preferences";
 import { replaceDatabaseFromBackup } from "@/src/features/backup/restore";
@@ -135,6 +137,7 @@ export function useElectroLab() {
   const [curves, setCurves] = useState<StandardCurve[]>([]);
   const [records, setRecords] = useState<ExperimentRecord[]>([]);
   const [revisions, setRevisions] = useState<ExperimentRevision[]>([]);
+  const recentNotes = useMemo(() => recentTestNotes(revisions), [revisions]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [input, setInput] = useState<ExperimentInput>(defaultInput);
   const [showTestNote, setShowTestNoteState] = useState(() => readPreference(SHOW_TEST_NOTE_KEY) === "1");
@@ -244,6 +247,7 @@ export function useElectroLab() {
       parameterOverrides: input.parameterOverrides,
       experimentalConditions: input.experimentalConditions,
       testNote: input.testNote,
+      pulseConfig: input.pulseConfig,
       updatedAt: new Date().toISOString(),
     };
     draftQueue.resume();
@@ -420,7 +424,7 @@ export function useElectroLab() {
   const updateInput = useCallback((patch: Partial<ExperimentInput>) => {
     if (restoreRef.current.busy) return;
     setInput((current) => {
-      const next = { ...current, ...patch };
+      const next = patchExperimentInput(current, patch);
       if ("signalValues" in patch) {
         next.signalValue = getInputSignalValues(next)[0] ?? null;
       }
@@ -531,6 +535,9 @@ export function useElectroLab() {
     try {
       await draftQueue.pause();
       return await performSaveRecord();
+    } catch (error) {
+      reportPersistenceFailure("实验记录保存失败，当前输入已保留，请重试", error);
+      return { ok: false, message: "实验记录保存失败，当前输入已保留，请重试" };
     } finally {
       saveInFlightRef.current = false;
       draftQueue.resume();
@@ -538,9 +545,9 @@ export function useElectroLab() {
     }
   }, [performSaveRecord, autosaveBlocked, draftQueue]);
 
-  const saveTestNote = useCallback(async (recordId: string, value: string, expectedNote: string | undefined): Promise<SaveResult> => {
+  const saveTestNote = useCallback(async (recordId: string, value: string, expectedNote: string | undefined, pulseEdit?: { pulseConfig?: PulseConfig; expectedPulseConfig?: PulseConfig }): Promise<SaveResult> => {
     if (restoreRef.current.busy || autosaveBlocked) return { ok: false, message: "恢复期间暂不能保存备注" };
-    const result = await saveExperimentTestNote({ recordId, value, expectedNote, appVersion: APP_VERSION, buildId: BUILD_ID });
+    const result = await saveExperimentTestNote({ recordId, value, expectedNote, ...pulseEdit, appVersion: APP_VERSION, buildId: BUILD_ID });
     if (result.ok) await refreshRecords();
     return result;
   }, [autosaveBlocked, refreshRecords]);
@@ -833,6 +840,7 @@ export function useElectroLab() {
     resetInput,
     saveRecord,
     saveTestNote,
+    recentNotes,
     restoreRevision,
     softDelete,
     restoreRecord,

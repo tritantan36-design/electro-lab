@@ -22,6 +22,8 @@ import {
   recordMatchesElectrolyteKey,
 } from "@/src/features/insights/electrolyteFilter";
 import { buildElectrolyteComparisonInsight } from "@/src/features/insights/electrolyteComparison";
+import { buildMcConditionComparison } from "@/src/features/insights/mcConditionComparison";
+import { isMcMaterial, pulseConditionIssue, pulseConditionKey, trustedPulse } from "@/src/features/insights/pulseConditions";
 import { buildMaterialComparison } from "@/src/features/insights/materialComparison";
 import { aggregateFeByCompleteCondition, buildScientificStatus, getCompleteConditionKey, savedReferenceLabel, type ConditionAggregatePoint } from "@/src/features/insights/bestCondition";
 import { createScientificAssessor } from "@/src/features/experiments/scientificValidity";
@@ -283,7 +285,16 @@ export function buildInsightsViewModel({
           n: bestMaterial.replicateCount,
         }
       : null;
-  const electrolyteComparison = isOximeReaction && mode === "single-material" && !selectedElectrolyte
+  const mcMaterial = mode === "single-material" && isMcMaterial(effectiveCatalyst);
+  const mcConditionComparison = mcMaterial ? buildMcConditionComparison(insight.records, normalize) : null;
+  const mcPulseIssues = mcMaterial ? insight.records.flatMap(record => {
+    const reason = pulseConditionIssue(record);
+    return reason ? [{ id: record.id, reason }] : [];
+  }) : [];
+  const mcPulseMixed = mcMaterial && new Set(insight.records.flatMap(record => {
+    const config = trustedPulse(record); return config ? [pulseConditionKey(config)] : [];
+  })).size > 1;
+  const electrolyteComparison = !mcMaterial && isOximeReaction && mode === "single-material" && !selectedElectrolyte
     ? buildElectrolyteComparisonInsight(insight.records, currentElectrolyteTemplates, normalize)
     : null;
   const materialComparison = mode === "all-materials" && isFilterComplete
@@ -356,7 +367,7 @@ export function buildInsightsViewModel({
   });
   const unplottedRecords = [...rawByPotential].flatMap(([potential, rows]) => bestConditions.has(potential) ? [] : rows);
   const materialCount = new Set(insight.records.map((record) => record.catalystName.trim()).filter(Boolean)).size;
-  const parallelGroupCount = [...conditionCounts.values()].filter((count) => count >= 2).length;
+  const parallelGroupCount = mcMaterial ? chartSeries.feByPotential.filter(point => point.count >= 2).length : [...conditionCounts.values()].filter((count) => count >= 2).length;
   const potentialCount = new Set(insight.records.map((record) => record.potentialV).filter(Number.isFinite)).size;
   const coreAnalysis = {
     mode,
@@ -456,6 +467,9 @@ export function buildInsightsViewModel({
     materialRanking,
     materialComparison,
     electrolyteComparison,
+    mcConditionComparison,
+    mcPulseIssues,
+    mcPulseMixed,
     assessment: insight.assessment,
     exclusionRows: insight.assessment.excludedRecords.map((item) => ({
       id: item.record.id,

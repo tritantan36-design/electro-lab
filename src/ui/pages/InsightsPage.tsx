@@ -154,42 +154,50 @@ function ElectrolyteComparisonPanel({
   selectedPotential,
   onSelectPotential,
   records, sourceRecords, onOpenRecord, expanded, onToggle,
+  compactMc = false,
+  pulse = false,
 }: {
   insight: ElectrolyteComparisonInsight;
   accentColor: string;
-  selectedPotential: number | null;
-  onSelectPotential: (potential: number) => void;
+  selectedPotential: number | string | null;
+  onSelectPotential: (potential: number | string) => void;
   records: InsightRawRecordRow[];
   sourceRecords: ExperimentRecord[];
   onOpenRecord: (id: string) => void;
   expanded: Record<string, boolean>;
   onToggle: (key: string, open: boolean) => void;
+  compactMc?: boolean;
+  pulse?: boolean;
 }) {
-  const selectedGroup = insight.groups.find((group) => group.potential === selectedPotential)
-    ?? insight.groups.find((group) => group.potential === insight.defaultPotential)
+  const selectedGroup = insight.groups.find((group) => (group.key ?? group.potential) === selectedPotential)
+    ?? insight.groups.find((group) => insight.defaultGroupKey ? group.key === insight.defaultGroupKey : group.potential === insight.defaultPotential)
     ?? insight.groups[0];
   if (!selectedGroup) return null;
+  const title = pulse ? "脉冲参数对比" : "电解液对比";
+  const identity = selectedGroup.key ?? selectedGroup.potential;
+  const prefix = pulse ? "pulse-comparison" : "electrolyte";
+  const multipleReferences = new Set(insight.groups.map(group => group.reference)).size > 1;
   return (
     <section
-      className="card electrolyte-comparison"
-      aria-label="电解液对比"
+      className={`card electrolyte-comparison${compactMc ? " mc-best-comparison" : ""}`}
+      aria-label={title}
       style={{ "--electrolyte-comparison-accent": accentColor } as CSSProperties}
     >
       <div className="electrolyte-comparison-heading insight-module-heading">
         <div>
-          <InsightSectionTitle>电解液对比</InsightSectionTitle>
-          <p>同电位 · {formatCompact(selectedGroup.potential, 3)} V · 各电解液最佳 Mean FE</p>
+          {pulse ? <InsightSectionTitle>脉冲参数对比</InsightSectionTitle> : <InsightSectionTitle>电解液对比</InsightSectionTitle>}
+          <p>{`同电位 · ${formatCompact(selectedGroup.potential, 3)} V${multipleReferences ? ` vs ${selectedGroup.reference}` : ""} · 各${pulse ? "脉冲条件" : "电解液"}最佳 Mean FE`}</p>
         </div>
-        {insight.groups.length > 1 ? (
-          <div className="electrolyte-potential-selector" role="group" aria-label="电解液对比电位">
+        {(compactMc || insight.groups.length > 1) ? (
+          <div className="electrolyte-potential-selector" role="group" aria-label={`${title}电位`}>
             {insight.groups.map((group) => (
               <button
-                key={group.potential}
-                className={group.potential === selectedGroup.potential ? "active" : ""}
-                aria-pressed={group.potential === selectedGroup.potential}
-                onClick={() => onSelectPotential(group.potential)}
+                key={group.key ?? group.potential}
+                className={(group.key ?? group.potential) === identity ? "active" : ""}
+                aria-pressed={(group.key ?? group.potential) === identity}
+                onClick={() => onSelectPotential(group.key ?? group.potential)}
               >
-                {formatCompact(group.potential, 3)} V
+                {formatCompact(group.potential, 3)} V{multipleReferences ? ` vs ${group.reference}` : ""}
               </button>
             ))}
           </div>
@@ -197,15 +205,15 @@ function ElectrolyteComparisonPanel({
       </div>
       <div className="electrolyte-comparison-rows divider-list">
         {selectedGroup.rows.map((row) => (
-          <ExpandableListRow className="insight-condition-disclosure" key={row.electrolyteKey} open={Boolean(expanded[`electrolyte-${selectedGroup.potential}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`electrolyte-${selectedGroup.potential}-${row.electrolyteKey}`, open)} summary={<span className="electrolyte-comparison-row">
+          <ExpandableListRow className="insight-condition-disclosure" key={row.electrolyteKey} open={Boolean(expanded[`${prefix}-${identity}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`${prefix}-${identity}-${row.electrolyteKey}`, open)} summary={<span className="electrolyte-comparison-row">
             <span>{row.electrolyteLabel}</span>
             <strong>
               {formatNumber(row.meanFe, 2)}%
-              {row.n > 1 && row.sd !== null ? <em> ± {formatNumber(row.sd, 2)}% · n={row.n}</em> : null}
+              {!compactMc && row.n > 1 && row.sd !== null ? <em> ± {formatNumber(row.sd, 2)}% · n={row.n}</em> : null}
             </strong></span>}>
             <ExpandedConditionRows rows={row.conditionRows} records={sourceRecords.filter((record) => row.recordIds.includes(record.id))} />
             <ExperimentRows records={records.filter((record) => row.recordIds.includes(record.id))} onOpenRecord={onOpenRecord} />
-            {row.allRecordIds.length > row.recordIds.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expanded[`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`electrolyte-all-${selectedGroup.potential}-${row.electrolyteKey}`, open)} summary={<>全部对应实验（{row.allRecordIds.length}）<ChevronRight size={16} /></>}><ExperimentRows records={records.filter((record) => row.allRecordIds.includes(record.id))} onOpenRecord={onOpenRecord} /></ExpandableListRow> : null}
+            {row.allRecordIds.length > row.recordIds.length ? <ExpandableListRow className="insight-secondary-disclosure" open={Boolean(expanded[`${prefix}-all-${identity}-${row.electrolyteKey}`])} onToggle={(open) => onToggle(`${prefix}-all-${identity}-${row.electrolyteKey}`, open)} summary={<>全部对应实验（{row.allRecordIds.length}）<ChevronRight size={16} /></>}><ExperimentRows records={records.filter((record) => row.allRecordIds.includes(record.id))} onOpenRecord={onOpenRecord} /></ExpandableListRow> : null}
           </ExpandableListRow>
         ))}
       </div>
@@ -261,7 +269,8 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
   const [expandedMaterial, setExpandedMaterial] = useState<string | null>(null);
   const [comparisonSelection, setComparisonSelection] = useState<{ a: string; b: string } | null>(null);
   const [comparisonHistory, setComparisonHistory] = useState<{ scope: MaterialComparison; a: string; b: string; side: "a" | "b"; expanded: Record<string, boolean> } | null>(null);
-  const [electrolyteComparisonPotential, setElectrolyteComparisonPotential] = useState<number | null>(null);
+  const [electrolyteComparisonPotential, setElectrolyteComparisonPotential] = useState<number | string | null>(null);
+  const [pulseComparisonPotential, setPulseComparisonPotential] = useState<number | string | null>(null);
   const insightScrollY = useRef(0);
   const shouldRestoreInsightScroll = useRef(false);
   const navigation = useRecordDetailNavigation(lab.records);
@@ -500,6 +509,7 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
                   aria-pressed={coreMetric === metric} onClick={() => setCoreMetric(metric)}>{coreInsightMetrics[metric]}</button>)}
               </div>
             </div>
+            {viewModel.mcPulseMixed ? <p className="muted-copy mc-comparison-copy">覆盖多套脉冲条件，各电位采用最佳 FE 的完整条件；此图不是固定脉冲方案的电位响应。</p> : null}
             {corePoints.some(point => point.mean !== null) ? (
               <FePotentialChart feLabel={coreChartLabel} unit={coreUnit} animate={false} ariaLabel={`${coreChartLabel}–电位图`}
                 series={[{ name: coreChartLabel, color: "var(--insight-metric-accent, var(--accent))", errorWidth: 6, points: corePoints }]} />
@@ -544,19 +554,21 @@ export function InsightsPage({ lab, onToast, onOpenCalculator }: {
         </section>
       ) : null}
 
-      {viewModel.electrolyteComparison ? (
-        <ElectrolyteComparisonPanel
-          insight={viewModel.electrolyteComparison}
-          accentColor={viewModel.selectedReactionTemplate?.accentColor ?? "var(--accent)"}
-          selectedPotential={electrolyteComparisonPotential}
-          onSelectPotential={setElectrolyteComparisonPotential}
-          records={viewModel.filteredRecords.map(insightRecordRow)}
-          sourceRecords={lab.records}
-          onOpenRecord={openInsightRecord}
-          expanded={expandedExperiments}
-          onToggle={toggleExperiments}
-        />
-      ) : null}
+      {(viewModel.mcConditionComparison?.electrolyte ?? viewModel.electrolyteComparison) ? <ElectrolyteComparisonPanel
+        insight={(viewModel.mcConditionComparison?.electrolyte ?? viewModel.electrolyteComparison)!}
+        compactMc={Boolean(viewModel.mcConditionComparison?.electrolyte)}
+        accentColor={viewModel.selectedReactionTemplate?.accentColor ?? "var(--accent)"}
+        selectedPotential={electrolyteComparisonPotential} onSelectPotential={setElectrolyteComparisonPotential}
+        records={viewModel.filteredRecords.map(insightRecordRow)} sourceRecords={lab.records} onOpenRecord={openInsightRecord}
+        expanded={expandedExperiments} onToggle={toggleExperiments}
+      /> : null}
+      {viewModel.mcConditionComparison?.pulse ? <ElectrolyteComparisonPanel
+        insight={viewModel.mcConditionComparison.pulse} compactMc pulse
+        accentColor={viewModel.selectedReactionTemplate?.accentColor ?? "var(--accent)"}
+        selectedPotential={pulseComparisonPotential} onSelectPotential={setPulseComparisonPotential}
+        records={viewModel.filteredRecords.map(insightRecordRow)} sourceRecords={lab.records} onOpenRecord={openInsightRecord}
+        expanded={expandedExperiments} onToggle={toggleExperiments}
+      /> : null}
 
       {openSheet === "reaction" ? (
         <SingleSelectSheet

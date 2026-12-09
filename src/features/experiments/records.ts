@@ -3,6 +3,7 @@ import { calculateExperimentReplicates, getInputSignalValues, normalizeLegacyRec
 import { buildCalculationSnapshot, buildParameterSnapshot } from "@/src/features/experiments/snapshots";
 import type { ExperimentInput, ExperimentRecord, ExperimentRevision, ExperimentTestMode, NitriteByproductInput } from "@/src/types/domain";
 import { buildExperimentProvenance } from "@/src/versioning/provenance";
+import { isPulseConfig, samePulse, recordPulseError } from "./pulse";
 
 export function normalizeTestNote(value: string | undefined): string | undefined {
   return value?.trim() ? value : undefined;
@@ -13,6 +14,7 @@ export type RevisionActionType = NonNullable<ExperimentRevision["actionType"]>;
 const FIELD_LABELS: Record<string, string> = {
   catalystName: "催化剂名称",
   testNote: "测试备注",
+  pulseConfig: "脉冲设定",
   reactionTemplateId: "反应类型",
   potentialV: "测试电位",
   durationSeconds: "测试时间",
@@ -52,6 +54,7 @@ function valueChanged(before: unknown, after: unknown): boolean {
 export function changedExperimentFields(before: ExperimentRecord, after: ExperimentRecord): string[] {
   const fields: string[] = [];
   if (normalizeTestNote(before.testNote) !== normalizeTestNote(after.testNote)) fields.push("testNote");
+  if (!samePulse(before.pulseConfig, after.pulseConfig)) fields.push("pulseConfig");
   if (valueChanged(before.catalystName, after.catalystName)) fields.push("catalystName");
   if (valueChanged(before.reactionTemplateId, after.reactionTemplateId)) fields.push("reactionTemplateId");
   if (valueChanged(before.potentialV, after.potentialV)) fields.push("potentialV");
@@ -82,6 +85,7 @@ export function revisionBelongsToExperiment(revision: ExperimentRevision, experi
 
 export function buildCopiedExperimentInput(record: ExperimentRecord, standardCurveId?: string): ExperimentInput {
   const source = normalizeLegacyRecord(record);
+  if (recordPulseError(source)) throw new Error("原脉冲配置损坏，请先修复");
   return {
     reactionTemplateId: source.reactionTemplateId,
     testMode: source.testMode ?? source.inputSnapshot.testMode,
@@ -102,6 +106,7 @@ export function buildCopiedExperimentInput(record: ExperimentRecord, standardCur
     })),
     sourceExperimentId: source.id,
     testNote: source.testNote,
+    pulseConfig: source.pulseConfig ? { ...source.pulseConfig } : undefined,
     experimentalConditions: structuredClone(source.experimentalConditions ?? source.inputSnapshot.experimentalConditions ?? {}),
     parameterOverrides: {
       dilutionFactor: source.parameterSnapshot.dilutionFactor ?? source.parameterSnapshot.template.dilutionFactor,
@@ -144,6 +149,7 @@ export function buildContinuationExperimentInput(
 /** Builds a new draft from a record without changing the source record or its revisions. */
 export function buildDerivedExperimentInput(record: ExperimentRecord): ExperimentInput {
   const source = normalizeLegacyRecord(record);
+  if (recordPulseError(source)) throw new Error("原脉冲配置损坏，请先通过统一编辑修复");
   const saved = source.parameterSnapshot;
   const savedTemplate = saved.template;
   const curveId = saved.standardCurveSnapshot?.standardCurveId ?? saved.standardCurveId ?? saved.standardCurve?.id;
@@ -160,6 +166,7 @@ export function buildDerivedExperimentInput(record: ExperimentRecord): Experimen
     signalValue: source.signalValues[0] ?? null,
     sourceExperimentId: source.id,
     testNote: source.testNote,
+    pulseConfig: source.pulseConfig ? { ...source.pulseConfig } : undefined,
     standardCurveId: curveId,
     parameterOverrides: {
       dilutionFactor: saved.dilutionFactor ?? savedTemplate.dilutionFactor,
@@ -258,6 +265,7 @@ export function buildRevision(params: {
 }
 
 export function validateCompleteInput(input: ExperimentInput): string {
+  if (input.pulseConfig !== undefined && (!isPulseConfig(input.pulseConfig) || input.pulseConfig.reductionPotentialV !== input.potentialV)) return "请检查脉冲参数与主测试电位";
   if (!input.catalystName.trim()) return "请输入催化剂名称";
   if (input.potentialV === null) return "请输入测试电压";
   if (input.durationSeconds === null) return "请输入测试时间";
@@ -361,6 +369,8 @@ export function buildUpdatedRecord(params: {
   });
   const updated: ExperimentRecord = {
     ...previous,
+    testNote: normalizeTestNote(nextInput.testNote),
+    pulseConfig: nextInput.pulseConfig ? { ...nextInput.pulseConfig } : undefined,
     creationProvenance: previous.creationProvenance ?? previous.provenance,
     calculationProvenance: buildExperimentProvenance(previous.parameterSnapshot.template.product),
     catalystName,
