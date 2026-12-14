@@ -1,5 +1,10 @@
 # Current Engineering Baseline
 
+## 2026-12-14 最新 Local Stable：1.0.65 / vc66
+
+[晋升与 exact 验收](STABLE_PROMOTION_1_0_65_VC66_REPORT.md)已完成；SHA256 `53e1aedfd76df69276b048d6967886ee27d3de94c6f7e0809de4fd01cc26875a`，原构建 `79692926e3e19c15c663b272e1b9444536a4ba4c`，无 rebuild/resign。previous 1.0.64/vc65；现有治理在途修改保留，未并入原 APK 来源。Offline Recovery 仍 PENDING / NOT VERIFIED，远程 Linux CI 仍 PENDING；下方旧状态按历史语义保留。
+
+
 ## 2026-12-09 最新 Local Stable：1.0.64 / vc65
 
 [晋升与 exact 验收](STABLE_PROMOTION_1_0_64_VC65_REPORT.md)已完成；SHA256 `8ee439f156c7b86634e96a420ee04c334a3db24669d8b8c6848b65eadf347629`，原构建 `9e0fcd58ab7e58b5815cf94f3a0e1b4f6bdadaa5`，无 rebuild/resign。previous 1.0.63/vc64；现有治理在途修改保留，未并入原 APK 来源。Offline Recovery 仍 PENDING / NOT VERIFIED，远程 Linux CI 仍 PENDING；下方旧状态按历史语义保留。

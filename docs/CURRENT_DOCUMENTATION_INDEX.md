@@ -1,5 +1,10 @@
 # Current documentation index
 
+## 2026-12-14 最新 Local Stable：1.0.65 / vc66
+
+[exact 验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_65_VC66.md)与[晋升报告](STABLE_PROMOTION_1_0_65_VC66_REPORT.md)：53e1aedfd76d…，原包原签名晋升；previous 1.0.64/vc65。下方条目保留历史语义，当前身份以 LOCAL_STABLE_AUTHORITY.json 为准。Offline Recovery / Linux CI 仍待验。
+
+
 ## 2026-12-09 最新 Local Stable：1.0.64 / vc65
 
 [exact 验收](EXACT_APK_DEVICE_ACCEPTANCE_1_0_64_VC65.md)与[晋升报告](STABLE_PROMOTION_1_0_64_VC65_REPORT.md)：8ee439f156c7…，原包原签名晋升；previous 1.0.63/vc64。下方条目保留历史语义，当前身份以 LOCAL_STABLE_AUTHORITY.json 为准。Offline Recovery / Linux CI 仍待验。
