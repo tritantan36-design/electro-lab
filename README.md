@@ -1,22 +1,32 @@
-# Electrocatalysis Lab · 电催化实验记录与计算 App
+<p align="center"><img src="public/icon-192.png" width="84" alt="Electrocatalysis Lab"></p>
+<h1 align="center">Electrocatalysis Lab</h1>
+<p align="center"><strong>电催化实验记录与计算 App</strong><br>Offline-first experiment tracking and analysis for electrocatalysis</p>
+<p align="center"><a href="README.md">中文</a> · <a href="README.en.md">English</a> · <a href="docs/USER_GUIDE.md">用户使用手册</a></p>
+<p align="center"><code>Local Stable 1.0.65 · vc66</code> <code>Android</code> <code>Web / PWA</code> <code>TypeScript</code> <code>React + Capacitor</code></p>
 
-**面向电催化科研的移动端优先、离线优先实验工作台。**
+从吸光度或 NMR 相对积分计算法拉第效率（FE）和产率，按电位比较材料表现。实验记录保存在本机，核心计算离线可用。当前稳定版已完成本地验收，GitHub Releases 暂无公开 APK。
 
-从实验条件录入、标准曲线反算、法拉第效率计算，到独立实验记录、质量检查、材料性能比较和科研数据导出，在同一个工具内完成日常实验数据处理。支持 Web/PWA 和 Android，核心科学计算在本地执行。
+## 应用界面展示
 
-*An offline-first laboratory companion for electrochemical nitrate/nitrite reduction and cyclohexanone oxime electrosynthesis, with calculation, experiment tracking, pulse protocols, data analysis and research-ready exports.*
+> 以下为基于实际 App 界面制作的脱敏演示图。材料名称、实验条件、检测值及统计结果均为界面演示数据，不代表真实科研结果。四个页面共用同一组 6 条合成实验。
 
-| 使用平台 | 数据存储 | 当前 Local Stable（2026-12-14） |
-| --- | --- | --- |
-| Web / PWA · Android | IndexedDB（本地） | **1.0.65 / versionCode 66** |
-
-> 本项目源于实际电催化实验的数据处理需求，重点服务于硝酸根/亚硝酸根还原制氨和电合成环己酮肟研究。它是实验计算与记录工具，不直接控制电化学工作站，也不替代原始仪器数据、实验室质量控制或科研人员对结果的判断。
+<table>
+<tr><th width="25%">实验计算</th><th width="25%">实验记录</th><th width="25%">数据洞察</th><th width="25%">设置</th></tr>
+<tr>
+<td><a href="docs/images/screenshots/calculate.png"><img src="docs/images/screenshots/calculate.png" width="200" alt="实验计算 · 定量峰与脉冲条件"></a></td>
+<td><a href="docs/images/screenshots/records.png"><img src="docs/images/screenshots/records.png" width="200" alt="实验记录 · 独立实验与 FE"></a></td>
+<td><a href="docs/images/screenshots/insights.png"><img src="docs/images/screenshots/insights.png" width="200" alt="数据洞察 · 材料 FE 排名"></a></td>
+<td><a href="docs/images/screenshots/settings.png"><img src="docs/images/screenshots/settings.png" width="200" alt="设置 · 模板、标曲和数据管理"></a></td>
+</tr>
+</table>
 
 ## 为什么开发这个工具
 
 日常电催化实验通常需要在电化学工作站、光谱或核磁软件、Excel 和绘图工具之间反复切换。同一材料的不同电位、电解液以及脉冲条件也容易因人工整理而混淆。
 
 Electrocatalysis Lab 将重复计算与记录整理集中到手机或浏览器，保留实际检测值、计算条件及结果来源，减少重复录入，并为后续数据复核和绘图提供统一入口。
+
+> 本项目源于实际电催化实验的数据处理需求，重点服务于硝酸根/亚硝酸根还原制氨和电合成环己酮肟研究。它是实验计算与记录工具，不直接控制电化学工作站，也不替代原始仪器数据、实验室质量控制或科研人员对结果的判断。
 
 ## 支持的反应与检测方式
 
@@ -68,12 +78,19 @@ Electrocatalysis Lab 将重复计算与记录整理集中到手机或浏览器�
 - 连续实验可保留脉冲时长及第二阶段电位，待输入新测试电位后同步新的还原电位。
 - 脉冲实验的 Q 应填写累计阴极还原电荷量的绝对值，测试时间填写包含两阶段在内的实际实验总时长；不会按占空比再次修正 Q。
 
+<details>
+<summary>查看演示实验的理想设定波形（非实测曲线）</summary>
+
+<img src="docs/images/screenshots/pulse.png" width="340" alt="合成示例的还原段和恢复段，周期 75 秒，还原占空比 80%">
+
+</details>
+
 ### 3. 实验记录与数据质量
 
 - 每条独立实验保留实验身份、输入条件、检测值、计算结果以及适用的参数和版本快照。
 - 支持实验详情、历史修订、来源追溯、派生草稿、软删除及恢复。
 - 检查标曲范围、异常 FE、总 FE 超限及平行实验偏差等问题；异常提示用于提醒人工核查，不自动归一化 FE 或篡改检测数据。
-- 完整条件分组考虑材料、反应、电位与参比、电解液、实验终止条件等既有维度；有效的结构化脉冲记录还纳入完整四参数，避免不同脉冲策略被误判为同条件重复。
+- 完整条件分组考虑材料、反应、电位与参比、电解液、实验终止条件等既有维度；有效的结构化脉冲记录还纳入完整四参数，不限 MC 前缀，避免不同脉冲策略被误判为同条件重复。
 - 历史自由文字备注不自动推断为结构化脉冲参数；缺失或不可信的配置不能冒充已知的同条件实验。
 
 ### 4. 数据洞察与材料对比
@@ -83,7 +100,7 @@ Electrocatalysis Lab 将重复计算与记录整理集中到手机或浏览器�
 - 数据概览：最高 FE、最佳平均 FE、最高产率、实验数量及平行实验组等指标。
 - 单材料不同电位下的性能分析，以及电解液条件比较。
 - 多材料性能比较与条件内 Mean FE 统计，可回到对应的实验详情核查数据来源。
-- 对符合现有 MC 命名规则的材料，在存在可比较条件时展示脉冲参数对比；沿用简洁的同电位最佳 Mean FE 列表。
+- 对名称为 MC 或以 MC 加空白开头的单个材料，在存在可比较条件时展示脉冲参数对比；沿用简洁的同电位最佳 Mean FE 列表。
 
 **最高单次 FE 与最佳条件 Mean FE 是不同指标。** 最佳条件排名用于快速查看已取得的性能，不代表严格控制其他变量后的因果结论。独立重复实验与同一次实验中的重复检测也不可混为一谈。
 
@@ -106,6 +123,8 @@ Electrocatalysis Lab 将重复计算与记录整理集中到手机或浏览器�
 JSON 备份用于数据恢复，Excel 用于科研分析，两者不能互相替代。含结构化脉冲数据的新版备份不保证能够被旧版应用读取；升级、替换或清除应用数据前请先保留独立备份。
 
 ## 推荐使用流程
+
+[打开用户使用手册](docs/USER_GUIDE.md) · 从第一条记录到备份恢复
 
 1. **准备标曲与模板**：选择反应、确认浓度单位、标曲和电解液。
 2. **输入实验条件**：填写材料、电位、时间、阴极累计电荷、面积和体积；脉冲实验可填写四参数。
@@ -144,6 +163,8 @@ flowchart LR
 - Local Stable 仅代表项目本地稳定版，不等同于公开分发或不可变发布认证。Offline Recovery 仍为 PENDING / NOT VERIFIED。
 
 ## 开发入口
+
+首次体验建议先运行 Web 版。当前 Android Debug 配置引用维护者本机的调试密钥库，仓库不提供该文件。其他环境需自行配置本地调试签名，不能假定自签包可覆盖已安装的稳定版。
 
 需要 Node >=22.13.0、Java 21（测试会实际编译原生边界）。在项目根目录运行：
 
