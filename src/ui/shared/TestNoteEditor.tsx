@@ -9,17 +9,18 @@ import { formatNumber, parseOptionalNumber } from "@/src/utils/format";
 const labels = ["还原电位（V）", "还原阶段时间（s）", "氧化电位（V）", "恢复/氧化阶段时间（s）"];
 function strings(value?: PulseConfig) { return pulseFields.map(key => typeof value?.[key] === "number" ? String(value[key]) : ""); }
 
-export function TestNoteEditor({ value, pulseConfig, potentialV, recent = [], onClose, onSave }: {
+export function TestNoteEditor({ value, pulseConfig, draftFields, potentialV, recent = [], onClose, onSave }: {
   value: string;
   pulseConfig?: PulseConfig;
+  draftFields?: string[];
   potentialV?: number | null;
   recent?: TestNoteConfig[];
   onClose: () => void;
   onSave: (value: string, pulseConfig?: PulseConfig) => boolean | Promise<boolean>;
 }) {
   const [draft, setDraft] = useState(value);
-  const [enabled, setEnabled] = useState(pulseConfig !== undefined);
-  const [fields, setFields] = useState(() => strings(pulseConfig));
+  const [enabled, setEnabled] = useState(pulseConfig !== undefined || draftFields !== undefined);
+  const [fields, setFields] = useState(() => draftFields ? [...draftFields] : strings(pulseConfig));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const parsed = Object.fromEntries(pulseFields.map((key, i) => [key, parseOptionalNumber(fields[i].trim().replace(/^−/, "-"))]));

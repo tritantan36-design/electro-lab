@@ -4,7 +4,7 @@ import { db, ensureSeedData } from "@/src/database/db";
 import { readDatabaseSnapshot } from "@/src/features/backup/databaseSnapshot";
 import { appBackController } from "@/src/navigation/backController";
 import { writePreference } from "@/src/platform/preferences";
-import { experimentInput } from "./phase7eData";
+import { experimentInput, insightFixture } from "./phase7eData";
 import { SHOW_TEST_NOTE_KEY } from "@/src/features/templates/settings";
 import type { PulseConfig } from "@/src/types/domain";
 import "@/app/globals.css";
@@ -19,6 +19,16 @@ let failSave = false;
 let copiedText = "";
 db.experimentRecords.hook("creating", () => { if (failSave) throw new Error("intentional isolated pulse save failure"); });
 const fixture = {
+  seedQcRecords: async (repeat = false) => {
+    await db.experimentRecords.clear();
+    const pulse = { reductionPotentialV: -1.5, reductionDurationS: 75, recoveryPotentialV: 0, recoveryDurationS: 10 };
+    const configs = [pulse, { ...pulse, recoveryPotentialV: -.25 }, { ...pulse, recoveryPotentialV: .25 }, { ...pulse, reductionDurationS: 300 }, ...(repeat ? [pulse] : [])];
+    await db.experimentRecords.bulkPut(configs.map((pulseConfig, i) => {
+      const r = insightFixture(`qc-${i}`, [10, 30, 50, 70, 65.136420620026996][i], '0.5 M NaOH + 0.5 M NaNO₂ + 120 μL CYC', '非空烧 MC 1-3 BiCe-CNT');
+      return { ...r, createdAt: new Date().toISOString(), potentialV: -1.5, pulseConfig,
+        inputSnapshot: { ...r.inputSnapshot, potentialV: -1.5, pulseConfig } };
+    }));
+  },
   snapshot: () => readDatabaseSnapshot(),
   failSave: (value: boolean) => { failSave = value; },
   mockClipboard: () => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => { copiedText = text; } } }); },

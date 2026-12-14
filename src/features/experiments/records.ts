@@ -125,23 +125,45 @@ export function buildContinuationExperimentInput(
 ): ExperimentInput {
   const source = normalizeLegacyRecord(record);
   const snapshot = source.inputSnapshot;
+  const saved = source.parameterSnapshot;
+  const nitrite = saved.nitriteByproductSnapshot;
   return {
     reactionTemplateId: source.reactionTemplateId,
     testMode,
+    standardCurveId: snapshot.standardCurveId ?? source.parameterSnapshot.standardCurveSnapshot?.standardCurveId ?? source.parameterSnapshot.standardCurveId ?? source.parameterSnapshot.standardCurve?.id,
+    parameterOverrides: {
+      dilutionFactor: source.parameterSnapshot.dilutionFactor ?? source.parameterSnapshot.template.dilutionFactor,
+      electrolyteVolumeMl: source.parameterSnapshot.electrolyteVolumeMl ?? source.parameterSnapshot.template.electrolyteVolumeMl,
+      electrodeAreaCm2: source.parameterSnapshot.electrodeAreaCm2 ?? source.parameterSnapshot.template.electrodeAreaCm2,
+      voltageReference: source.parameterSnapshot.voltageReference ?? source.parameterSnapshot.template.voltageReference,
+      replicateRsdWarningPercent: saved.template.replicateRsdWarningPercent,
+      nitriteByproductDilutionFactor: nitrite?.dilutionFactor ?? saved.nitriteDilutionFactor ?? saved.template.nitriteByproductDilutionFactor,
+      ...structuredClone(snapshot.parameterOverrides ?? {}),
+    },
+    testNote: source.testNote ?? snapshot.testNote,
     catalystName: source.catalystName,
     potentialV: null,
-    durationSeconds: testMode === "constant_time" ? source.durationSeconds : null,
-    chargeC: testMode === "constant_charge" ? source.chargeC : null,
+    durationSeconds: testMode === "constant_time" ? snapshot.durationSeconds ?? null : null,
+    chargeC: testMode === "constant_charge" ? snapshot.chargeC ?? null : null,
     signalValues: [null],
     signalValue: null,
     nitriteByproduct: snapshot.nitriteByproduct
-      ? { ...snapshot.nitriteByproduct, signalValues: [null], signalValue: null }
+      ? {
+          ...snapshot.nitriteByproduct,
+          standardCurveId: snapshot.nitriteByproduct.standardCurveId ?? nitrite?.standardCurveId ?? saved.nitriteCurveId,
+          dilutionFactor: snapshot.nitriteByproduct.dilutionFactor ?? nitrite?.dilutionFactor ?? saved.nitriteDilutionFactor,
+          signalValues: [null], signalValue: null,
+        }
       : undefined,
-    additionalAnalytes: snapshot.additionalAnalytes?.map((item) => ({
-      ...item,
-      signalValues: [null],
-      signalValue: null,
-    })),
+    additionalAnalytes: snapshot.additionalAnalytes?.map((item) => {
+      const effective = saved.additionalAnalyteSnapshots?.find(entry => entry.analyte === item.analyte);
+      return {
+        ...item,
+        standardCurveId: item.standardCurveId ?? effective?.standardCurveId ?? effective?.standardCurveSnapshot?.standardCurveId,
+        dilutionFactor: item.dilutionFactor ?? effective?.dilutionFactor,
+        signalValues: [null], signalValue: null,
+      };
+    }),
     experimentalConditions: structuredClone(source.experimentalConditions ?? snapshot.experimentalConditions ?? {}),
   };
 }

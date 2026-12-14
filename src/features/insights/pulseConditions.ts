@@ -3,6 +3,11 @@ import { isPulseConfig, pulseNumber, recordPulseError } from "@/src/features/exp
 
 /** MC is an owner naming convention, never a source of inferred scientific parameters. */
 export function isMcMaterial(name: string): boolean { return /^mc(?:\s|$)/i.test(name.trim()); }
+/** QC identity is independent of the MC-only insights UI eligibility convention. */
+export function requiresPulseIdentity(record: ExperimentRecord): boolean {
+  return /(?:^|[^\p{L}\p{N}])mc(?=$|[^\p{L}\p{N}])/iu.test(record.catalystName) ||
+    record.pulseConfig !== undefined || record.inputSnapshot?.pulseConfig !== undefined || record.calculationSnapshot?.inputs?.pulseConfig !== undefined;
+}
 
 export function pulseConditionIssue(record: ExperimentRecord): string | null {
   if (record.pulseConfig === undefined && record.inputSnapshot?.pulseConfig === undefined && record.calculationSnapshot?.inputs?.pulseConfig === undefined) return "未记录结构化脉冲参数";

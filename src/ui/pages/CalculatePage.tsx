@@ -882,7 +882,8 @@ export function CalculatePage({
 }) {
   const [showTemplates, setShowTemplates] = useState(false);
   const [editingTestNote, setEditingTestNote] = useState(false);
-  const displayedFreeNote = calculateFreeNote(lab.input.testNote, lab.input.pulseConfig);
+  const pulseFields = lab.pendingPulseFields;
+  const displayedFreeNote = calculateFreeNote(lab.input.testNote, lab.continuationNoteConfig ?? lab.input.pulseConfig);
   const [advancedDraftEpoch, setAdvancedDraftEpoch] = useState(0);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const [pendingTemplateMessage, setPendingTemplateMessage] = useState("");
@@ -1009,16 +1010,17 @@ export function CalculatePage({
               </button>
             </label>
           ) : null}
-          {lab.showTestNote || lab.input.pulseConfig !== undefined ? <div className={`form-row ${lab.input.pulseConfig !== undefined ? "pulse-note-row" : ""}`}>
+          {lab.showTestNote || lab.input.pulseConfig !== undefined || pulseFields ? <div className={`form-row ${lab.input.pulseConfig !== undefined || pulseFields ? "pulse-note-row" : ""}`}>
             <span className="form-label" id="calculate-test-note-label">测试备注</span>
             <span className="form-control">
               <button type="button" className="test-note-trigger" aria-labelledby="calculate-test-note-label"
-                aria-haspopup="dialog" data-placeholder={!lab.input.testNote?.trim()}
-                onClick={() => setEditingTestNote(true)}>{isPulseConfig(lab.input.pulseConfig) ? <><span className="pulse-note-badge">脉冲电解</span><span>{lab.input.potentialV === null ? "还原电位待填" : `${pulseNumber(lab.input.pulseConfig.reductionPotentialV)} V · ${pulseNumber(lab.input.pulseConfig.reductionDurationS)} s`}</span><span>{pulseNumber(lab.input.pulseConfig.recoveryPotentialV)} V · {pulseNumber(lab.input.pulseConfig.recoveryDurationS)} s</span>{displayedFreeNote?.trim() ? <span className="pulse-free-note">{displayedFreeNote}</span> : null}</> : lab.input.pulseConfig !== undefined ? "脉冲配置需修复" : lab.input.testNote?.trim() ? lab.input.testNote : "选填"}</button>
+                aria-haspopup="dialog" data-placeholder={!lab.input.testNote?.trim() && !isPulseConfig(lab.input.pulseConfig) && !pulseFields}
+                onClick={() => setEditingTestNote(true)}>{isPulseConfig(lab.input.pulseConfig) || pulseFields ? <><span className="pulse-note-badge">脉冲电解</span><span>{pulseFields ? <><span className="pulse-missing-potential">— V</span> · {pulseFields[1]} s</> : `${pulseNumber(lab.input.pulseConfig!.reductionPotentialV)} V · ${pulseNumber(lab.input.pulseConfig!.reductionDurationS)} s`}</span><span>{pulseFields ? `${pulseFields[2]} V · ${pulseFields[3]} s` : `${pulseNumber(lab.input.pulseConfig!.recoveryPotentialV)} V · ${pulseNumber(lab.input.pulseConfig!.recoveryDurationS)} s`}</span>{displayedFreeNote?.trim() ? <span className="pulse-free-note">{displayedFreeNote}</span> : null}</> : lab.input.pulseConfig !== undefined ? "脉冲配置需修复" : lab.input.testNote?.trim() ? lab.input.testNote : "选填"}</button>
             </span>
           </div> : null}
         </div>
-        {(lab.showTestNote || lab.input.pulseConfig !== undefined) && editingTestNote ? <TestNoteEditor value={lab.input.testNote ?? ""}
+        {(lab.showTestNote || lab.input.pulseConfig !== undefined || pulseFields) && editingTestNote ? <TestNoteEditor value={lab.input.testNote ?? ""}
+          draftFields={pulseFields}
           pulseConfig={lab.input.pulseConfig} potentialV={lab.input.potentialV} recent={lab.recentNotes}
           onClose={() => setEditingTestNote(false)}
           onSave={(value, pulseConfig) => { lab.updateInput({ testNote: value, pulseConfig }); return true; }} /> : null}

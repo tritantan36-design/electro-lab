@@ -1,7 +1,7 @@
 import type { ExperimentRecord } from "@/src/types/domain";
 import { normalizeLegacyRecord } from "@/src/calculations/replicates";
 import { mean, sampleStandardDeviation } from "@/src/statistics";
-import { isMcMaterial } from "./pulseConditions";
+import { requiresPulseIdentity } from "./pulseConditions";
 import { getCompleteConditionKey } from "./bestCondition";
 
 export interface ParallelGroup {
@@ -34,14 +34,14 @@ export function calculateParallelGroups(records: ExperimentRecord[], dayWindow =
     const bucket = Math.floor(dayIndex(record.createdAt) / Math.max(dayWindow, 1));
     const potential = record.potentialV.toFixed(3);
     const catalyst = record.catalystName.trim().toLowerCase();
-    const key = `${record.reactionTemplateId}|${catalyst}|${potential}|${bucket}${isMcMaterial(record.catalystName) ? `|${getCompleteConditionKey(record)}` : ""}`;
+    const key = `${record.reactionTemplateId}|${catalyst}|${potential}|${bucket}${requiresPulseIdentity(record) ? `|${getCompleteConditionKey(record)}` : ""}`;
     groups.set(key, [...(groups.get(key) ?? []), record]);
   });
 
   active
     .filter((record) => record.parallelGroupId)
     .forEach((record) => {
-      const key = `manual|${record.parallelGroupId}${isMcMaterial(record.catalystName) ? `|${getCompleteConditionKey(record)}` : ""}`;
+      const key = `manual|${record.parallelGroupId}${requiresPulseIdentity(record) ? `|${getCompleteConditionKey(record)}` : ""}`;
       groups.set(key, [...(groups.get(key) ?? []), record]);
     });
 

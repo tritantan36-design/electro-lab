@@ -57,8 +57,12 @@ describe("MC analysis identity and shared condition grouping", () => {
     expect(model.mcPulseIssues).toHaveLength(5);
     expect(model.mcConditionComparison?.pulse?.groups.flatMap(group => group.rows.flatMap(row => row.allRecordIds)).sort()).toEqual(["A1", "A2", "B1", "B2", "C1", "D1"]);
   });
-  it("preserves every old non-MC condition value and ignores pulse for its grouping", () => {
-    const first = mcRecord("a", 36, pulseA, "MCCNT"), second = mcRecord("b", 38, pulseB, "MCCNT");
+  it("preserves ordinary conditions and separates structured pulses without enabling MC cards", () => {
+    const first = mcRecord("a", 36, undefined, "MCCNT"), second = mcRecord("b", 38, undefined, "MCCNT");
+    const structured = [mcRecord("a", 36, pulseA, "MCCNT"), mcRecord("b", 38, pulseB, "MCCNT")];
+    expect(aggregateFeByCompleteCondition(structured).map(group => group.mean).sort()).toEqual([36, 38]);
+    expect(view(structured, { catalystName: "MCCNT" }).mcConditionComparison).toBeNull();
+    expect(view(structured, { catalystName: "MCCNT" }).mcPulseIssues).toEqual([]);
     const t = first.parameterSnapshot.template;
     expect(getCompleteConditionKey(first)).toBe(JSON.stringify([first.reactionTemplateId, "MCCNT", t.product, -1.5, t.voltageReference, t.electrolyteVolumeMl, t.electrodeAreaCm2, normalizeElectrolyteKey(mcElectrolyteA), "constant_time", 3600, null]));
     expect(aggregateFeByCompleteCondition([first, second])[0]).toMatchObject({ mean: 37, count: 2 });
@@ -73,9 +77,12 @@ describe("MC analysis identity and shared condition grouping", () => {
     for (const issues of buildScientificStatus(records, defaultTemplates).values()) expect(issues).toEqual([]);
     const same = [mcRecord("same1", 20, pulseA), mcRecord("same2", 50, pulseA)];
     expect(buildScientificStatus(same, defaultTemplates).get("same1")?.some(issue => issue.code === "parallel")).toBe(true);
-    const ordinary = records.map(record => ({ ...record, catalystName: "ordinary" }));
+    const structured = records.map(record => mcRecord(record.id, record.resultSummary!.faradaicEfficiencyMean!, record.pulseConfig, "ordinary"));
+    expect(view(structured, { catalystName: "ordinary" }).potentialExperiments[0].best).toMatchObject({ mean: 61, count: 2 });
+    for (const issues of buildScientificStatus(structured, defaultTemplates).values()) expect(issues).toEqual([]);
+    const ordinary = records.map(record => mcRecord(record.id, record.resultSummary!.faradaicEfficiencyMean!, undefined, "ordinary"));
     expect(buildScientificStatus(ordinary, defaultTemplates).get("A1")?.some(issue => issue.code === "parallel")).toBe(true);
-    // A non-MC alias retains the original pulse-agnostic contract: an independent old-rule control, not an old-APK claim.
+    // The original six-record control remains valid for genuinely non-pulsed input.
     const oldRule = view(ordinary, { catalystName: "ordinary" });
     expect(oldRule.potentialExperiments[0].best.mean).toBeCloseTo(280 / 6);
     expect(oldRule.potentialExperiments[0].best.count).toBe(6);
@@ -88,7 +95,11 @@ describe("MC analysis identity and shared condition grouping", () => {
     const records = mcExampleRecords().map(record => ({ ...record, parallelGroupId: "owner-group" }));
     expect(calculateParallelGroups(records).map(group => group.recordIds.sort()).sort()).toEqual([["A1", "A2"], ["B1", "B2"]]);
     expect(records.every(record => record.parallelGroupId === "owner-group")).toBe(true);
-    expect(calculateParallelGroups(records.map(record => ({ ...record, catalystName: "ordinary" })))[0].count).toBe(6);
+    const ordinary = records.map(record => ({ ...record, catalystName: "ordinary" }));
+    expect(calculateParallelGroups(ordinary).map(group => group.recordIds.sort()).sort()).toEqual([["A1", "A2"], ["B1", "B2"]]);
+    expect(calculateParallelGroups(ordinary.map(record => ({
+      ...record, pulseConfig: undefined, inputSnapshot: { ...record.inputSnapshot, pulseConfig: undefined },
+    })))[0].count).toBe(6);
     expect(calculateParallelGroups([mcRecord("u1", 20), mcRecord("u2", 21)])).toEqual([]);
   });
 });

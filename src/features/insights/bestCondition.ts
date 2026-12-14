@@ -7,7 +7,7 @@ import type { ExperimentRecord } from "@/src/types/domain";
 import { formatCompact } from "@/src/utils/format";
 import { createScientificAssessor, DEFAULT_PARALLEL_FE_DEVIATION, exceedsComputedBoundary, type ScientificIssue } from "@/src/features/experiments/scientificValidity";
 import type { ReactionTemplate } from "@/src/types/domain";
-import { isMcMaterial, mcPulseIdentity, pulseConditionIssue, trustedPulse } from "./pulseConditions";
+import { isMcMaterial, requiresPulseIdentity, mcPulseIdentity, pulseConditionIssue, trustedPulse } from "./pulseConditions";
 import { pulseSummary } from "@/src/features/experiments/pulse";
 
 export function savedReferenceLabel(record: ExperimentRecord) {
@@ -38,7 +38,7 @@ function conditionFor(record: ExperimentRecord, comparedDimension?: "electrolyte
     mode === "constant_charge" ? record.chargeC : null,
   ];
   const mc = isMcMaterial(record.catalystName);
-  const key = JSON.stringify(mc && comparedDimension !== "pulse" ? [...values, mcPulseIdentity(record)] : values);
+  const key = JSON.stringify(requiresPulseIdentity(record) && comparedDimension !== "pulse" ? [...values, mcPulseIdentity(record)] : values);
   const rows = [
     { label: "电位", value: `${formatCompact(record.potentialV, 3)} V vs ${voltageReference.replace(/^(?:V\s*)?vs\s*/i, "")}` },
     { label: "电解液 / 反应物条件", value: electrolyte ?? "未记录" },
@@ -111,7 +111,7 @@ export function buildScientificStatus(records: ExperimentRecord[], templates: Re
     const range = max - min;
     const limit = deviations.get(reaction) ?? DEFAULT_PARALLEL_FE_DEVIATION;
     if (!exceedsComputedBoundary(range, limit, Math.max(Math.abs(max), Math.abs(min)))) continue;
-    const issue: ScientificIssue = { code: "parallel", detail: `同条件电解平行 FE 偏差 ${range} pp（阈值 ${limit} pp，n=${members.size}）` };
+    const issue: ScientificIssue = { code: "parallel", detail: `同条件电解平行 FE 偏差 ${formatCompact(range, 2)} pp（阈值 ${limit} pp，n=${members.size}）` };
     for (const id of members.keys()) result.get(id)!.push(issue);
   }
   return result;

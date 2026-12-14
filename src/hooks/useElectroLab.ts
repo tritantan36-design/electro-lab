@@ -88,7 +88,8 @@ import { readDatabaseSnapshot } from "@/src/features/backup/databaseSnapshot";
 import { normalizeExperimentRecord } from "@/src/compatibility/experimentRecord";
 import { DraftPersistence } from "@/src/application/draftPersistence";
 import { inputFromDraft, inputAfterRestore } from "@/src/application/draftInput";
-import { patchExperimentInput, recentTestNotes } from "@/src/features/experiments/pulse";
+import { recentTestNotes } from "@/src/features/experiments/pulse";
+import { patchEditableInput, pendingPulseFields, carryPulseEditor, continuationNoteConfig } from "@/src/application/pulseDraft";
 import type { PulseConfig } from "@/src/types/domain";
 import { RestoreCoordinator } from "@/src/features/backup/orchestration";
 import { lockPreferenceWrites, readPreference, readJsonPreference, writePreference, writeJsonPreference, removePreference, reportPersistenceFailure } from "@/src/platform/preferences";
@@ -338,7 +339,7 @@ export function useElectroLab() {
 
   const replicateCalculation = useMemo(() => {
     try {
-      if (!curve) return null;
+      if (!curve || pendingPulseFields(input)) return null;
       return calculateExperimentReplicates({ input, template, standardCurve: curve });
     } catch {
       return null;
@@ -411,6 +412,7 @@ export function useElectroLab() {
 
   const calculationError = useMemo(() => {
     try {
+      if (pendingPulseFields(input)) return "请补全脉冲还原电位";
       if (input.sourceExperimentId && !derivedSource) return "原实验的保存时模板不可用，请重新选择参数创建实验";
       if (!curve && (input.standardCurveId || input.sourceExperimentId)) return "原实验所选标曲不可用或类型/峰位不匹配，请在本次高级参数中重新选择标曲";
       if (!curve) return "NO_ACTIVE_CALIBRATION：请先设置或启用当前标曲";
@@ -424,7 +426,7 @@ export function useElectroLab() {
   const updateInput = useCallback((patch: Partial<ExperimentInput>) => {
     if (restoreRef.current.busy) return;
     setInput((current) => {
-      const next = patchExperimentInput(current, patch);
+      const next = patchEditableInput(current, patch);
       if ("signalValues" in patch) {
         next.signalValue = getInputSignalValues(next)[0] ?? null;
       }
@@ -445,7 +447,7 @@ export function useElectroLab() {
         ? curves.map(normalizeStandardCurve).find((item) => item.id === current.standardCurveId)
         : null;
       const keepSelectedCurve = selectedCurve?.type === nextCurveType && selectedCurve.isActive;
-      return {
+      return carryPulseEditor(current, {
         ...current,
         reactionTemplateId: templateId,
         standardCurveId: keepSelectedCurve ? current.standardCurveId : undefined,
@@ -457,7 +459,7 @@ export function useElectroLab() {
           nextTemplate.signalType === currentTemplate.signalType ? current.signalValues : [null],
         signalValue:
           nextTemplate.signalType === currentTemplate.signalType ? getInputSignalValues(current)[0] ?? null : null,
-      };
+      });
     });
   }, [curves, electrolyteTemplates, templates]);
 
@@ -518,12 +520,7 @@ export function useElectroLab() {
     });
     if (!saved.ok) return saved;
     await deleteExperimentDraft(DRAFT_ID);
-    setInput((current) => ({
-      ...defaultInput,
-      reactionTemplateId: current.reactionTemplateId,
-      catalystName: input.catalystName.trim(),
-      durationSeconds: current.durationSeconds,
-    }));
+    // Keep the successful input until the owner explicitly chooses a continuation/reset.
     await refreshRecords();
     return saved;
   }, [ammoniaAdditionalCalculation, ammoniaAdditionalInput, calculationError, curve, input, isAmmoniaAdditionalAnalyteApplicable, isNitriteByproductApplicable, nitriteByproductCalculation, nitriteCurve, records, refreshRecords, replicateCalculation, result, template]);
@@ -625,7 +622,7 @@ export function useElectroLab() {
       if (nextTemplate.electrodeAreaCm2 <= 0) return { ok: false, message: "电极面积必须大于0" };
       if ((nextTemplate.replicateRsdWarningPercent ?? 5) <= 0) return { ok: false, message: "RSD 阈值必须大于0" };
       if ((nextTemplate.nitriteByproductDilutionFactor ?? 1) <= 0) return { ok: false, message: "NO₂⁻稀释倍数必须大于0" };
-      setInput((current) => freezeExistingDraftDefaults(current, targetTemplate));
+      setInput((current) => carryPulseEditor(current, freezeExistingDraftDefaults(current, targetTemplate)));
       await persistReactionTemplate(nextTemplate);
       setTemplates(await getTemplates());
       return { ok: true, message: "模板参数已更新，平行 FE 偏差按当前阈值评估" };
@@ -639,7 +636,7 @@ export function useElectroLab() {
     const defaults = defaultTemplates.find((item) => item.id === templateId);
     if (!targetTemplate || !defaults) return { ok: false, message: "模板不存在" };
     const restored = buildRestoredTemplateDefaults(targetTemplate, defaults, new Date().toISOString());
-    setInput((current) => freezeExistingDraftDefaults(current, targetTemplate));
+    setInput((current) => carryPulseEditor(current, freezeExistingDraftDefaults(current, targetTemplate)));
     await persistReactionTemplate(restored);
     setTemplates(await getTemplates());
     return { ok: true, message: `${targetTemplate.shortName} 默认参数已恢复` };
@@ -822,6 +819,8 @@ export function useElectroLab() {
     result,
     replicateCalculation,
     calculationError,
+    pendingPulseFields: pendingPulseFields(input),
+    continuationNoteConfig: continuationNoteConfig(input),
     records,
     revisions,
     suggestions,

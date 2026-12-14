@@ -7,6 +7,7 @@ import {
   reviseExperimentRecord,
 } from "@/src/database/repositories/experimentRepository";
 import { normalizeElectrolyte } from "@/src/features/experiments/electrolytes";
+import { attachContinuationPulse } from "@/src/application/pulseDraft";
 import { isPulseConfig, samePulse, recordPulseError } from "@/src/features/experiments/pulse";
 import type { PulseConfig } from "@/src/types/domain";
 import { normalizeHistoricalRecordContainer, validateRecord } from "@/src/validation/recordValidation";
@@ -313,5 +314,5 @@ export function createDerivedExperimentDraft(record: ExperimentRecord): Experime
 }
 
 export function createContinuationExperimentDraft(record: ExperimentRecord, testMode: ExperimentTestMode): ExperimentInput {
-  return buildContinuationExperimentInput(record, testMode);
+  return attachContinuationPulse(buildContinuationExperimentInput(record, testMode), record);
 }
